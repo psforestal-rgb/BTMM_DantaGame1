@@ -3,7 +3,9 @@ function update(dt){
   if(gameOver)return;
   if(cine.active){tickCine(dt);return;} // durante la escena de capítulo el mundo queda detenido
   if(preview.active){tickPreview(dt);refreshTransientUi();return;} // y también mientras la cámara muestra el objetivo
-  playTime+=dt;tickHealth(dt);tickSceneLife(dt);
+  playTime+=dt;tickHealth(dt);
+  if(gameOver)return;
+  tickSceneLife(dt);
   updateDantaExpressions(dt);
   updatePlayer(dt);
   const bankNow=safelyOnSide(player.x,player.y,1)?1:(safelyOnSide(player.x,player.y,-1)?-1:0);
@@ -12,8 +14,10 @@ function update(dt){
   updateCamera(dt);refreshTransientUi();
   updatePatrolHalt(dt);
   updateEncounter(dt);
-  tickExtras(dt);tickChapterFlow(dt);tickMiniMap(dt);tickAutosave(dt);
-  updateMission();
+  if(gameOver)return;
+  tickExtras(dt);
+  if(gameOver)return;
+  tickChapterFlow(dt);tickMiniMap(dt);tickAutosave(dt);
   if(gameOver||cine.active)return;
   for(const f of flow){
     f.next-=dt;
@@ -59,7 +63,9 @@ function draw(){
   for(const p of PROPS)if(imageLeft+p.rect.x1*imageScale>-40&&imageLeft+p.rect.x0*imageScale<viewportW+40)actors.push({kind:'prop',prop:p,y:p.y});
   // árboles, macollas y piedras con profundidad: solo los que caen dentro de la pantalla (SCENERY va ordenado por x)
   for(const s of SCENERY){
-   if(s.x+s.w<vx0)continue;if(s.x-s.w>vx1)break;
+   // Un arbusto pequeño puede ir seguido de una copa ancha que aún se ve.
+   if(s.x>vx1+maxSceneryWidth)break;
+   if(s.x+s.w<vx0||s.x-s.w>vx1)continue;
    if(s.y<vy0||s.y-s.h>vy1)continue;
    actors.push({kind:'scn',s,y:s.y});
   }

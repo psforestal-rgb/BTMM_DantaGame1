@@ -1,5 +1,7 @@
 const RELEASE_ID = "2026.07.06.6";
-const CACHE_NAME = `danta-cruce-${RELEASE_ID}`;
+// La copia archivada convive con el juego actual y con otras aplicaciones de GitHub Pages.
+const CACHE_PREFIX = `danta-v1:${self.registration.scope}:`;
+const CACHE_NAME = CACHE_PREFIX + RELEASE_ID;
 const PATCHED_INDEX_KEY = `./__danta_patched_index_${RELEASE_ID}.html`;
 
 const VISUAL_ASSETS = [
@@ -148,7 +150,7 @@ async function servePatchedIndex() {
     await cache.put(PATCHED_INDEX_KEY, patched.clone());
     return patched;
   } catch (_) {
-    const cached = await caches.match(PATCHED_INDEX_KEY);
+    const cached = await caches.match(PATCHED_INDEX_KEY, { cacheName: CACHE_NAME });
     if (cached) return cached;
     return new Response("No fue posible cargar el juego sin conexión.", {
       status: 503,
@@ -180,7 +182,7 @@ self.addEventListener("install", event => {
 self.addEventListener("activate", event => {
   event.waitUntil((async () => {
     const keys = await caches.keys();
-    await Promise.all(keys.filter(key => key !== CACHE_NAME).map(key => caches.delete(key)));
+    await Promise.all(keys.filter(key => key.startsWith(CACHE_PREFIX) && key !== CACHE_NAME).map(key => caches.delete(key)));
     await self.clients.claim();
   })());
 });
@@ -196,16 +198,13 @@ self.addEventListener("fetch", event => {
   if (event.request.method !== "GET") return;
 
   const url = new URL(event.request.url);
-  const sameOrigin = url.origin === self.location.origin;
-  const isDocument = sameOrigin &&
-    (event.request.mode === "navigate" || url.pathname.endsWith("/index.html"));
+  if (!url.href.startsWith(self.registration.scope)) return;
+  const isDocument = event.request.mode === "navigate" || url.pathname.endsWith("/index.html");
 
   if (isDocument) {
     event.respondWith(servePatchedIndex());
     return;
   }
-
-  if (!sameOrigin) return;
 
   event.respondWith((async () => {
     try {
@@ -216,7 +215,7 @@ self.addEventListener("fetch", event => {
       }
       return response;
     } catch (error) {
-      const cached = await caches.match(event.request, { ignoreSearch: true });
+      const cached = await caches.match(event.request, { cacheName: CACHE_NAME, ignoreSearch: true });
       if (cached) return cached;
       throw error;
     }

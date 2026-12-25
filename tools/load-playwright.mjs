@@ -1,4 +1,11 @@
 // Carga Playwright desde el entorno local o desde la ruta original de las pruebas.
+import { existsSync } from 'node:fs';
+import { pathToFileURL } from 'node:url';
+
+export function gameUrl(file) {
+  return pathToFileURL(file).href;
+}
+
 export async function loadChromium() {
   const candidates = [
     'playwright',
@@ -18,5 +25,6 @@ export async function loadChromium() {
 }
 
 export function chromePath() {
-  return process.env.CHROME_PATH || '/usr/bin/google-chrome';
+  // Sin una instalación de Chrome del sistema, usar el Chromium de Playwright.
+  return process.env.CHROME_PATH || (existsSync('/usr/bin/google-chrome') ? '/usr/bin/google-chrome' : undefined);
 }

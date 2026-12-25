@@ -1,5 +1,5 @@
 // Igual que run.mjs pero con datos guardados de una versión anterior y opción de movimiento reducido.
-import { loadChromium, chromePath } from './load-playwright.mjs';
+import { loadChromium, chromePath, gameUrl } from './load-playwright.mjs';
 import path from 'path';
 import { pathToFileURL } from 'url';
 const chromium = await loadChromium();
@@ -11,10 +11,11 @@ const page = await ctx.newPage();
 const errs=[];
 page.on('console', m=>{ if(m.type()==='error') errs.push('console.error: '+m.text()); });
 page.on('pageerror', e=>errs.push('PAGEERROR: '+e.message+'\n'+(e.stack||'').split('\n').slice(0,5).join('\n')));
-await page.goto('file://'+file+hash);
+await page.goto(gameUrl(file)+hash);
 await page.waitForTimeout(2500);
 const shot=async(name)=>page.screenshot({path:`${out}_${name}.png`});
 await shot('0menu');
 if(scriptFile){ const mod=await import(pathToFileURL(path.resolve(scriptFile)).href); await mod.default(page,shot); }
 console.log(errs.length?[...new Set(errs)].slice(0,12).join('\n'):'no errors');
 await browser.close();
+if(errs.length)process.exitCode=1;

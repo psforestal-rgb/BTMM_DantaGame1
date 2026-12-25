@@ -42,6 +42,29 @@ replace("const guideButton = document.querySelector('#toggleRoad');\n", "")
 replace("const HINT = 'Tres alimentos por orilla · cruza con cuidado';\n", "")
 replace("let damageInEncounter=false,lastBank=1,bloomsThisRun=0;", "let damageInEncounter=false,lastBank=1;")
 replace("const COMBO_WINDOW=11;", "const COMBO_WINDOW=16;")
+# Los dos trazados estáticos se comparten entre el mapa y el paisaje.
+remove_fn('drawPathFromSampler')
+replace(between('  // Separación entre sentidos\n', '  // Flechas en el carril adicional\n'),
+        '  drawLaneLines();\n')
+# Solo se migra el récord al abrir una alcancía antigua sin saldo registrado.
+replace("try{storedBank=Number(localStorage.getItem('danta.bank.v1'))}catch{}",
+        "try{const raw=localStorage.getItem('danta.bank.v1');if(raw!==null&&raw.trim())storedBank=Number(raw)}catch{}")
+replace('Number.isFinite(storedBank)&&storedBank>0', 'Number.isFinite(storedBank)&&storedBank>=0')
+# No avanzar un paso extra si se abre la tarjeta final a mitad de un cuadro lento.
+replace('while(frameAccumulator>=1/60){update(1/60);',
+        'while(frameAccumulator>=1/60&&!paused&&!gameOver){update(1/60);')
+# Cintas de capítulo y misión en teléfonos verticales.
+replace(between(" const hudEl=document.querySelector('.hud');\n const top=hudEl?", " for(const b of banners){"),
+        ' const top=hudBottomPx+12;\n')
+replace(between('  const H=big?(b.sub?74:58)', '  const cx=viewportW/2,cy=top+H/2-'),
+        '''  const mascot=big&&dantaSprite?62:0;
+  const {W,H,lines,textWidth,titleSize}=bannerLayout(b,big,mascot);
+''')
+replace(between('  ctx.font=`600 ${big?24:20}px ${FONT}`;ctx.fillText(b.title', '  if(mascot){ // la mascota'),
+        '''  ctx.font=`600 ${titleSize}px ${FONT}`;ctx.fillText(b.title,tx,b.sub?-H/2+(big?24:21):1,textWidth);
+  ctx.font=`500 15px ${FONT}`;
+  for(let i=0;i<lines.length;i++)ctx.fillText(lines[i],tx,H/2-(big?17:15)-(lines.length-1-i)*18,textWidth);
+''')
 # sonido: más volumen general con limitador, pista más presente, percusión por capítulos, viento del páramo
 replace("masterGain=audioCtx.createGain();masterGain.gain.value=.9;masterGain.connect(audioCtx.destination);",
         "masterGain=audioCtx.createGain();masterGain.gain.value=1.7;\n  // limitador: permite subir el volumen general (antes muy bajo en teléfonos) sin que sature\n  {const lim=audioCtx.createDynamicsCompressor();lim.threshold.value=-9;lim.knee.value=8;lim.ratio.value=8;lim.attack.value=.004;lim.release.value=.18;masterGain.connect(lim);lim.connect(audioCtx.destination);}")
@@ -174,6 +197,21 @@ assert len(ci) == 1
 art = json.loads(lines[ci[0]][len('const CHAR_ART='):].rstrip(';'))
 del art['hunter_aim']
 del art['acc_coffee']
+# En nueve curvas del original se perdió el espacio antes de una coordenada cero.
+# Algunos motores de Canvas rechazan el trazado entero si falta un valor.
+for sprite, index, old, new in [
+    ('danto', 0, 'C2900 298-1 307 3', 'C290 0 298-1 307 3'),
+    ('dog_alert', 0, 'C1520 162 2 171 7', 'C152 0 162 2 171 7'),
+    ('dog_alert', 9, 'C1530 162 2 171 7', 'C153 0 162 2 171 7'),
+    ('dog_alert', 28, 'C1530 162 2 171 7', 'C153 0 162 2 171 7'),
+    ('dog_sit', 34, 'C1140 123 0 131 4', 'C114 0 123 0 131 4'),
+    ('veh_sedan', 17, 'C1160 1320 143 4', 'C116 0 132 0 143 4'),
+    ('veh_car_red', 24, 'C63 3 720 81 2', 'C63 3 72 0 81 2'),
+    ('veh_car_purple', 12, 'C2 820 73 2 63', 'C2 82 0 73 2 63'),
+    ('food_dahlia', 0, 'C144 6 1560 169 2', 'C144 6 156 0 169 2'),
+]:
+    path = art[sprite]['p'][index]
+    path[1] = sub1(path[1], old, new)
 INK, CREAM, SHADE, STITCH, BAND = '#392D3F', '#F8F1E2', '#E4D9C3', '#CDBFA2', '#E2CDA6'
 art['acc_chonete'] = {'w': 210, 'h': 130, 'ax': 105, 'ay': 65, 'p': [
  [INK, 'M6 91C6 68 58 55 105 55C152 55 204 68 204 91C204 96 201 101 196 105C190 115 150 124 105 124C60 124 20 115 14 105C9 101 6 96 6 91Z'],

@@ -6,6 +6,7 @@
   "scripts": {
     "build": "python3 build/build.py",
     "publish-game": "python3 build/build.py --publish",
+    "test": "node --test tools/game.test.mjs tools/workers.test.mjs",
     "smoke": "node tools/smoke.mjs index.html"
   },
   "devDependencies": {

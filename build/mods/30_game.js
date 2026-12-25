@@ -56,10 +56,13 @@ function missionLine(){
  return pre+parts.map(p=>p.n>1?`${GOAL_LABEL[p.key]} ${p.have}/${p.n}`:`${GOAL_LABEL[p.key]} ${p.have?'✓':'…'}`).join(' · ');
 }
 // Niveles de tráfico: uno por capítulo. En vida libre sube un nivel cada dos misiones cumplidas.
+// La tabla se comparte entre vehículos. Los valores no cambian durante la partida.
+const trafficStages=STAGES.map((s,i)=>({...s,level:i+1}));
+const kidsTrafficStages=trafficStages.map(s=>({...s,speed:+(s.speed*.8).toFixed(3),
+ traffic:s.traffic.map(t=>+(t*1.3).toFixed(2)),cap:Math.max(3,s.cap-1)}));
 function difficulty(){
- const i=clamp(freeRoam?1+Math.floor(freeDone/2):chapter,1,STAGES.length)-1,s={...STAGES[i],level:i+1};
- if(kidsMode){s.speed=+(s.speed*.8).toFixed(3);s.traffic=[+(s.traffic[0]*1.3).toFixed(2),+(s.traffic[1]*1.3).toFixed(2)];s.cap=Math.max(3,s.cap-1);}
- return s;
+ const i=clamp(freeRoam?1+Math.floor(freeDone/2):chapter,1,STAGES.length)-1;
+ return (kidsMode?kidsTrafficStages:trafficStages)[i];
 }
 function syncHud(){
  scoreEl.textContent=String(score);
@@ -85,7 +88,6 @@ function updateFood(dt){
   f.age+=dt;
   if(!f.eaten&&f.age>=.8&&Math.hypot(player.x-f.x,player.y-f.y)<30){
    f.eaten=true;onScore(f);
-   announce(`${foodType(f).name}, más ${foodType(f).points} puntos. Total ${score}.`);
    break;
   }
  }
@@ -158,6 +160,7 @@ function onScore(food){
  celebrate(1,{x:food.x,y:food.y,text:'+'+gained,gold:gained>=8});
  if(tut.step>=0)tut.ate=true;
  earnSticker('food_'+type.key);
+ announce(`${type.name}, más ${gained} ${gained===1?'punto':'puntos'}. Total ${score}.`);
  checkGoal();
 }
 function checkGoal(){
@@ -167,15 +170,15 @@ function checkGoal(){
  if(!goalMet(m))return;
  if(freeRoam){
   chapterDone=true;lastMissionKey='';updateMission();freeDone++;
-  score+=15;syncHud();updateBest();
+  score+=15;updateBest();syncHud();
   celebrate(2,{title:'¡Misión cumplida!',sub:'+15 puntos'});announce('Misión cumplida. Quince puntos de bono. Las mariposas llegan a celebrar.');sfxFanfare();
   butterflySwarm(5);sfxBloom(); // el bosque sano se llena de vida
-  freeNextT=3;
+  freeNextT=3;saveRun();
   return;
  }
  const steps=CHAPTERS[chapter-1].steps;
  if(chapStep<steps.length-1){ // paso cumplido: sigue el siguiente paso del mismo capítulo
-  score+=8;syncHud();updateBest();sfxFanfare();
+  score+=8;updateBest();syncHud();sfxFanfare();
   chapStep++;newChapStats();lastMissionKey='';updateMission();
   const st=steps[chapStep];
   celebrate(2,{title:`¡Paso ${chapStep} de ${steps.length} cumplido!`,sub:gx(st.text)});
@@ -186,10 +189,19 @@ function checkGoal(){
  }
  chapterDone=true;lastMissionKey='';updateMission();
  player.shield=Math.max(player.shield,2.4); // nada la lastima mientras llega la escena
- score+=20;syncHud();updateBest();
+ score+=20;updateBest();syncHud();
  celebrate(2,{title:'¡Capítulo cumplido!',sub:`Capítulo ${chapter} · +20 puntos`});announce(`Capítulo ${chapter} completo. Veinte puntos de bono.`);sfxFanfare();
  pendingScene={key:CHAPTERS[chapter-1].scene,delay:1.5,wait:0};
+ // Si se cierra antes de la escena, el capítulo y la lámina ya están ganados.
+ const sticker=SCENES[pendingScene.key].sticker;
+ if(sticker)earnSticker(sticker,true);
+ unlockChapter(chapter+1);
  saveRun();
+}
+function unlockChapter(n){
+ if(n<=bestChapter)return;
+ bestChapter=n;
+ try{localStorage.setItem('danta.chapter.v1',String(n))}catch{}
 }
 // La escena de capítulo espera a que la danta esté fuera de la calzada y no haya un encuentro en marcha.
 function tickChapterFlow(dt){
@@ -207,14 +219,12 @@ function tickChapterFlow(dt){
 }
 function advanceChapter(){
  if(chapter>=CHAPTERS.length){
-  freeRoam=true;freeDone=Math.max(freeDone,10);bestChapter=7; // tras la aventura, la vida libre va con el tráfico al máximo
-  try{localStorage.setItem('danta.chapter.v1','7')}catch{}
+  freeRoam=true;freeDone=Math.max(freeDone,10);chapterStartScore=score; // tras la aventura, la vida libre va con el tráfico al máximo
   pickFreeMission(false);saveRun();
   showWinCard();
   return;
  }
  chapter++;
- if(chapter>bestChapter){bestChapter=chapter;try{localStorage.setItem('danta.chapter.v1',String(bestChapter))}catch{}}
  startChapter(true);saveRun();
 }
 function startChapter(announceIt){
@@ -275,21 +285,24 @@ function resetRound(clearScore=false,fromChapter=1){
  // fromChapter: 1–6 capítulo de la aventura; 0 vida libre desde cero; 7 vida libre conservando su nivel de tráfico
  const free=fromChapter<1||fromChapter>CHAPTERS.length;
  if(fromChapter<1)freeDone=0;
- chapter=free?CHAPTERS.length:fromChapter;chapStep=0;freeRoam=false;freeMission=null;pendingScene=null;
+ chapter=free?CHAPTERS.length:fromChapter;chapStep=0;freeRoam=free;freeMission=null;pendingScene=null;
  if(clearScore){score=free||chapter>1?chapterStartScore:0;foodsEaten=0;runBanked=score;}
  runStartBest=best;
  gameOver=false;overlay.hidden=true;respawnPlayer();resetFood();
  buds.length=0;playTime=0;eatPose=0;seedCredits=0;stepDistance=0;frameAccumulator=0;
  runStats={crossings:0,seedsPlanted:0,acorns:0,banks:0,cleanEscapes:0,nearMisses:0,baths:0};damageInEncounter=false;
  comboCount=0;comboTimer=0;shake=0;hurtFlash=0;particles.length=0;banners.length=0;
+ screenConfetti.length=0;bannerRect=null;toastPlaceT=scorePopUntil=0;document.querySelector('#scorePop').hidden=true;
+ plantSeed.sfxT=-9;saveT=3;
  lastBank=safelyOnSide(player.x,player.y,1)?1:(safelyOnSide(player.x,player.y,-1)?-1:0);
  mascotEl.classList.remove('dance');
- resetDantaExpressions();resetTraffic();resetEncounter();resetExtras();updateCamera(0,true);cacheUiRects();drawMiniMap();
+ resetDantaExpressions();resetTraffic();resetEncounter();resetExtras();updateCamera(0,true);cacheUiRects();
  if(free){
-  freeRoam=true;chapterStartScore=score;pickFreeMission(false);
+  chapterStartScore=score;pickFreeMission(false);
   celebrate(2,{title:'Vida libre',sub:freeMission.text});showToast('Misión: '+freeMission.text+'. Al cumplirla llega otra.',4.5,'star');
   announce('Vida libre. Misión: '+freeMission.text);
  }else startChapter(true);
+ compass.target=missionTarget();drawMiniMap();
  tut.ate=false;if(tut.step>=0){tut.step=0;showToast('Toca la pantalla y arrastra el dedo para caminar.',5.5);}
 }
 function endGame(){
@@ -312,13 +325,27 @@ function tickTutorial(dt){
 // ===== Guardado automático: si el navegador se cierra sin querer, la partida se retoma donde iba =====
 // Se guarda cada pocos segundos, al cumplir cada paso, al pausar y cuando la página pasa a segundo plano.
 const RUN_KEY='danta.run.v1';
-let saveT=3;
+let saveT=3,saveFailed=false;
+// El orden de los sitios es fijo. null indica alimento disponible, -1 el instante
+// en que acaba de comerse y un número no negativo los segundos hasta que rebrote.
+function restoreFood(cooldowns){
+ if(!Array.isArray(cooldowns)||cooldowns.length!==FOOD_SITES.length)return;
+ for(let i=0;i<FOOD_SITES.length;i++){
+  const seconds=cooldowns[i];
+  if(!Number.isFinite(seconds)||seconds< -1)continue;
+  const site=FOOD_SITES[i];
+  site.cool=seconds===-1?rand(38,60):clamp(seconds,0,60);site.food=null;
+ }
+ for(let i=edibleFlowers.length-1;i>=0;i--)if(!edibleFlowers[i].site.food)edibleFlowers.splice(i,1);
+}
 function runSnapshot(){
  const pos=cine.active&&cine.saved?cine.saved:player;
  return {v:1,at:Date.now(),kids:kidsMode,sex:dantaSex,chapter,step:chapStep,free:freeRoam,freeDone,freeIdx:freeRoam?FREE_MISSIONS.indexOf(freeMission):-1,
   score,startScore:chapterStartScore,banked:runBanked,foods:foodsEaten,stats:{...chapStats},run:{...runStats},
   health:+healthState.value.toFixed(1),meal:Math.round(healthState.sinceMeal),x:Math.round(pos.x),y:Math.round(pos.y),facing:pos.facing<0?-1:1,
-  time:Math.round(playTime),seeds:seedCredits,tut:tut.step,
+  time:Math.round(playTime),seeds:seedCredits,tut:tut.step,ate:tut.ate,
+  lastPool:POOLS.indexOf(bath.last),combo:comboCount,comboTimer,stepDistance,
+  cooldowns:FOOD_SITES.map(s=>s.food?(s.food.eaten?-1:null):Math.ceil(Math.max(0,s.cool))),
   buds:buds.slice(-40).map(b=>[Math.round(b.x),Math.round(b.y),Math.min(30,Math.round(b.age)),b.hue||0])};
 }
 function saveRun(){
@@ -328,9 +355,13 @@ function saveRun(){
   s.step=0;s.stats={};s.startScore=score;
   if(chapter>=CHAPTERS.length){s.free=true;s.freeDone=Math.max(freeDone,10);s.freeIdx=-1;}else s.chapter=chapter+1;
  }
- try{localStorage.setItem(RUN_KEY,JSON.stringify(s));savedRun=s;}catch{/* almacenamiento no disponible */}
+ // Conservar en esta pestaña incluso si se llenó la cuota o se bloqueó el almacenamiento.
+ savedRun=s;
+ try{localStorage.setItem(RUN_KEY,JSON.stringify(s));saveFailed=false;}
+ catch{saveFailed=true;}
+ return !saveFailed;
 }
-function clearRun(){savedRun=null;try{localStorage.removeItem(RUN_KEY)}catch{}}
+function clearRun(){savedRun=null;saveFailed=false;try{localStorage.removeItem(RUN_KEY)}catch{saveFailed=true;}}
 function loadRun(){
  try{
   const s=JSON.parse(localStorage.getItem(RUN_KEY)||'null');
@@ -356,20 +387,31 @@ function restoreRun(){
  resetRound(true,s.free?7:s.chapter);
  // lo guardado sustituye a los valores de comienzo
  score=Math.max(0,Math.floor(num(s.score)));runBanked=clamp(Math.floor(num(s.banked)),0,score);foodsEaten=Math.max(0,Math.floor(num(s.foods)));
- if(s.free){if(FREE_MISSIONS[s.freeIdx])freeMission=FREE_MISSIONS[s.freeIdx];}
- else chapStep=clamp(Math.floor(num(s.step)),0,CHAPTERS[chapter-1].steps.length-1);
+ if(s.free){
+  if(Number.isInteger(s.freeIdx)&&FREE_MISSIONS[s.freeIdx])freeMission=FREE_MISSIONS[s.freeIdx];
+ }else{
+  chapStep=clamp(Math.floor(num(s.step)),0,CHAPTERS[chapter-1].steps.length-1);
+  unlockChapter(chapter);
+ }
  newChapStats();if(s.stats)for(const k of Object.keys(chapStats))if(Number.isFinite(s.stats[k]))chapStats[k]=Math.max(0,s.stats[k]);
+ // Las partidas v1 guardadas durante los tres segundos de celebración ya incluyen el bono.
+ if(s.free&&goalMet(freeMission))pickFreeMission(false);
  if(s.run)for(const k of Object.keys(runStats))if(Number.isFinite(s.run[k]))runStats[k]=Math.max(0,s.run[k]);
+ restoreFood(s.cooldowns);
+ if(Number.isInteger(s.lastPool))bath.last=POOLS[s.lastPool]||null;
+ comboTimer=clamp(num(s.comboTimer),0,COMBO_WINDOW);comboCount=comboTimer>0?Math.max(0,Math.floor(num(s.combo))):0;
+ stepDistance=clamp(num(s.stepDistance),0,37);
  healthState.value=clamp(num(s.health,kidsMode?5:100),1,kidsMode?5:HEALTH_RULES.max);healthState.sinceMeal=Math.min(num(s.meal),8); // al volver, un rato sin hambre
  const x=num(s.x,startPos.x),y=num(s.y,startPos.y);
  if(x>=WALK.x0&&x<=WALK.x1&&y>=walkTop(x)&&y<=WALK.y1&&!propBlocks(x,y)&&roadFree(x,y,16)){player.x=x;player.y=y;player.scale=sceneScale(y);}
  player.facing=s.facing<0?-1:1;player.shield=2.5;playTime=Math.max(0,num(s.time));seedCredits=clamp(Math.floor(num(s.seeds)),0,5);
  buds.length=0;if(Array.isArray(s.buds))for(const b of s.buds.slice(-40))if(Array.isArray(b)&&Number.isFinite(b[0])&&Number.isFinite(b[1]))buds.push({x:b[0],y:b[1],age:num(b[2],20),hue:clamp(Math.floor(num(b[3])),0,2)});
- if(s.tut===-1)tut.step=-1;
+ if(tut.step!==-1&&Number.isInteger(s.tut))tut.step=clamp(s.tut,-1,3);
+ tut.ate=!!s.ate||foodsEaten>0;
  lastBank=safelyOnSide(player.x,player.y,1)?1:(safelyOnSide(player.x,player.y,-1)?-1:0);
  particles.length=0;banners.length=0;preview.active=false;chapterDone=false;
  place.biome=biomeAt(player.x,player.y);place.seen.add(place.biome); // sin repetir el rótulo del ecosistema donde ya estaba
- syncHud();syncHealth();lastMissionKey='';updateMission();updateCamera(0,true);drawMiniMap();
+ syncHud();syncHealth();lastMissionKey='';updateMission();updateCamera(0,true);compass.target=missionTarget();drawMiniMap();
  const m=currentMission();
  celebrate(2,{title:'Partida recuperada',sub:freeRoam?'Vida libre':gx(`Capítulo ${chapter} · ${CHAPTERS[chapter-1].name}`)});
  showToast('Seguimos donde ibas. '+m.text+'.',4.5,'star');announce('Partida recuperada. '+m.text);
@@ -377,4 +419,3 @@ function restoreRun(){
 }
 function tickAutosave(dt){saveT-=dt;if(saveT<=0){saveT=4;saveRun();}}
 window.addEventListener('pagehide',saveRun);
-document.addEventListener('visibilitychange',()=>{if(document.hidden)saveRun();});

@@ -132,6 +132,7 @@ const SCENERY=[];
  }
  SCENERY.sort((a,b)=>a.x-b.x);
 }
+const maxSceneryWidth=SCENERY.reduce((w,s)=>Math.max(w,s.w),0);
 // ¿La danta está bajo la copa de un roble? Sirve para esconderse del cazador furtivo.
 function underOak(x,y){for(const s of SCENERY)if(s.oak&&Math.abs(x-s.x)<s.w*.4&&y>s.y-34&&y<s.y+30)return true;return false;}
 let dantaOccluded=false; // en este cuadro, ¿alguna copa tapa a la danta?

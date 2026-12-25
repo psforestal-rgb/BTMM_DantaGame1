@@ -172,6 +172,35 @@ function drawMirador(g){
 }
 PROP_DRAW.mirador=drawMirador;
 
+// Las rayas no cambian al mover la cámara. Conservamos el trazado vectorial
+// en coordenadas del mundo, con la misma escala y los mismos guiones que antes.
+function traceLane(path,extra){
+ let started=false;
+ for(let d=0;d<=totalDistance;d+=5){
+  const c=laneCenters(d);
+  if(extra&&c.blend<.03)continue;
+  const p=roadOffset(d,extra?c.extra:c.divider);
+  if(started)path.lineTo(p.x,p.y);
+  else{path.moveTo(p.x,p.y);started=true;}
+ }
+}
+const laneLines=[
+ {extra:false,color:'#fff0bd',width:2.6,dash:[13,10],alpha:.95},
+ {extra:true,color:'#fffbec',width:2.1,dash:[9,11],alpha:.92}
+];
+if(typeof Path2D==='function')for(const line of laneLines){
+ line.path=new Path2D();traceLane(line.path,line.extra);
+}
+function drawLaneLines(){
+ ctx.save();ctx.lineCap='round';ctx.lineJoin='round';
+ for(const line of laneLines){
+  ctx.lineWidth=line.width;ctx.strokeStyle=line.color;ctx.globalAlpha=line.alpha;ctx.setLineDash(line.dash);
+  if(line.path)ctx.stroke(line.path);
+  else{ctx.beginPath();traceLane(ctx,line.extra);ctx.stroke();}
+ }
+ ctx.restore();
+}
+
 // ----- Mapa pequeño y mapa completo: el mismo paisaje con los árboles, a escala -----
 const MAP_VIEW=Object.freeze({x0:MAP_X0,x1:MAP_X1,y0:236,y1:IMAGE_H+26});
 let mapArt=null;
