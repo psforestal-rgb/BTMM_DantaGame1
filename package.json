@@ -1,0 +1,14 @@
+{
+  "name": "huellas-de-danta",
+  "private": true,
+  "type": "module",
+  "description": "Pruebas locales de Huellas de Danta v9",
+  "scripts": {
+    "build": "python3 build/build.py",
+    "publish-game": "python3 build/build.py --publish",
+    "smoke": "node tools/smoke.mjs index.html"
+  },
+  "devDependencies": {
+    "playwright": "^1.49.1"
+  }
+}
