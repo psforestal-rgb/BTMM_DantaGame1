@@ -1,0 +1,250 @@
+// Huellas de Danta v9 · gestos, paso y accesorios del personaje original.
+const dantaFace={clock:0,seed:319871,blinkAt:0,blinkStart:-10,blinkLength:.25,doublePending:false,gestureAt:0,gestureStart:-10,gestureLength:1,kind:'ears',sign:1,biteKind:"rush",chewStart:-10,chewLength:2.1};
+const faceFrames=new Map();
+let faceSource=null;
+function faceRandom(){let n=dantaFace.seed|0;n^=n<<13;n^=n>>>17;n^=n<<5;dantaFace.seed=n>>>0;return dantaFace.seed/4294967296;}
+function faceBetween(a,b){return a+(b-a)*faceRandom();}
+function resetDantaExpressions(){
+ const f=dantaFace;dantaGait.phase=0;dantaGait.weight=0;
+ f.clock=0;f.blinkStart=-10;f.gestureStart=-10;f.chewStart=-10;f.doublePending=false;
+ f.blinkAt=faceBetween(1.3,3.3);f.gestureAt=faceBetween(2.4,5.5);
+}
+function updateDantaExpressions(dt){
+ if(!player.alive)return;
+ const f=dantaFace;f.clock+=dt;
+ if(f.clock>=f.blinkAt){
+  f.blinkStart=f.clock;f.blinkLength=faceBetween(.29,.36);
+  const double=f.doublePending;f.doublePending=false;
+  if(!double&&faceRandom()<.16){f.doublePending=true;f.blinkAt=f.clock+f.blinkLength+.15;}
+  else f.blinkAt=f.clock+faceBetween(2.8,6.6);
+ }
+ if(f.clock>=f.gestureAt){
+  let kind=['ears','trunk','tail'][Math.floor(faceRandom()*3)];
+  if(kind==='trunk'&&Math.hypot(player.vx,player.vy)>25)kind='tail';
+  f.kind=kind;f.sign=faceRandom()<.5?-1:1;f.gestureStart=f.clock;
+  f.gestureLength=kind==='ears'?faceBetween(.85,1.15):kind==='tail'?faceBetween(1.05,1.45):faceBetween(1.25,1.8);
+  f.gestureAt=f.clock+f.gestureLength+faceBetween(3.0,7.0);
+ }
+}
+function expressionAmounts(){
+ if(!dantaMotionEnabled()||!player.alive)return {blink:0,move:0,chew:0,bite:0,intake:0,kind:'ears'};
+ const f=dantaFace,b=(f.clock-f.blinkStart)/f.blinkLength,p=(f.clock-f.gestureStart)/f.gestureLength;
+ let blink=0,move=0;
+ if(b>=0&&b<1){if(b<.37)blink=Math.sin(b/.37*Math.PI/2);else if(b<.53)blink=1;else blink=Math.cos((b-.53)/.47*Math.PI/2);}
+ if(p>=0&&p<1){const envelope=Math.sin(Math.PI*p);move=f.sign*(f.kind==='trunk'?envelope*envelope:envelope*Math.sin(Math.PI*(f.kind==='ears'?3:2)*p));}
+ const elapsed=f.clock-f.chewStart;
+ const intake=elapsed>=0&&elapsed<.44?elapsed/.44:-1;
+ const bite=intake>=0?Math.sin(Math.PI*intake):0;
+ const chewPhase=(elapsed-.44)/f.chewLength;
+ let chew=0;
+ if(chewPhase>=0&&chewPhase<1){const envelope=Math.min(1,chewPhase/.12,(1-chewPhase)/.2);chew=envelope*(.70+.30*Math.sin(chewPhase*Math.PI*8));}
+ return {blink,move,chew,bite,intake,kind:f.kind};
+}
+// Deformación local del sprite en canvas. El cuerpo y el pañuelo permanecen estables.
+// Se cachean 13 posiciones por gesto y 7 de parpadeo; no se procesa la imagen a cada fotograma.
+const eyeAreas=[{cx:951,cy:452,rx:93,ry:88,outer:133},{cx:1150,cy:438,rx:47,ry:72,outer:106}];
+function getFaceFrame(kind,amount){
+ const keyAmount=Math.round(amount*12);if(!keyAmount)return dantaSprite.canvas;
+ const key=kind+':'+keyAmount;if(faceFrames.has(key))return faceFrames.get(key);
+ const src=dantaSprite.canvas,w=src.width,h=src.height;
+ if(!faceSource)faceSource=src.getContext('2d').getImageData(0,0,w,h);
+ const out=document.createElement('canvas');out.width=w;out.height=h;
+ const g=out.getContext('2d'),pixels=g.createImageData(w,h);pixels.data.set(faceSource.data);
+ const sx=w/1450,sy=h/1085,a=keyAmount/12;
+ if(kind==='blink'){
+  g.drawImage(src,0,0);
+  for(const e of eyeAreas){
+   const cx=e.cx*sx,cy=e.cy*sy,rx=e.rx*sx,ry=e.ry*sy;
+   const index=(Math.round((e.cy-e.ry-18)*sy)*w+Math.round(cx))*4;
+   const color=faceSource.data;
+   g.fillStyle=`rgb(${color[index]},${color[index+1]},${color[index+2]})`;
+   g.beginPath();g.ellipse(cx,cy,rx+1,ry+1,0,0,Math.PI*2);g.fill();
+   const openness=Math.max(.025,1-a);
+   if(a<.95){
+    g.save();g.beginPath();g.ellipse(cx,cy,rx,ry*openness,0,0,Math.PI*2);g.clip();
+    g.translate(0,cy*(1-openness));g.scale(1,openness);g.drawImage(src,0,0);g.restore();
+   }else{
+    g.strokeStyle='#483c50';g.lineWidth=2.1;g.lineCap='round';
+    g.beginPath();g.moveTo(cx-rx*.78,cy);g.quadraticCurveTo(cx,cy+ry*.32,cx+rx*.78,cy);g.stroke();
+   }
+  }
+  faceFrames.set(key,out);if(faceFrames.size>14)faceFrames.delete(faceFrames.keys().next().value);return out;
+ }
+ let regions;
+ if(kind==='blink')regions=eyeAreas.map(e=>({x0:e.cx-e.rx*1.35,y0:e.cy-e.outer,x1:e.cx+e.rx*1.35,y1:e.cy+e.outer,eye:e}));
+ else if(kind==='ears')regions=[
+  {x0:630,y0:55,x1:925,y1:373,cx:773,cy:219,rx:141,ry:154,px:824,py:333,angle:.24},
+  {x0:996,y0:44,x1:1215,y1:302,cx:1100,cy:174,rx:109,ry:128,px:1064,py:269,angle:-.19}
+ ];
+ else if(kind==='trunk')regions=[{x0:1084,y0:532,x1:1365,y1:883,cx:1230,cy:710,rx:132,ry:170,px:1168,py:570,angle:.19}];
+ else if(kind==='chew')regions=[{x0:750,y0:520,x1:1135,y1:758,cx:940,cy:638,rx:180,ry:116,cheek:true}];
+ else regions=[{x0:83,y0:474,x1:286,y1:716,cx:178,cy:607,rx:98,ry:108,px:230,py:538,angle:.32}];
+ function samplePixel(x,y,index){
+  const fx=Math.max(0,Math.min(w-1,x)),fy=Math.max(0,Math.min(h-1,y));
+  const ix=Math.floor(fx),iy=Math.floor(fy),tx=fx-ix,ty=fy-iy;
+  const ids=[(iy*w+ix)*4,(iy*w+Math.min(ix+1,w-1))*4,(Math.min(iy+1,h-1)*w+ix)*4,(Math.min(iy+1,h-1)*w+Math.min(ix+1,w-1))*4];
+  const weights=[(1-tx)*(1-ty),tx*(1-ty),(1-tx)*ty,tx*ty];
+  let alpha=0,r=0,green=0,b=0;const data=faceSource.data;
+  for(let k=0;k<4;k++){const j=ids[k],v=weights[k]*data[j+3];alpha+=v;r+=v*data[j];green+=v*data[j+1];b+=v*data[j+2];}
+  pixels.data[index]=alpha?r/alpha:0;pixels.data[index+1]=alpha?green/alpha:0;pixels.data[index+2]=alpha?b/alpha:0;pixels.data[index+3]=alpha;
+ }
+ for(const region of regions){
+  for(let y=Math.max(0,Math.floor(region.y0*sy));y<Math.min(h,Math.ceil(region.y1*sy));y++)for(let x=Math.max(0,Math.floor(region.x0*sx));x<Math.min(w,Math.ceil(region.x1*sx));x++){
+   const px=x/sx,py=y/sy;let ux=px,uy=py;
+   if(region.eye){
+    const e=region.eye,edge=Math.abs(px-e.cx)/e.rx;
+    const weight=1-smoothstep(.86,1.35,edge),scale=1-a*.965*weight;
+    const dy=py-e.cy,ad=Math.abs(dy);if(!weight||ad>=e.outer)continue;
+    const mapped=ad<e.ry*scale?ad/scale:e.ry+(ad-e.ry*scale)*(e.outer-e.ry)/(e.outer-e.ry*scale);
+    uy=e.cy+Math.sign(dy)*mapped;
+   }else if(region.cheek){
+    const dx=px-region.cx,dy=py-region.cy;
+    const radius=Math.hypot(dx/region.rx,dy/region.ry);
+    const weight=1-smoothstep(.45,1,radius);if(!weight)continue;
+    ux=region.cx+dx/(1+.38*a*weight)+10*a*weight;
+    uy=region.cy+dy/(1+.22*a*weight)-13*a*weight;
+   }else{
+    const radius=Math.hypot((px-region.cx)/region.rx,(py-region.cy)/region.ry);
+    const weight=1-smoothstep(.48,1,radius);if(!weight)continue;
+    const angle=-region.angle*a*weight,dx=px-region.px,dy=py-region.py;
+    ux=region.px+dx*Math.cos(angle)-dy*Math.sin(angle);uy=region.py+dx*Math.sin(angle)+dy*Math.cos(angle);
+   }
+   samplePixel(ux*sx,uy*sy,(y*w+x)*4);
+  }
+ }
+ g.putImageData(pixels,0,0);faceFrames.set(key,out);if(faceFrames.size>48)faceFrames.delete(faceFrames.keys().next().value);return out;
+}
+// Paso suave basado en distancia real: los pies no patinan contra los bordes.
+const dantaGait={phase:0,weight:0};
+const gaitFrames=new Map();
+const legAreas=[
+ {x0:430,x1:626,y0:775,y1:1025,cx:525,rx:104,root:775,foot:1005,offset:Math.PI,gain:.72},
+ {x0:878,x1:1110,y0:738,y1:1015,cx:994,rx:109,root:738,foot:995,offset:0,gain:.72},
+ {x0:220,x1:460,y0:660,y1:1052,cx:340,rx:114,root:660,foot:1030,offset:0,gain:1},
+ {x0:630,x1:918,y0:744,y1:1080,cx:775,rx:135,root:744,foot:1052,offset:Math.PI,gain:1}
+];
+function updateDantaGait(dt,dx,dy){
+ const distance=Math.hypot(dx,dy),speed=dt>0?distance/dt:0;
+ const enabled=gestureMode!=='off'&&player.alive&&healthState.stun<=0;
+ const target=enabled?clamp(speed/80,0,1):0;
+ dantaGait.weight=lerp(dantaGait.weight,target,1-Math.exp(-dt*14));
+ if(!enabled)dantaGait.weight=0;
+ if(target>.015)dantaGait.phase=(dantaGait.phase+distance*.085)%(Math.PI*2);
+ if(dantaGait.weight<.015)dantaGait.weight=0;
+}
+function getGaitFrame(){
+ const strength=Math.round(dantaGait.weight*4),phaseIndex=Math.round(dantaGait.phase/(Math.PI*2)*24)%24;
+ if(!strength)return null;
+ const key=phaseIndex+':'+strength;
+ if(gaitFrames.has(key)){const cached=gaitFrames.get(key);gaitFrames.delete(key);gaitFrames.set(key,cached);return cached;}
+ const src=dantaSprite.canvas,w=src.width,h=src.height;
+ if(!faceSource)faceSource=src.getContext('2d').getImageData(0,0,w,h);
+ const top=Math.floor(650*h/1085),out=document.createElement('canvas');out.width=w;out.height=h-top;
+ const g=out.getContext('2d'),pixels=g.createImageData(w,h-top),data=faceSource.data;
+ pixels.data.set(data.subarray(top*w*4));
+ const sx=w/1450,sy=h/1085,a=strength/4,phase=phaseIndex/24*Math.PI*2;
+ function sample(x,y,index){
+  const fx=clamp(x,0,w-1),fy=clamp(y,0,h-1),ix=Math.floor(fx),iy=Math.floor(fy),tx=fx-ix,ty=fy-iy;
+  const ids=[(iy*w+ix)*4,(iy*w+Math.min(w-1,ix+1))*4,(Math.min(h-1,iy+1)*w+ix)*4,(Math.min(h-1,iy+1)*w+Math.min(w-1,ix+1))*4];
+  const weights=[(1-tx)*(1-ty),tx*(1-ty),(1-tx)*ty,tx*ty];let alpha=0,r=0,green=0,b=0;
+  for(let k=0;k<4;k++){const j=ids[k],v=weights[k]*data[j+3];alpha+=v;r+=v*data[j];green+=v*data[j+1];b+=v*data[j+2];}
+  pixels.data[index]=alpha?r/alpha:0;pixels.data[index+1]=alpha?green/alpha:0;pixels.data[index+2]=alpha?b/alpha:0;pixels.data[index+3]=alpha;
+ }
+ for(const leg of legAreas){
+  const swing=Math.sin(phase+leg.offset)*24*a*leg.gain;
+  const lift=Math.max(0,Math.cos(phase+leg.offset))*19*a*leg.gain;
+  for(let y=Math.max(top,Math.floor(leg.y0*sy));y<Math.min(h,Math.ceil(leg.y1*sy));y++){
+   for(let x=Math.max(0,Math.floor(leg.x0*sx));x<Math.min(w,Math.ceil(leg.x1*sx));x++){
+    const px=x/sx,py=y/sy;
+    const side=1-smoothstep(.68,1.05,Math.abs(px-leg.cx)/leg.rx);
+    const attachment=smoothstep(leg.root+15,leg.foot-40,py);
+    const fade=1-smoothstep(leg.foot+5,leg.y1,py),weight=side*attachment*fade;
+    if(weight<=0)continue;
+    sample((px-swing*weight)*sx,(py+lift*weight)*sy,((y-top)*w+x)*4);
+   }
+  }
+ }
+ g.putImageData(pixels,0,0);
+ const result={canvas:out,top};gaitFrames.set(key,result);
+ // Only the lower part is cached; keep a small fixed memory ceiling.
+ if(gaitFrames.size>26)gaitFrames.delete(gaitFrames.keys().next().value);
+ return result;
+}
+function drawWalkingLegs(g){
+ if(gestureMode==='off'||!player.alive)return;
+ const frame=getGaitFrame();if(!frame)return;
+ const source=dantaSprite.canvas;
+ for(const leg of legAreas){
+  const x=Math.max(0,Math.floor(leg.x0*source.width/1450)),y=Math.max(frame.top,Math.floor(leg.y0*source.height/1085));
+  const w=Math.min(source.width-x,Math.ceil((leg.x1-leg.x0)*source.width/1450)+2),h=Math.min(source.height-y,Math.ceil((leg.y1-leg.y0)*source.height/1085)+2);
+  g.clearRect(x,y,w,h);
+  g.drawImage(frame.canvas,x,y-frame.top,w,h,x,y,w,h);
+ }
+}
+let dantaComposite=null;
+function drawExpressiveSprite(im){
+ const pose=expressionAmounts(),source=dantaSprite.canvas;
+ if(!dantaComposite){dantaComposite=document.createElement('canvas');dantaComposite.width=source.width;dantaComposite.height=source.height;}
+ const g=dantaComposite.getContext('2d');g.clearRect(0,0,source.width,source.height);
+ g.drawImage(getFaceFrame(pose.kind,pose.move),0,0);
+ drawWalkingLegs(g);
+ function replacePatch(frame,x,y,w,h){g.clearRect(x,y,w,h);g.drawImage(frame,x,y,w,h,x,y,w,h);}
+ if(pose.chew>0){
+  const frame=getFaceFrame('chew',pose.chew);
+  const x=Math.floor(750*frame.width/1450),y=Math.floor(520*frame.height/1085);
+  const w=Math.ceil(385*frame.width/1450)+2,h=Math.ceil(238*frame.height/1085)+2;
+  replacePatch(frame,x,y,w,h);
+ }
+ if(pose.bite>0){
+  // Local mouth opening over the existing smile; the original sprite is untouched.
+  g.save();g.scale(source.width/1450,source.height/1085);
+  g.beginPath();g.ellipse(1080,663,47,12+35*pose.bite,-.18,0,Math.PI*2);
+  g.fillStyle='#503d50';g.fill();g.strokeStyle='#4d4055';g.lineWidth=7;g.stroke();
+  g.beginPath();g.ellipse(1080,678,27,8*pose.bite,-.18,0,Math.PI*2);
+  g.fillStyle='#e89aae';g.fill();g.restore();
+ }
+ if(pose.blink>0){
+  const frame=getFaceFrame('blink',pose.blink);
+  for(const e of eyeAreas){
+   const x=Math.floor((e.cx-e.rx*1.35)*frame.width/1450),y=Math.floor((e.cy-e.outer)*frame.height/1085);
+   const w=Math.ceil(e.rx*2.7*frame.width/1450)+2,h=Math.ceil(e.outer*2*frame.height/1085)+2;
+   replacePatch(frame,x,y,w,h);
+  }
+ }
+ ctx.drawImage(dantaComposite,-im.width/2,-57,im.width,im.height);
+}
+
+const ACC_PLACE=Object.freeze({
+ flower:{cx:1,cy:-50,w:15,rot:-.15,mirror:true},
+ shades:{cx:21,cy:-25.5,w:30,rot:-.03,mirror:true},
+ beanie:{cx:16,cy:-47,w:30,rot:0,mirror:false},
+ crown:{cx:18,cy:-46,w:23,rot:0,mirror:false},
+ bow:{cx:13,cy:1,w:17,rot:-.1,mirror:false},
+ chonete:{cx:16,cy:-41.5,w:44,rot:-.06,mirror:false},
+ mariposa:{cx:40,cy:-44,w:15,rot:-.25,mirror:false},
+ // la bandera la sostiene con la boca: el extremo inferior del asta (ax,ay) queda en la comisura (24,-10)
+ // asta alargada (stick) para que la tela ondee sobre la cabeza sin tapar los ojos
+ bandera:{cx:24.3,cy:-10.4,w:24,rot:.62,mirror:true,ax:.075,ay:.975,lip:true,stick:24}
+});
+function drawAccessory(key){
+ if(!key||key==='none'||!ACC_PLACE[key])return;
+ const pl=ACC_PLACE[key],name='acc_'+key,sp=charSprite(name),sc=pl.w/sp.w,h=sp.h*sc;
+ ctx.save();ctx.translate(pl.cx,pl.cy);ctx.rotate(pl.rot);if(pl.mirror)ctx.scale(-1,1);
+ const ax=pl.ax??.5,ay=pl.ay??.5;
+ if(pl.stick){
+  // tramo de asta desde la boca hasta la bandera, con el mismo color y contorno que el dibujo
+  ctx.lineCap='round';ctx.strokeStyle=ART.ink;ctx.lineWidth=2.9;ctx.beginPath();ctx.moveTo(0,1);ctx.lineTo(0,-pl.stick);ctx.stroke();
+  ctx.strokeStyle='#D69D68';ctx.lineWidth=1.5;ctx.beginPath();ctx.moveTo(0,1);ctx.lineTo(0,-pl.stick);ctx.stroke();
+  ctx.translate(0,-pl.stick);
+ }
+ ctx.drawImage(sp.canvas,-pl.w*ax,-h*ay,pl.w,h);
+ ctx.restore();
+ if(pl.lip){
+  // labio del hocico por encima del asta para que se vea agarrada con la boca
+  ctx.save();ctx.translate(pl.cx,pl.cy);
+  ctx.fillStyle='#F6DCC6';ctx.beginPath();ctx.ellipse(-.6,.5,2.5,1.5,-.15,0,ART_TAU);ctx.fill();
+  ctx.strokeStyle=ART.ink;ctx.lineWidth=.9;ctx.lineCap='round';
+  ctx.beginPath();ctx.moveTo(-3,-.3);ctx.quadraticCurveTo(-.6,1.4,1.8,-.2);ctx.stroke();
+  ctx.restore();
+ }
+}

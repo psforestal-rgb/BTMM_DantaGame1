@@ -1,0 +1,338 @@
+// Partidas de Explora viven en una clave independiente del juego v9.
+const KEY='huellas.explora.1';
+const nuevosDatos=()=>({peques:true,sonido:true,voz:false,reducir:!!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches,encuentro:false,ciclo:true,acc:'none',album:[],hechas:[],recuerdo:[],partida:null,libres:0});
+let sinGuardar=false;
+const datos=nuevosDatos();
+function leer(){
+ try{
+  const raw=JSON.parse(localStorage.getItem(KEY)||'{}');
+  for(const key in datos)if(typeof datos[key]==='boolean'&&typeof raw[key]==='boolean')datos[key]=raw[key];
+  if(Number.isSafeInteger(raw.libres)&&raw.libres>0)datos.libres=raw.libres;
+  if(typeof raw.acc==='string'&&Object.hasOwn(ACC_PLACE,raw.acc))datos.acc=raw.acc;
+  for(let key of ['album','hechas','recuerdo']){
+   if(Array.isArray(raw[key]))datos[key]=Array.from(new Set(raw[key].filter(k=>key==='hechas'?Number.isInteger(k)&&k>=0&&k<6:typeof k==='string'&&Object.hasOwn(fichas,k))))
+  }
+  let p=raw.partida;
+  if(p&&Number.isInteger(p.ruta)&&p.ruta>=0&&p.ruta<rutas.length&&Number.isInteger(p.paso)&&p.paso>=0&&p.paso<=3&&Number.isFinite(p.x)&&Number.isFinite(p.y)){
+   datos.partida={ruta:p.ruta,paso:p.paso,dir:p.dir===-1?-1:1,x:clamp(p.x,2,98),y:clamp(p.y,0,98),cruzo:p.ruta===3&&p.paso>=2};
+   if(p.ruta===3)datos.partida.y=p.paso>=2?Math.min(32,p.y):Math.max(63,p.y)
+  }
+ }catch{sinGuardar=true}
+}
+leer();
+let estado={},juega=false,libre=false,destino=null,pistaT=0,premioT=0,florecer=0,cruzando=0,bocado=0;
+let tiempoLibre=0,pendiente=0,espera=0,inactivo=0,avisado=false,libreId=null,finLibre=0,ultimoObjeto=null;
+let huellas=[],distPie=0,pie=1,enfocar=false,arrastre=null,pausaAuto=false;
+const teclas=new Set(),panel=$('panel');
+const fase=()=>rutas[estado.ruta];
+const enRiesgo=()=>juega&&!libre&&estado.ruta===1&&estado.paso===2&&datos.encuentro&&!datos.peques;
+function guardar(){
+ if(juega&&!libre)datos.partida={...estado};
+ try{localStorage.setItem(KEY,JSON.stringify(datos));sinGuardar=false}catch{sinGuardar=true}
+}
+function ganar(id){
+ if(!id||!fichas[id]||datos.album.includes(id))return false;
+ datos.album.push(id);guardar();premioT=1.2;return true
+}
+function opcionesLibres(excluir){
+ return objetos().filter(o=>o.id!==excluir&&o.base[5]&&o.id!=='tunel'&&o.id!=='par'&&(estado.ruta!==3||(estado.cruzo?o.base[3]<36:o.base[3]>59)))
+}
+function retoLibre(){
+ if(estado.ruta===3){libreId=estado.cruzo?'canas':'tunel';return}
+ const lista=opcionesLibres(libreId);
+ libreId=lista[Math.floor(Math.random()*lista.length)]?.id||fase().objetos[0][0]
+}
+function actual(){
+ if(!juega)return null;
+ if(!libre)return fase().pasos[estado.paso]||null;
+ let o=fase().objetos.find(o=>o[0]===libreId);
+ if(!o)return null;
+ let ficha=fichas[o[5]],nombre=({casa:'la cabaña',flor:'la dalia',otra:'la flor del colibrí',ave:'el quetzal',avecita:'el quetzal',pizote:'el pizote',hoja:'la hoja del roble',fruto:'la bellota',arbol:'el roble',cojin:'el musgo',poza:'la charca',puya:'la puya',tunel:'el paso de fauna',canas:'la chusquea',par:'la otra danta',animal:'el perezoso',viaje:'las semillas',retoño:'el brote',fruta:'los frutos',mirador:'el mirador'})[o[0]]||ficha?.[0]||'el paisaje';
+ return [o[0],'Buscá '+nombre.toLowerCase(),'Encontrá '+nombre.toLowerCase(),ficha?.[2]||'Observá el paisaje.',ficha?.[2]||'¡Bien!']
+}
+let audio=null;
+function prepararSonido(){
+ if(!datos.sonido)return;
+ try{
+  const AC=window.AudioContext||window.webkitAudioContext;
+  if(!audio&&AC)audio=new AC();
+  if(audio?.state==='suspended')audio.resume().catch(()=>{})
+ }catch{}
+}
+// Sonidos de ambiente y confirmación sintetizados localmente. Sin música ni muestras externas.
+function efecto(tipo){
+ if(!datos.sonido||!audio||audio.state!=='running')return;
+ try{
+  const t=audio.currentTime;
+  if(tipo==='hojas'||tipo==='agua'){
+   let dur=tipo==='agua'?.46:.22;
+   let buf=audio.createBuffer(1,Math.ceil(audio.sampleRate*dur),audio.sampleRate),a=buf.getChannelData(0);
+   for(let j=0;j<a.length;j++)a[j]=(Math.random()*2-1)*Math.sin(Math.PI*j/a.length)*.048;
+   const src=audio.createBufferSource(),f=audio.createBiquadFilter();src.buffer=buf;f.type='lowpass';f.frequency.value=tipo==='agua'?700:2600;src.connect(f);f.connect(audio.destination);src.start(t);return
+  }
+  let b=audio.createOscillator(),v=audio.createGain();b.connect(v);v.connect(audio.destination);
+  let p=tipo==='ave'?[1650,3150,.135]:tipo==='pista'?[650,870,.145]:[365,735,.193];
+  b.frequency.setValueAtTime(p[0],t);b.frequency.exponentialRampToValueAtTime(p[1],t+p[2]*.56);
+  b.frequency.exponentialRampToValueAtTime(p[1]*.82,t+p[2]);v.gain.value=0;v.gain.linearRampToValueAtTime(.044,t+.025);v.gain.exponentialRampToValueAtTime(.0001,t+p[2]);b.start(t);b.stop(t+p[2]+.01)
+ }catch{}
+}
+function voz(msg){
+ if(!datos.voz)return;
+ try{speechSynthesis.cancel();const frase=new SpeechSynthesisUtterance(msg);frase.lang='es-CR';frase.rate=.92;speechSynthesis.speak(frase)}catch{}
+}
+function aviso(texto='',t=3.3,leer=false){
+ $('aviso').textContent=texto;$('aviso').hidden=!texto;pendiente=texto?t:0;
+ if(leer&&texto)voz(texto)
+}
+function actualizarMeta(hablar=false){
+ let p=actual(),titulo=libre?'Vida libre · '+fase().nombre:(estado.ruta+1)+' · '+fase().nombre;
+ $('lugar').textContent=titulo;
+ let texto=p?p[datos.peques?1:2]:'¡Tramo completo!';
+ if(enRiesgo())texto='Hay un cazador. Refugiate bajo el roble.';
+ $('tarea').textContent=texto;$('avance').innerHTML=libre?'':[0,1,2].map(i=>'<i class="'+(i<estado.paso?'ok':i===estado.paso?'hoy':'')+'"></i>').join('');
+ $('avance').setAttribute('aria-label',libre?'Exploración libre':Math.min(estado.paso,3)+' de 3 hallazgos');
+ if(hablar)voz(texto)
+}
+function dejarControl(){arrastre=null;teclas.clear();destino=null;player.vx=player.vy=0}
+function restablecer(){
+ dejarControl();huellas=[];enfocar=false;$('observar').classList.remove('activo');
+ pistaT=premioT=bocado=espera=florecer=cruzando=inactivo=finLibre=tiempoLibre=0;
+ ultimoObjeto=null;avisado=false;libreId=null;aviso();resetDantaExpressions();gestureMode=datos.reducir?'off':'auto'
+}
+function iniciar(n=0,modoLibre=false,continuar=false){
+ prepararSonido();cerrar();if(juega&&!libre)guardar();
+ libre=modoLibre;juega=true;
+ const p=rutas[n].inicio;
+ estado=continuar&&datos.partida?{...datos.partida}:{ruta:n,x:p[0],y:p[1],paso:0,cruzo:false,dir:1};
+ restablecer();if(libre)retoLibre();
+ $('inicio').hidden=true;$('hud').hidden=false;
+ escenario();actualizarMeta(true);guardar();canvas.focus({preventScroll:true});
+ if(estado.paso===3&&!libre){pregunta();return}
+ if(libre)aviso('Tocá lo que querás explorar. Cambiá de lugar desde la pausa.',5.8);
+ else if(!estado.paso&&estado.ruta===0)aviso('Tocá el paisaje para caminar.',5.2);
+ else if(sinGuardar)aviso('El avance queda solo en esta pestaña.',5.6);
+ pintar()
+}
+function casa(){
+ guardar();cerrar();juega=false;libre=false;restablecer();
+ $('inicio').hidden=false;$('hud').hidden=true;menuInicio();escenario();pintar()
+}
+function nivel(peques){datos.peques=peques;guardar();menuInicio();if(juega)actualizarMeta()}
+function olfato(){
+ if(!actual()||cruzando||espera>0)return;
+ prepararSonido();efecto('pista');pistaT=datos.peques?8:5;inactivo=0;avisado=true;
+ dantaFace.kind='trunk';dantaFace.sign=1;dantaFace.gestureLength=1.5;dantaFace.gestureStart=dantaFace.clock;
+ aviso(actual()[3],pistaT,true)
+}
+function cerca(o){
+ let dx=X(estado.x)-o.x,dy=Y(estado.y)-o.y;
+ return Math.hypot(dx,dy*.93)<Math.max(S*32,Math.min(48*S,o.w*.34))
+}
+function encontrar(mx,my){
+ let mejor=null,n=Infinity;
+ for(const o of objetos()){
+  const ancho=Math.max(24,o.w*.53),alto=Math.max(24,o.h*.575),rx=(mx-o.x)/ancho,ry=(my-o.y+o.h*.465)/alto;
+  if(Math.abs(rx)>1.04||Math.abs(ry)>1.08)continue;
+  let valor=rx*rx+.73*ry*ry;
+  if(o.id==='animal'||o.id==='ave')valor-=.25;
+  if(valor<n){mejor=o;n=valor}
+ }
+ return mejor
+}
+function observar(){
+ if(!juega||cruzando||espera>0||panel.open)return;
+ enfocar=!enfocar;$('observar').classList.toggle('activo',enfocar);
+ if(enfocar){dejarControl();aviso('Tocá una planta o un animal para mirarlo de cerca.',7,true)}
+ else aviso()
+}
+function inspeccion(o){
+ enfocar=false;$('observar').classList.remove('activo');aviso();
+ if(!o){aviso('Probá con las hojas, las flores o un animal.');return}
+ if(o.base[5]&&['ave','avecita','pizote','animal','par'].includes(o.id))ganar(o.base[5]);
+ cercaDe(o)
+}
+function ir(px,py,tocar){
+ if(!juega||panel.open||cruzando||espera>0)return;
+ let o=tocar?encontrar(px,py):null;
+ if(enfocar){inspeccion(o);return}
+ if(o&&['pizote','animal','ave','avecita','par'].includes(o.id)){
+  dejarControl();
+  if(libre&&actual()?.[0]===o.id){llegada(o);return}
+  inspeccion(o);return
+ }
+ let x=clamp((px-rect.x)/rect.w*100,3,97),y=clamp((py-rect.y)/rect.h*100,1,98);
+ if(o){x=o.base[2];y=o.base[3]}
+ if(estado.ruta===3){
+  if(o?.id==='tunel'&&libre&&estado.cruzo){estado.cruzo=false;estado.x=40;estado.y=73;retoLibre();actualizarMeta();aviso('Volviste por el paso de fauna.');return}
+  if((!estado.cruzo&&y<61)||(estado.cruzo&&y>34)){
+   if(tocar)aviso(estado.cruzo?'Ya estás del lado del páramo.':'La calle es peligrosa. Quedate en el bosque y buscá el paso.',4.2);
+   dejarControl();return
+  }
+ }
+ ultimoObjeto=null;destino={x,y,id:o?.id||null};
+ if(estado.ruta===0&&!estado.paso&&pendiente>0&&!pistaT)aviso()
+}
+function evitarVía(y){
+ if(estado.ruta!==3)return clamp(y,0,99);
+ return estado.cruzo?clamp(y,0,33):clamp(y,62,99)
+}
+function llegada(o){
+ if(!o||cruzando||espera>0||panel.open)return;
+ const p=actual();
+ if(!p)return;
+ const id=o.id;
+ ultimoObjeto=id;dejarControl();inactivo=0;
+ if(id==='tunel'&&(estado.paso===1||libre)&&!estado.cruzo){
+  pistaT=0;aviso('Bajo la carretera, lejos de los vehículos.',2.2);
+  cruzando=datos.reducir?.18:1.55;efecto('hojas');return
+ }
+ if(p[0]!==id){
+  if(libre&&o.base[5]){
+   ganar(o.base[5]);aviso(fichas[o.base[5]][0]+' · '+fichas[o.base[5]][2],5.3);return
+  }
+  const alternativa={arbusto:'Este arbusto tiene ramas y hojas pequeñas.',hojas:'Mirá las hojas divididas. A esta dalia le faltan las flores.',bayas:'Son frutos, pero no tienen cúpula.',roseta:'Las hojas de la puya salen de un mismo centro.',bambu:'Son cañas con nudos. Buscá otra forma.',dalia2:'¡Esta tiene un botón cerrado! Buscá la de tres flores.',paso:'Primero esperá en un lugar alejado del tráfico.'};
+  if(estado.ruta===0&&p[0]==='otra'&&id==='flor'){aviso('¡Esa ya la viste! Buscá su compañera.');return}
+  aviso(alternativa[o.k]||'Mirá bien la pista. Podés tocar la nariz para olfatear.',3.5);return
+ }
+ acertar(o)
+}
+function acertar(o){
+ const paso=actual();
+ if(!paso)return;
+ const r=estado.ruta;
+ let obtenido=ganar(o.base[5]);premioT=1.2;efecto(o.id==='poza'?'agua':o.id==='otra'?'ave':'acierto');
+ if(r===3&&o.id==='canas'){bocado=1.2;dantaFace.chewStart=dantaFace.clock;ganar('danta')}
+ if(r===4&&o.id==='viaje')florecer=datos.reducir?0:1.4;
+ if(o.id==='poza')bocado=1.2;
+ pistaT=0;avisado=false;inactivo=0;
+ if(libre){
+  datos.libres++;finLibre=1.5;
+  if(r===3&&o.id==='canas')libreId='par';else if(r===3&&o.id==='par')libreId='canas';else retoLibre();
+  if(o.id==='tunel')ganar('danta');
+  espera=.4;aviso((obtenido?'¡Lámina nueva! ':'')+fichas[o.base[5]][0],2.6);actualizarMeta()
+ }else{
+  estado.paso++;
+  aviso(paso[4],datos.peques?4.8:4.1,estado.paso===3);
+  espera=estado.paso===3?1.9:.42;
+  actualizarMeta();
+  if(datos.voz&&estado.paso<3)voz(paso[4]+' '+$('tarea').textContent)
+
+ }
+ guardar()
+}
+function caminar(dt){
+ let dx=0,dy=0,paso=Math.min(540,Math.max(165,239*S))*dt,objetivo=null;
+ let x=X(estado.x),y=Y(estado.y),llego=false;
+ let vx=Number(teclas.has('ArrowRight')||teclas.has('d'))-Number(teclas.has('ArrowLeft')||teclas.has('a'));
+ let vy=Number(teclas.has('ArrowDown')||teclas.has('s'))-Number(teclas.has('ArrowUp')||teclas.has('w'));
+ if(vx||vy){destino=null;const d=Math.hypot(vx,vy);dx=vx/d*paso;dy=vy/d*paso}
+ else if(destino){
+  const dest=destino,ox=X(dest.x)-x,oy=Y(dest.y)-y,d=Math.hypot(ox,oy);
+  objetivo=dest.id?objetos().find(o=>o.id===dest.id):null;
+  const freno=objetivo&&objetivo.k!=='agua'?Math.min(objetivo.w*.26+S*12,35*S):0;
+  const moverse=clamp(d-freno,0,paso);
+  dx=moverse*ox/(d||1);dy=moverse*oy/(d||1);
+  if(d<=freno+paso+.1){destino=null;llego=true}
+ }
+ const ax=estado.x,ay=estado.y;
+ estado.x=clamp(ax+dx*100/rect.w,2,98);estado.y=evitarVía(ay+dy*100/rect.h);
+ dx=X(estado.x)-x;dy=Y(estado.y)-y;
+ if(Math.abs(dx)>.1)estado.dir=Math.sign(dx);
+ player.vx=dx/dt;player.vy=dy/dt;updateDantaGait(dt,dx/S,dy/S);
+ const mov=Math.hypot(dx,dy);
+ if(mov>.1){
+  inactivo=0;distPie+=mov;if(distPie>18*S){
+   distPie=0;pie=-pie;if(!datos.reducir)huellas.push({x:ax,y:ay+.84*pie,a:Math.atan2(dy,dx),vida:1})
+  }
+ }
+ if(llego&&objetivo){estado.dir=objetivo.x>=X(estado.x)?1:-1;llegada(objetivo)}
+ else if(!destino&&mov>.1){
+  const objs=objetos(),o=objs.find(x=>x.id===actual()?.[0]&&cerca(x))||objs.find(x=>cerca(x)&&['pizote','ave','animal','avecita'].includes(x.id));
+  if(!o)ultimoObjeto=null;
+  else if(o.id!==ultimoObjeto){
+   if(o.id===actual()?.[0])llegada(o);
+   else {ultimoObjeto=o.id;ganar(o.base[5]);aviso('¡Descubriste '+fichas[o.base[5]][0].toLowerCase()+'!',3)}
+  }
+ }
+}
+function avanzar(dt){
+ if(panel.open)return;
+ tiempo+=dt;updateDantaExpressions(dt);
+ if(!juega)return;
+ if(libre)tiempoLibre+=dt;
+ for(let h of huellas)h.vida-=dt*.7;
+ huellas=huellas.filter(h=>h.vida>0);bocado=Math.max(0,bocado-dt);
+ premioT=Math.max(0,premioT-dt);florecer=Math.max(0,florecer-dt);pistaT=Math.max(0,pistaT-dt);
+ if(pendiente>0&&(pendiente-=dt)<=0){
+  aviso();if(enfocar){enfocar=false;$('observar').classList.remove('activo')}
+ }
+ if(cruzando>0){
+  if((cruzando-=dt)<=0){
+   cruzando=0;estado.x=40;estado.y=29;estado.cruzo=true;
+   acertar(objetos().find(o=>o.id==='tunel'))
+  }
+  return
+ }
+ if(espera>0){
+  if((espera-=dt)<=0&&estado.paso===3&&!libre){pregunta();return}
+  return
+ }
+ if(!libre&&estado.paso===3){pregunta();return}
+ if(!enfocar)caminar(dt);
+ inactivo+=dt;
+ if(datos.peques&&!avisado&&inactivo>9&&!pendiente&&!enfocar&&!libre){olfato()}
+ if(finLibre>0)finLibre-=dt
+}
+
+canvas.addEventListener('pointerdown',e=>{
+ if(!juega||panel.open||cruzando||espera>0||!e.isPrimary)return;
+ e.preventDefault();prepararSonido();canvas.setPointerCapture?.(e.pointerId);
+ arrastre={x:e.clientX,y:e.clientY,id:e.pointerId,drag:false}
+});
+canvas.addEventListener('pointermove',e=>{
+ if(!arrastre||e.pointerId!==arrastre.id||enfocar)return;
+ if(!arrastre.drag&&Math.hypot(e.clientX-arrastre.x,e.clientY-arrastre.y)<8)return;
+ arrastre.drag=true;ir(e.clientX,e.clientY,false)
+});
+canvas.addEventListener('pointerup',e=>{
+ if(!arrastre||e.pointerId!==arrastre.id)return;
+ let tap=!arrastre.drag;arrastre=null;ir(e.clientX,e.clientY,tap)
+});
+canvas.addEventListener('pointercancel',dejarControl);
+const dirs=['ArrowRight','ArrowLeft','ArrowUp','ArrowDown','w','a','s','d'];
+window.addEventListener('keydown',e=>{
+ if(!juega||panel.open||e.metaKey||e.ctrlKey||e.altKey)return;
+ const k=e.key.length===1?e.key.toLowerCase():e.key;
+ if(dirs.includes(k)){e.preventDefault();teclas.add(k);prepararSonido();return}
+ if(e.repeat)return;
+ if(k==='Escape'||k==='p')pausar();
+ if(k==='h')olfato();
+ if(k==='b')mostrarAlbum();
+ if(k===' '&&document.activeElement?.tagName!=='BUTTON'){
+  e.preventDefault();const cercano=objetos().sort((a,b)=>Math.hypot(a.x-X(estado.x),a.y-Y(estado.y))-Math.hypot(b.x-X(estado.x),b.y-Y(estado.y)))[0];
+  if(cercano&&cerca(cercano))inspeccion(cercano);else olfato()
+ }
+});
+window.addEventListener('keyup',e=>teclas.delete(e.key.length===1?e.key.toLowerCase():e.key));
+window.addEventListener('blur',()=>{dejarControl();if(juega)guardar()});
+window.addEventListener('pagehide',guardar);
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&juega){guardar();if(!panel.open)pausar()}});
+window.addEventListener('resize',()=>{dejarControl();reajustar()});
+let anterior=0,autoT=0;
+function cuadro(ms){
+ const dt=Math.min(.35,(ms-anterior)/1000);
+ if(dt>=(datos.reducir?.029:.013)){
+  anterior=ms;
+  if(!panel.open){
+   // Paso corto de física incluso en un dispositivo que dibuja pocos cuadros.
+   const n=Math.max(1,Math.ceil(dt*40));
+   for(let j=0;j<n&&!panel.open;j++)avanzar(dt/n);
+   pintar();autoT+=dt;if(juega&&autoT>5){guardar();autoT=0}}
+ }
+ requestAnimationFrame(cuadro)
+}
+function listoYa(){
+ const sp=charSprite('danta');dantaSprite={canvas:sp.canvas,width:104,height:80};
+ listo=true;resetDantaExpressions();menuInicio();reajustar();$('jugar').disabled=false;requestAnimationFrame(cuadro)
+}
+

@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="es-CR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#164f4c">
+<meta name="description" content="Recorré el bosque, la turbera y el páramo del Cerro de la Muerte con una danta. Una aventura de observación para toda la familia.">
+<title>Huellas de Danta · Explora el Cerro</title>
+<link rel="icon" href="icono.svg" type="image/svg+xml">
+<link rel="preload" as="image" href="bosque.webp">
+<link rel="preload" as="font" type="font/woff2" href="fredoka-600.woff2" crossorigin>
+<link rel="stylesheet" href="estilo.css">
+<script defer src="atlas.js"></script>
+<script defer src="paso.js"></script>
+<script defer src="plantas.js"></script>
+<script defer src="senderos.js"></script>
+<script defer src="paisaje.js"></script>
+<script defer src="juego.js"></script>
+<script defer src="paneles.js"></script>
+</head>
+<body>
+<div id="app">
+<canvas id="mundo" aria-label="Bosque del Cerro de la Muerte. Tocá el paisaje o usá las flechas para caminar. Espacio para observar." tabindex="0"></canvas>
+<section id="inicio" aria-label="Inicio">
+  <div class="atajos"><button id="ajustes" class="circulo" aria-label="Ajustes y ayuda" data-ico="settings"></button><button class="circulo" id="sonido" aria-label="Sonidos del bosque" data-ico="sound"></button></div>
+  <div id="titulo"><h1>Huellas <span>de Danta</span></h1>
+  <div class="cinta">Explora el Cerro</div></div>
+  <div class="portada">
+    <div class="modos" role="group" aria-label="Dificultad"><button id="peques" aria-pressed="true">Peques <small>5–7</small></button><button id="grandes" aria-pressed="false">Grandes <small>8+</small></button></div>
+    <button class="principal" id="jugar" disabled>Preparando el bosque…</button>
+    <div class="fila"><button class="suave" id="rutas" data-ico="map">Rutas</button><button class="suave" id="album" data-ico="book">Álbum</button></div>
+  </div>
+</section>
+<section id="hud" hidden aria-label="Partida">
+  <div class="arriba">
+   <button id="pausa" class="circulo" aria-label="Pausar y abrir el menú" data-ico="pause"></button>
+   <div id="meta" aria-live="polite" aria-atomic="true"><div id="lugar"></div><strong id="tarea"></strong><div id="avance"></div></div>
+   <button class="circulo" id="pista" aria-label="Olfatear y pedir una pista" data-ico="sniff"></button>
+  </div>
+  <div class="abajo"><button class="circulo" id="cuaderno" aria-label="Abrir el álbum" data-ico="book"></button>
+    <div id="aviso" aria-live="polite" hidden></div>
+    <button class="circulo" id="observar" aria-label="Observar con los binoculares" data-ico="bino"></button>
+  </div>
+</section>
+<dialog id="panel" aria-labelledby="encabezado"><div id="contenido"></div></dialog>
+<noscript>Activá JavaScript para explorar el Cerro.</noscript>
+</div>
+</body>
+</html>

@@ -1,0 +1,271 @@
+const vectores={
+ play:'<path fill="currentColor" d="M7 4v16l13-8Z"/>',
+ pause:'<path d="M8 5v14M16 5v14" stroke-width="4"/>',
+ map:'<path d="m2 6 7-3 6 3 7-3v15l-7 3-6-3-7 3ZM9 3v15M15 6v15"/>',
+ book:'<path d="M12 6Q7 2 2 4v15q5-2 10 2 5-4 10-2V4q-5-2-10 2v15M5 9l3 1m8 0 3-1"/>',
+ sound:'<path d="M3 9h4l5-5v16l-5-5H3ZM16 9q3 3 0 6m3-10q6 7 0 14"/>',
+ silent:'<path d="M3 9h4l5-5v16l-5-5H3ZM16 9l6 6m0-6-6 6"/>',
+ settings:'<circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2.6"/><path stroke-width="3" d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5M19 19l-1.5-1.5M19 5l-1.5 1.5M5 19l1.5-1.5"/>',
+ close:'<path d="m6 6 12 12M6 18 18 6"/>',
+ sniff:'<path d="M3 15c0-6 6-8 9-8 5 0 9 4 9 8 0 5-5 6-9 6-6 0-9-2-9-6Z"/><path stroke-width="3" d="M8 14v2m8-2v2"/><path d="m5 6-2-2m9 0V1m7 5 2-2"/>',
+ bino:'<circle cx="6" cy="15" r="4.5"/><circle cx="18" cy="15" r="4.5"/><path d="m2 13 3-8q2-2 5 0l.5 10m3 0L14 5q3-2 5 0l3 8m-11-2h2m-3-3h4"/>',
+ hat:'<path d="M7 13q-1-9 5-9c4 0 5 3 5 9m-10 0q-12 4 5 6 17-2 5-6c-3 1-7 1-10 0Zm1-4q4 2 8 0"/>',
+ home:'<path d="m2 11 10-9 10 9m-17-2v12h5v-7h4v7h5V9"/>',
+ good:'<path d="m4 12 5 5 11-11"/>',
+ info:'<circle cx="12" cy="12" r="10"/><path d="M12 11v6m0-10v.2"/>'
+};
+function svg(k){return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" aria-hidden="true">'+vectores[k]+'</svg>'}
+function accion(b,fn){b.onclick=e=>{e.stopPropagation();prepararSonido();fn()};return b}
+function nodo(tag,clase='',txt='',p=$('contenido')){
+ let b=document.createElement(tag);if(clase)b.className=clase;if(txt)b.textContent=txt;if(p)p.appendChild(b);return b
+}
+function boton(txt,fn,clase='texto',p=$('contenido'),icon){
+ let b=nodo('button',clase,'',p);if(icon)b.innerHTML=svg(icon);b.append(document.createTextNode(txt));return accion(b,fn)
+}
+function galeria(k,cl='ilustra',p=$('contenido')){
+ let cv=muestra(k);cv.className=cl;cv.setAttribute('aria-hidden','true');p.appendChild(cv);return cv
+}
+function parrafo(t,clase=''){return nodo('p',clase,t)}
+function menuInicio(){
+ for(let k of ['peques','grandes'])$(k).setAttribute('aria-pressed',String(datos.peques===(k==='peques')));
+ $('sonido').innerHTML=svg(datos.sonido?'sound':'silent');
+ $('sonido').setAttribute('aria-pressed',String(datos.sonido));
+ if(listo)$('jugar').innerHTML=svg('play')+(datos.partida?'Continuar':'Jugar')
+}
+let atras=null,vista='';
+function volverMenu(){if(juega)pausar();else cerrar()}
+function cerrar(){
+ if(panel.open)panel.close();
+ if(datos.voz)window.speechSynthesis?.cancel();
+ if(juega)canvas.focus({preventScroll:true});
+ atras=null;vista='';anterior=performance.now()
+}
+function abrir(titulo,volver=cerrar,tipo=''){
+ dejarControl();if(datos.voz)window.speechSynthesis?.cancel();
+ atras=volver;vista=tipo;
+ const c=$('contenido');c.replaceChildren();
+ const cab=nodo('div','cab');let t=nodo('h2','',titulo,cab);t.id='encabezado';
+ if(volver){
+  let b=boton('',volver,'circulo',cab,'close');b.setAttribute('aria-label','Cerrar')
+ }
+ if(!panel.open)panel.showModal();
+ panel.scrollTop=0;requestAnimationFrame(()=>{panel.scrollTop=0})
+}
+panel.addEventListener('cancel',e=>{e.preventDefault();if(atras)atras()});
+panel.addEventListener('click',e=>{
+ if(e.target!==panel||!atras)return;
+ const r=panel.getBoundingClientRect();
+ if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)atras()
+});
+function pausar(){
+ if(!juega||!listo)return;
+ guardar();abrir(libre?'Vida libre':fase().nombre,cerrar,'pausa');
+ parrafo(sinGuardar?'El navegador no permite guardar. Tu aventura dura mientras esta página siga abierta.':libre?'El álbum y tus hallazgos se guardan sin cambiar la aventura.':'Tu avance quedó guardado en este dispositivo.','meta');
+ boton('Seguir jugando',cerrar,'principal',undefined,'play');
+ const f=nodo('div','fila');boton('Rutas',()=>mapa(pausar),'',f,'map');boton('Álbum',()=>mostrarAlbum(pausar),'',f,'book');boton('Mi danta',()=>vestir(pausar),'',f,'hat');
+ if(libre)boton('Cambiar la búsqueda',()=>{retoLibre();actualizarMeta();aviso('¡Una pista nueva!');cerrar()});
+ boton('Ajustes y ayuda',()=>ajustes(pausar),'texto',undefined,'settings');
+ boton('Volver al inicio',casa,'texto',undefined,'home')
+}
+function mapa(volver=cerrar){
+ abrir('Rutas del Cerro',volver,'mapa');
+ parrafo(datos.hechas.length+' de 6 capítulos completados. Elegí el lugar que querés recorrer.','meta');
+ const lista=nodo('div','lista dos');
+ rutas.forEach((r,i)=>{
+  let b=boton('',()=>elegirRuta(i,()=>mapa(volver)),'ficha',lista);galeria(r.arte,'',b);
+  nodo('span','',r.nombre,b);nodo('small','',datos.hechas.includes(i)?'Completado':datos.partida?.ruta===i?'En marcha':'Capítulo '+(i+1),b)
+ });
+ boton('Vida libre',()=>mapaLibre(()=>mapa(volver)),'principal');
+ parrafo('Explorá sin una secuencia fija. Cambiar de sitio en Vida libre conserva tu partida.','meta');
+}
+function mapaLibre(volver){
+ abrir('Vida libre',volver);parrafo('Caminá a tu ritmo. Elegí un lugar y descubrí las láminas que te faltan.','meta');
+ const fila=nodo('div','lista dos');
+ rutas.forEach((r,i)=>{let b=boton('',()=>iniciar(i,true),'ficha',fila);galeria(r.arte,'',b);nodo('span','',r.nombre,b)});
+ parrafo('Búsquedas resueltas · '+datos.libres,'meta')
+}
+function elegirRuta(i,volver){
+ if(datos.partida?.ruta===i&&datos.partida.paso<3){iniciar(i,false,true);return}
+ if(datos.partida&&datos.partida.paso<3){
+  abrir('Cambiar de capítulo',volver);
+  parrafo('Empezar «'+rutas[i].nombre+'» reemplaza el tramo en curso. Conservás tu álbum y los capítulos completos.');
+  boton('Empezar este capítulo',()=>iniciar(i),'principal');boton('Seguir donde estaba',()=>iniciar(0,false,true));return
+ }
+ iniciar(i)
+}
+function ajustes(volver=cerrar){
+ abrir('Ajustes y ayuda',volver,'ajustes');
+ const retornar=()=>ajustes(volver);
+ function control(t,k,fn){
+  let b=boton(t,()=>{datos[k]=!datos[k];b.setAttribute('aria-pressed',String(datos[k]));v.textContent=datos[k]?'Sí':'No';if(fn)fn();guardar();menuInicio()},'opcion');
+  b.setAttribute('aria-pressed',String(datos[k]));const v=nodo('span','marca',datos[k]?'Sí':'No',b);return b
+ }
+ control('Sonidos del bosque','sonido',()=>{if(datos.sonido){prepararSonido();efecto('ave')}});
+ if('speechSynthesis' in window&&'SpeechSynthesisUtterance' in window){
+  control('Leer las pistas en voz alta','voz',()=>{if(datos.voz)voz('Vamos a explorar el Cerro.');else speechSynthesis.cancel()});
+  parrafo('La voz depende de las voces en español del dispositivo.','meta')
+ }
+ control('Reducir el movimiento','reducir',()=>{gestureMode=datos.reducir?'off':'auto';resetDantaExpressions();pintar()});
+ control('Día y noche en Vida libre','ciclo');
+ if(!datos.peques)control('Cazador y perro en el robledal','encuentro',()=>{if(juega)actualizarMeta()});
+ const f=nodo('div','fila');boton('Mi danta',()=>vestir(retornar),'',f,'hat');boton('Guía de juego',()=>ayuda(retornar),'',f,'info');
+ boton('Fotos y fuentes',()=>fuentes(retornar));parrafo('Huellas de Danta · Explora el Cerro · 1.0','meta centro')
+}
+function vestir(volver){
+ abrir('Mi danta',volver);parrafo('Cada capítulo que terminás te da un accesorio. Las láminas también desbloquean premios.','meta');
+ const l=nodo('div','lista');
+ const prendas=[['none','Natural'],['flower','Flor'],['bow','Lazo'],['beanie','Gorro'],['shades','Lentes'],['chonete','Chonete'],['crown','Corona'],['mariposa','Mariposa'],['bandera','Bandera']];
+ prendas.forEach(([k,name],i)=>{
+  let disponible=i<7?datos.hechas.length>=i:datos.album.length>=(i===7?8:16);
+  let b=boton('',()=>{datos.acc=k;guardar();pintar();vestir(volver)},'ficha'+(k===datos.acc?' seleccion':'')+(disponible?'':' falta'),l);
+  b.disabled=!disponible;b.setAttribute('aria-pressed',String(k===datos.acc));galeria(i?'acc_'+k:'danta','',b);
+  nodo('span','',name,b);
+  if(!disponible)nodo('small','',i<7?i+(i===1?' capítulo':' capítulos'):(i===7?'8':'16')+' láminas',b)
+ });
+ boton('Listo',volver,'principal')
+}
+function ayuda(volver){
+ abrir('Cómo explorar',volver);
+ for(const [icon,t] of [['sniff','Tocá una planta o arrastrá el dedo para caminar. El hocico te da pistas y marca un rastro.'],['bino','Activá los binoculares y tocá una planta para verla de cerca. También podés tocar un animal directamente.'],['book','El álbum guarda hallazgos y fotos de plantas reales. Probá reconocerlas para practicar.'],['map','En Rutas podés elegir cualquier capítulo o entrar a Vida libre. El túnel del juego es imaginario.']]){
+  const p=parrafo(t);let i=document.createElement('span');i.innerHTML=svg(icon);i.style.cssText='display:inline-block;vertical-align:middle;width:25px;height:25px;margin-right:9px';p.prepend(i)
+ }
+ parrafo('Teclado · Flechas o WASD para caminar, espacio para observar cerca, H para olfatear, B para abrir el álbum y P para pausar.','meta');
+ parrafo('El progreso pertenece a este navegador. La versión anterior tiene su propia partida.','meta');boton('Entendido',volver,'principal')
+}
+function enlace(p,label,url){
+ let a=nodo('a','',label,p);a.href=url;a.target='_blank';a.rel='noopener noreferrer';return a
+}
+function credito(name,p){
+ const [autor,ficha,licencia]=creditos[name],bloque=nodo('div','credito','',p);
+ enlace(bloque,autor,ficha.startsWith('https://')?ficha:'https://commons.wikimedia.org/wiki/File:'+ficha);bloque.append(' · ');
+ enlace(bloque,'CC '+licencia.split('/')[0].toUpperCase()+' 3.0'+(licencia.endsWith('us')?' US':''),'https://creativecommons.org/licenses/'+licencia+'/');
+ if(licencia==='by/4.0')bloque.lastChild.textContent='CC BY 4.0'
+}
+function foto(name,alt,p=$('contenido')){
+ const im=nodo('img','foto','',p);im.alt=alt;
+ im.onerror=()=>{im.hidden=true;nodo('small','', 'Esta foto necesita conexión la primera vez.',p)};
+ im.src='fotos/'+name;return im
+}
+function fuentes(volver){
+ abrir('Sobre este bosque',volver);
+ parrafo('Una aventura de Huellas de Danta ambientada en el Cerro de la Muerte, Costa Rica. Los paisajes, los tiempos y el paso de fauna son recreaciones educativas. Las fotos de cultivo sirven para observar la forma de la planta.');
+ parrafo('El bambú se ilustra con una chusquea del páramo. La historia de la semilla explica un proceso posible. No identifica la planta que comió esa danta.','pista');
+ for(const [texto,en] of [
+ ['Tobler · Dieta de la danta en Talamanca','https://doi.org/10.1111/j.1744-7429.2002.tb00563.x'],
+ ['Capece y colaboradores · Semillas y dantas','https://doi.org/10.1111/j.1749-4877.2012.00313.x'],
+ ['UNED · Turberas de Salsipuedes y cerro Asunción','https://doi.org/10.22458/urj.v10i1.2030'],
+ ['Manual de Plantas de Costa Rica · Dalia','https://www.mobot.org/Manual.Plantas/003736/S004056.html'],
+ ['Manual de Plantas de Costa Rica · Chusquea','https://www.mobot.org/Manual.Plantas/050531/S050610.html'],
+ ['International Oak Society · Roble','https://mail.internationaloaksociety.org/content/species-spotlight-quercus-costaricensis-liebm'],
+ ['SINAC · Visita responsable','https://www.sinac.go.cr/ES/turismo/Documents/Visita%20segura%20y%20responsable.pdf']])enlace(parrafo(''),texto,en);
+ nodo('h3','','Fotografías');
+ for(let f of Object.keys(creditos))credito(f);
+ parrafo('Danta, personajes, elementos de paisaje y animaciones adaptados de Huellas de Danta v9. Tipografía Fredoka. Edición alternativa del proyecto BTMM_DantaGame1.','meta');
+ enlace(parrafo('','meta'),'Licencia de la tipografía Fredoka','fredoka-OFL.txt');boton('Volver',volver,'principal')
+}
+
+function mostrarAlbum(volver=cerrar){
+ abrir('Álbum del Cerro',volver,'album');
+ const total=Object.keys(fichas).length,retornar=()=>mostrarAlbum(volver);
+ parrafo(datos.album.length+' de '+total+' láminas · '+datos.recuerdo.length+' de 5 plantas reconocidas en fotos.','meta');
+ if(datos.album.length===total)parrafo('¡Encontraste todas las láminas!','pista');
+ boton('Jugar con fotos reales',()=>retoFoto(0,retornar),'principal');
+ const l=nodo('div','lista');
+ Object.entries(fichas).forEach(([id,f])=>{
+  let ganada=datos.album.includes(id);
+  const b=boton('',()=>ficha(id,retornar,!ganada),'ficha'+(ganada?'':' falta'),l);
+  galeria(f[1],'',b);nodo('span','',ganada?f[0]:'¿Dónde está?',b);
+  if(ganada&&datos.recuerdo.includes(id))nodo('small','','Reconocida',b)
+ });
+ boton('Cerrar el álbum',volver)
+}
+function ficha(id,volver,oculta=false){
+ const f=fichas[id];
+ abrir(oculta?'Una pista':f[0],volver,'detalle');
+ galeria(f[1]);
+ if(oculta){parrafo(f[3],'pista');boton('Volver al álbum',volver,'principal');return}
+ if(f[4])parrafo(f[4],'ante centro');
+ parrafo(f[2],'leccion');
+ if(f[5]){
+  foto(f[5],f[0]+' en una fotografía real');credito(f[5]);
+  const i=ensayos.findIndex(e=>e[0]===id);
+  if(i!==-1)boton('Practicar con fotos',()=>retoFoto(i,()=>ficha(id,volver),true),'principal')
+ }
+ boton('Volver',volver)
+}
+function cercaDe(o){
+ if(o.base[5]&&datos.album.includes(o.base[5])){ficha(o.base[5],cerrar);return}
+ const referencia=Object.keys(fichas).find(key=>fichas[key][1]===o.k);
+ const general={dalia2:'Una planta alta con hojas divididas y flores lilas. También tiene un botón cerrado.',hojas:'Las hojas salen de los lados del tallo y se dividen en muchos folíolos.',roseta:'Las hojas puntiagudas nacen juntas desde la base.',hoja:'Una hoja alargada, con muchos nervios y un borde poco ondulado.',arbusto:'Un arbusto bajo con ramas y hojas pequeñas.',fern1:'Un helecho con frondas muy divididas.',oak2:'Un árbol de copa grande y ramas cubiertas de otras plantas.',semilla:'En este ejemplo varias semillas pequeñas viajaron con una danta.'};
+ abrir('Mirá de cerca',cerrar);
+ galeria(o.k);parrafo(general[o.k]||fichas[referencia||o.base[5]]?.[2]||'Mirá la forma de las hojas.','leccion centro');
+ boton('Seguir explorando',cerrar,'principal')
+}
+function retoFoto(n,volver,uno=false){
+ const [id,a,b,title,tip]=ensayos[n];abrir(title,volver,'reto');
+ if(!uno)parrafo('Desafío de fotos · '+(n+1)+' de '+ensayos.length,'meta');
+ let l=nodo('div','comparar'),done=false;const orden=Math.random()<.5?[a,b]:[b,a];
+ let botones=orden.map((nombre,i)=>{
+  const b=boton('',()=>{
+   if(done)return;
+   feedback.textContent=(nombre===a?'¡La encontraste! ':'Mirá otra vez. ')+tip;
+   if(nombre!==a){feedback.hidden=false;return}
+   done=true;efecto('acierto');
+   if(!datos.recuerdo.includes(id)){datos.recuerdo.push(id);guardar()}
+   botones.forEach((el,j)=>{el.disabled=true;if(i===j)el.style.background='#ade89e'});
+   feedback.hidden=false;botonPista.remove();salto?.remove();
+   for(const f of orden)credito(f);
+   let last=n===ensayos.length-1;
+   const siguiente=boton(uno?'Volver a la ficha':last?'Terminar':'Siguiente foto',uno||last?volver:()=>retoFoto(n+1,volver),'principal');
+   siguiente.scrollIntoView?.({block:'nearest'})
+  },'',l);
+  const im=foto(nombre,'Ejemplar '+(i+1),b);
+  im.onerror=()=>{b.disabled=true;im.hidden=true;nodo('small','','Foto sin conexión',b)};
+  nodo('span','','Foto '+(i+1),b);return b
+ });
+ let feedback=parrafo('','pista');feedback.setAttribute('role','status');feedback.hidden=true;
+ let salto=null;const botonPista=boton('Ver una pista',()=>{feedback.hidden=false;feedback.textContent=tip});
+ if(!uno)salto=boton(n===ensayos.length-1?'Volver al álbum':'Saltar foto',n===ensayos.length-1?volver:()=>retoFoto(n+1,volver));
+}
+function pregunta(){
+ let r=fase(),[lamina,rol,txt,bien,mal,tip]=r.final;
+ abrir(rol,null,'pregunta');
+ galeria(fichas[lamina][1]);parrafo(txt,'leccion');
+ let respuestas=[bien,mal];if(Math.random()<.5)respuestas.reverse();
+ if(datos.voz)voz(txt+' Primera opción. '+respuestas[0]+' Segunda opción. '+respuestas[1]);
+ for(const s of respuestas){
+  let b=boton(s,()=>{
+   if(s===bien){b.classList.add('bien');completar();return}
+   avisoError.textContent=tip+' Probá otra vez.';avisoError.hidden=false;b.classList.add('mira');voz(tip);avisoError.scrollIntoView?.({block:'nearest'})
+  },'elegir')
+ }
+ let avisoError=parrafo('','pista');avisoError.hidden=true;avisoError.setAttribute('role','status');
+ boton('Guardar y salir',casa)
+}
+function completar(){
+ const n=estado.ruta,r=fase(),nuevo=!datos.hechas.includes(n),hizoTodo=()=>datos.hechas.length===6;
+ const antes=datos.hechas.length;ganar(r.final[0]);
+ if(nuevo)datos.hechas.push(n);
+ const done=hizoTodo(),next=done?null:([1,2,3,4,5].map(k=>(n+k)%6).find(j=>!datos.hechas.includes(j))??0);
+ guardar();juega=false;datos.partida=done?null:{ruta:next,paso:0,x:rutas[next].inicio[0],y:rutas[next].inicio[1],dir:1,cruzo:false};guardar();
+ efecto('acierto');
+ abrir(done?'¡Guardiana del Cerro!':'¡Tramo completo!',null,'fin');
+ galeria(done?'danta':r.arte);parrafo(r.final[6],'leccion');
+ parrafo(datos.hechas.length+' de 6 capítulos · '+datos.album.length+' láminas'+(antes!==datos.hechas.length?' · Nuevo accesorio':'')+'.','meta');
+ if(done)boton('Explorar en Vida libre',()=>mapaLibre(casa),'principal');else boton('Seguir · '+rutas[next].nombre,()=>iniciar(next),'principal');
+ const f=nodo('div','fila');boton('Álbum',()=>mostrarAlbum(casa),'',f,'book');boton('Mi danta',()=>vestir(casa),'',f,'hat');boton('Inicio',casa,'',f,'home')
+}
+for(const b of document.querySelectorAll('[data-ico]'))b.insertAdjacentHTML('afterbegin',svg(b.dataset.ico));
+accion($('jugar'),()=>iniciar(0,false,!!datos.partida));
+accion($('peques'),()=>nivel(true));accion($('grandes'),()=>nivel(false));
+accion($('rutas'),()=>mapa());accion($('album'),()=>mostrarAlbum());
+accion($('ajustes'),()=>ajustes());accion($('pausa'),pausar);
+accion($('pista'),olfato);accion($('cuaderno'),()=>mostrarAlbum());accion($('observar'),observar);
+accion($('sonido'),()=>{datos.sonido=!datos.sonido;menuInicio();guardar();if(datos.sonido){prepararSonido();efecto('ave')}});
+menuInicio();
+const mandosInicio=[...document.querySelectorAll('#inicio button')];
+for(const b of mandosInicio)b.disabled=true;
+bitmap.onload=()=>{listoYa();for(const b of mandosInicio)b.disabled=false};
+bitmap.onerror=()=>{$('jugar').textContent='Volver a cargar';$('jugar').disabled=false;$('jugar').onclick=()=>location.reload()};
+bitmap.src='bosque.webp';
+

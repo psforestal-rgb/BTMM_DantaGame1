@@ -1,0 +1,40 @@
+# Huellas de Danta · Explora el Cerro
+
+[Jugar en la página alternativa](https://huellas-de-danta-explora.psforestal.chatgpt.site/)
+
+Edición independiente del juego educativo ambientado en el Cerro de la Muerte, Costa Rica. La rama codex/danta-explora parte de 1ccd550502cabb58be682163e0503f2c5177a124. El sitio alternativo sirve el contenido de esta carpeta. El index.html de la raíz, el compilador de v9 y las versiones anteriores permanecen intactos.
+
+## Para jugar
+
+- Elegí Peques (5 a 7 años) o Grandes (8 en adelante) y tocá Jugar. Continuar recupera el punto de la aventura que guardó este navegador.
+- Tocá el paisaje o arrastrá para caminar. También podés usar las flechas o WASD. Con H obtenés una pista. Con espacio observás el elemento cercano. B abre el álbum y P abre la pausa.
+- Usá el hocico para olfatear o los binoculares para observar de cerca. Podés descubrir animales opcionales y obtener las 21 láminas en ambos niveles.
+- Los seis capítulos tienen tres objetivos de observación o exploración y una decisión final con explicación y reintento. Rutas permite saltar a otro capítulo. Vida libre conserva el punto de la aventura.
+- Jugá con fotografías reales desde el álbum, incluso si todavía no has completado las láminas.
+- Ajustes permite cambiar los efectos de sonido, activar la lectura de pistas si el navegador la admite, reducir el movimiento, personalizar la danta y en Grandes activar el encuentro opcional con el cazador y el perro.
+
+## Diseño y fuentes
+
+El paso de fauna es un elemento ficticio. La danta espera a cubierto y se desplaza por debajo de los vehículos. No se premia invadir la carretera. La historia de la dispersión ilustra un proceso posible sin adjudicarlo a toda la dieta ni a un arbusto concreto. El ramoneo de hojas y el recorrido de una semilla son acciones diferentes. No se recomienda manipular plantas u observar fauna fuera de senderos.
+
+- [Tobler, dieta de la danta en Talamanca](https://doi.org/10.1111/j.1744-7429.2002.tb00563.x)
+- [León Alfaro y Reyes Chaves, turberas de Salsipuedes y cerro Asunción](https://doi.org/10.22458/urj.v10i1.2030)
+- [Capece, Aliaga-Rossel y Jansen, semillas transportadas por dantas en Panamá](https://doi.org/10.1111/j.1749-4877.2012.00313.x)
+
+La danta, las animaciones de marcha y gestos, la fauna, los elementos decorativos y los accesorios proceden de Huellas de Danta v9. El módulo plantas.js contiene los dibujos botánicos de esta edición. Las ocho fotografías incluyen autor, enlace de origen y licencia en senderos.js. Los créditos están visibles en Ajustes y ayuda, en las fichas y en los retos. La figura 1A se extrajo del artículo de Cruz-Laufer, Mardones y Piepenbring con su flecha original. Las fotografías conservan sus propias licencias. El texto de la licencia de Fredoka está en fredoka-OFL.txt.
+
+## Ejecución y pruebas
+
+Es una aplicación web estática sin compilación. Desde la raíz del repositorio, para probar esta edición en un servidor local, ejecutá lo siguiente.
+
+```sh
+python3 -m http.server 8080 --directory explora
+```
+
+Abrí http://localhost:8080/. Los archivos se sirven juntos y las fotos se cargan al consultarlas. El estado reside únicamente en la clave huellas.explora.1 de localStorage. Las partidas de v9 quedan separadas. La edición no usa cuentas ni telemetría.
+
+```sh
+node --test tools/explora.test.mjs
+```
+
+Las pruebas automatizadas de lógica usan Node sin paquetes adicionales. Simulan desplazamiento y selección en ambos niveles, cuatro tamaños de pantalla, los 18 objetivos, fin de capítulos, el álbum completo, Vida libre, guardado y restauración, almacenamiento bloqueado, paso de fauna y archivos fotográficos. No sustituyen pruebas con familias. La publicación del sitio alternativo se administra de forma independiente de la página principal de GitHub Pages.
