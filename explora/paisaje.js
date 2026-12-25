@@ -267,6 +267,10 @@ function pintarObjeto(o,t){
   }
   arte(ctx,k,x,y,h,k==='coati'||k==='danto',rot);ctx.globalAlpha=1;
  }
+ if(k==='cabin'){
+  sombra(ctx,x-w*.38,y+h*.07,h*.12,.5);
+  patrulla.cabana(ctx,x-w*.38,y+h*.085,h*.72,t)
+ }
  if(id==='otra'&&estado.ruta===0&&(libre||estado.paso>=1)){
   const vuela=libre||estado.paso>=2;
   const dx=vuela?(-.43+Math.cos(t*1.8)*.12):-.83;

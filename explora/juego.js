@@ -1,6 +1,6 @@
 // Partidas de Explora viven en una clave independiente del juego v9.
 const KEY='huellas.explora.1';
-const nuevosDatos=()=>({peques:true,sonido:true,voz:false,reducir:!!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches,encuentro:false,ciclo:true,acc:'none',album:[],hechas:[],recuerdo:[],partida:null,libres:0});
+const nuevosDatos=()=>({peques:true,sonido:true,voz:false,reducir:!!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches,encuentro:false,ciclo:true,acc:'none',album:[],hechas:[],recuerdo:[],sellos:[],partida:null,libres:0});
 let sinGuardar=false;
 const datos=nuevosDatos();
 function leer(){
@@ -12,6 +12,7 @@ function leer(){
   for(let key of ['album','hechas','recuerdo']){
    if(Array.isArray(raw[key]))datos[key]=Array.from(new Set(raw[key].filter(k=>key==='hechas'?Number.isInteger(k)&&k>=0&&k<6:typeof k==='string'&&Object.hasOwn(fichas,k))))
   }
+  if(Array.isArray(raw.sellos))datos.sellos=[...new Set(raw.sellos.filter(id=>typeof id==='string'&&esGuarda(id)))];
   let p=raw.partida;
   if(p&&Number.isInteger(p.ruta)&&p.ruta>=0&&p.ruta<rutas.length&&Number.isInteger(p.paso)&&p.paso>=0&&p.paso<=3&&Number.isFinite(p.x)&&Number.isFinite(p.y)){
    datos.partida={ruta:p.ruta,paso:p.paso,dir:p.dir===-1?-1:1,x:clamp(p.x,2,98),y:clamp(p.y,0,98),cruzo:p.ruta===3&&p.paso>=2};

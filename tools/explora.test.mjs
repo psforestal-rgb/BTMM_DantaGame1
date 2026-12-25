@@ -15,7 +15,7 @@ function mundo(W,H,datos={}){
   window:{addEventListener(){},matchMedia:()=>({matches:false})},localStorage:{getItem:key=>datos[key],setItem:(k,v)=>{datos[k]=v}},
   performance:{now:()=>0},Image:class{},devicePixelRatio:1,console,assert});
  const run=s=>vm.runInContext(s,ctx);
- for(const n of ['atlas','paso','plantas','senderos','paisaje','juego','paneles']) {
+ for(const n of ['atlas','paso','plantas','senderos','paisaje','equipo','guardaparques','juego','paneles']) {
   let codigo=readFileSync(join(dir,n+'.js'),'utf8');
   if(n==='paneles')codigo=codigo.split('for(const b of document.querySelectorAll')[0];
   vm.runInContext(codigo,ctx,{filename:n+'.js'})
@@ -80,3 +80,87 @@ test('Fotos con archivo y crédito y persistencia restringida',()=>{
  }
 })
 
+
+test('Los sellos son opcionales y se conservan sin regalar láminas ni mover la partida',()=>{
+ const datos={};
+ const env=mundo(390,844,datos);
+ env.run(`iniciar(0);visita('flor');guardar();
+  const previo=JSON.stringify(datos.partida);
+  assert.equal(datos.sellos.length,0);
+  assert.equal(Object.keys(fichas).length,21);
+  for(const id of Object.keys(guardas)){
+   assert.ok(fichas[id]);sellarReto(id);sellarReto(id)
+  }
+  sellarReto('danta');sellarReto('__proto__');
+  assert.equal(datos.sellos.length,4);
+  assert.equal(datos.album.length,1);
+  assert.equal(JSON.stringify(datos.partida),previo);
+  assert.equal(datos.hechas.length,0)`);
+ const ses=mundo(320,568,datos);
+ ses.run(`assert.equal(datos.sellos.join(','),'turistas,guarda,limpieza,semilla');
+  assert.equal(datos.partida.paso,1);assert.equal(datos.album.join(','),'dalia')`);
+ assert.ok(readFileSync(join(dir,'equipo.webp')).length>1000)
+});
+test('Compatibilidad con partidas sin sellos y descarte de datos ajenos',()=>{
+ const previo={album:['roble','guarda'],hechas:[1],recuerdo:['roble']};
+ for(const sellos of [undefined,'no',null,['x','guarda','guarda','dalia','__proto__',4,['limpieza']]]){
+  const env=mundo(390,844,{'huellas.explora.1':JSON.stringify({...previo,sellos})});
+  env.run(`assert.equal(datos.sellos.length,${Array.isArray(sellos)?1:0});
+   assert.equal(datos.album.join(','),'roble,guarda');
+   assert.equal(datos.recuerdo[0],'roble');assert.equal(datos.hechas[0],1)`)
+ }
+});
+test('Fauna, binoculares y mochila dan otra oportunidad antes de resolver',()=>{
+ const env=mundo(390,844);
+ env.run(`const nada=()=>{},registro=[];
+  let botones=[],resueltos=0;
+  const p={replaceChildren(){botones=[]},firstChild:{focus:nada},remove:nada};
+  boton=(txt,fn)=>{const b={txt,fn,setAttribute:nada,classList:{add:nada}};botones.push(b);return b};
+  nodo=(tipo,clase,txt,padre)=>{if(tipo==='span')padre.txt=txt;return p};
+  for(const peques of [true,false]){
+   datos.peques=peques;resueltos=0;
+   libreta(p,t=>registro.push(t),()=>resueltos++);
+   for(let n=0;n<(peques?1:2);n++){
+    const clave=Object.keys(notasFauna).find(k=>registro.at(-1).endsWith(notasFauna[k][0]));
+    assert.ok(clave);
+    assert.equal(botones.length,peques?2:3);
+    botones.find(b=>b.txt!==fichas[clave][0]).fn();
+    assert.equal(resueltos,0);
+    botones.find(b=>b.txt===fichas[clave][0]).fn()
+   }
+   assert.equal(resueltos,1)
+  }
+  for(const invertir of [true,false]){
+   botones=[];resueltos=0;distancia(p,invertir,nada,()=>resueltos++);
+   botones[1].fn();botones[invertir?0:2].fn();assert.equal(resueltos,0);
+   botones[invertir?2:0].fn();assert.equal(resueltos,1)
+  }
+  botones=[];resueltos=0;mochila(p,nada,()=>resueltos++);
+  botones.find(b=>b.txt==='Hoja').fn();botones.find(b=>b.txt==='Bellota').fn();
+  const botella=botones.find(b=>b.txt==='Botella');botella.fn();botella.fn();
+  assert.equal(resueltos,0);
+  botones.find(b=>b.txt==='Envoltura').fn();assert.equal(resueltos,1)`)
+})
+
+test('Los cuatro gestos parten de la ilustración, alcanzan la pose y vuelven al reposo',()=>{
+ const env=mundo(390,844);
+ env.run(`assert.equal(new Set(Object.values(guardas).map(v=>v.clave)).size,4);
+  for(const {clave} of Object.values(guardas)){
+   const inicio=patrulla.pose(clave,0),medio=patrulla.pose(clave,1.1);
+   assert.equal(inicio.sube,0);assert.equal(inicio.giro,0);assert.equal(medio.sube,1);
+   assert.notEqual(medio.giro,0);assert.deepEqual(patrulla.pose(clave,3.12),inicio);
+   assert.ok(patrulla.pose(clave,.1).cerrar)
+  }
+  assert.notEqual(patrulla.pose('gp_3_rizada',1).ola,patrulla.pose('gp_3_rizada',1.5).ola)`)
+})
+test('La historia exige los cuatro pasos en orden, en Peques y en Grandes',()=>{
+ for(const peques of [false,true]){
+  mundo(320,568).run(`let botones=[],logro=0;datos.peques=${peques};
+   nodo=(tag,cl,txt,p)=>{if(tag==='span'&&!cl)p.nombre=txt;return {}};
+   boton=(txt,fn)=>{const b={fn,classList:{add(){}}};botones.push(b);return b};
+   secuenciaSemilla({},()=>{},()=>logro++);
+   const pulsar=nombre=>botones.find(b=>b.nombre===nombre).fn();
+   for(const nombre of ['Brote','Fruto','Fruto','Semillas','Danta','Semillas'])pulsar(nombre);
+   assert.equal(logro,0);pulsar('Brote');pulsar('Brote');assert.equal(logro,1)`)
+ }
+})

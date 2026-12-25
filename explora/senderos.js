@@ -3,7 +3,7 @@ const fichas={
  dalia:['Dalia imperial','dalia','Buscá el tallo alto, las hojas divididas y los grupos de flores arriba. También puede reconocerse sin flores.','En el claro de la cabaña.','Dahlia imperialis','dah4.jpg'],
  colibri:['Colibrí','hum1','Se sostiene en el aire frente a una flor. Para observarlo, quedate a distancia.','Volvé a la otra dalia.'],
  turistas:['A distancia','tour_bino','Si te encontrás fauna, quedate lejos. Dejá que el animal elija cuándo seguir su camino.','Ayudá a los visitantes del claro.'],
- guarda:['Guardaparques','cabin','Los guardaparques ayudan a cuidar el bosque. Seguí sus indicaciones cuando visités el parque.','Buscá la cabaña al despertar.'],
+ guarda:['Guardaparques','cabin','Las guardaparques registramos qué animales vemos y dónde los encontramos. Cuando visités el parque, seguí nuestras indicaciones.','Buscá la cabaña al despertar.'],
  bellota:['Bellota','bellota','La bellota es el fruto del roble. Dentro tiene una semilla. Algunas germinan y otras sirven de alimento.','Buscá el fruto caído en el robledal.'],
  roble:['Roble','oak1','En este roble las hojas son alargadas y de textura firme. En el Cerro crecen varias especies de robles.','Mirá la rama de cerca en el robledal.','Quercus costaricensis','oak2.jpg'],
  quetzal:['Quetzal','quetzal','Mirá la larga cola del macho. En realidad las plumas largas cubren las de la cola. En el bosque también busca frutos de aguacatillos.','Mirá entre los árboles del robledal.'],
@@ -42,7 +42,7 @@ const rutas=[
  pasos:[
  ['flor','Buscá tres flores lilas','Buscá la planta alta de tres flores','Fijate en las flores que están juntas al final de un tallo alto.','¡Dalia imperial! Mirá sus hojas divididas.'],
  ['otra','Buscá otra dalia','Encontrá una dalia con un botón cerrado','Cerca de la cabaña hay otra planta con las mismas hojas.','Un colibrí se detuvo a visitar la flor.'],
- ['casa','Volvé a la cabaña','Buscá el refugio del guardaparques','Buscá un techo entre los árboles.','Hay visitantes en el sendero.']],
+ ['casa','Volvé a la cabaña','Buscá la cabaña de las guardaparques','Buscá un techo entre los árboles.','Hay visitantes en el sendero.']],
  final:['turistas','Ahora sos visitante','Viste una danta en el claro. ¿Qué hacés para verla sin asustarla?','Observo con binoculares desde lejos.','Me acerco para tomar la foto.','Si te acercás, podés interrumpir su camino.','Le diste espacio. La danta siguió hacia los robles.']},
  {nombre:'El robledal',arte:'oak1',luz:'mañana',inicio:[48,82],objetos:[
  ['arbol','oak1',76,30,179,'roble'],['fruto','bellota',22,65,62,'bellota'],['hoja','hoja',62,75,55,'roble'],
