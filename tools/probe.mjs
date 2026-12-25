@@ -1,4 +1,4 @@
-import { loadChromium, chromePath } from './load-playwright.mjs';
+import { loadChromium, chromePath, gameUrl } from './load-playwright.mjs';
 const chromium = await loadChromium();
 import fs from 'fs';
 const [,, file, outdir] = process.argv;
@@ -6,7 +6,7 @@ const browser = await chromium.launch({executablePath:chromePath(), args:['--no-
 const ctx = await browser.newContext({viewport:{width:1200,height:800}, deviceScaleFactor:1});
 const page = await ctx.newPage();
 page.on('pageerror', e=>console.log('PAGEERROR', e.message));
-await page.goto('file://'+file);
+await page.goto(gameUrl(file));
 await page.waitForTimeout(2500);
 const save=async(name,expr)=>{const url=await page.evaluate(expr);fs.writeFileSync(outdir+'/'+name,Buffer.from(url.split(',')[1],'base64'));};
 await save('fullmap.jpg',`(()=>{const a=createLandscapeArt();const c=document.createElement('canvas');const k=1568/a.width;c.width=1568;c.height=Math.round(a.height*k);const g=c.getContext('2d');g.drawImage(a,0,0,c.width,c.height);

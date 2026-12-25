@@ -89,6 +89,31 @@ document.addEventListener('webkitfullscreenchange',syncFullButton);
 function updateRotateTip(){rotateTipEl.hidden=!(viewportH>viewportW&&matchMedia('(pointer:coarse)').matches);}
 
 // ----- Avisos: bajo el marcador; si ahí taparían a la danta, abajo -----
+// El texto de algunas misiones es más ancho que la pantalla en vertical.
+// Calcular los renglones solo cuando cambia la cinta, la fuente o el ancho.
+function bannerLayout(b,big,mascot){
+ const fontReady=document.fonts?.status;
+ if(b.layout&&b.layout.width===viewportW&&b.layout.fontReady===fontReady)return b.layout;
+ const titleSize=big?24:20;
+ ctx.font=`600 ${titleSize}px ${FONT}`;
+ const tw=ctx.measureText(b.title).width;
+ ctx.font=`500 15px ${FONT}`;
+ const sw=b.sub?ctx.measureText(b.sub).width:0;
+ const W=Math.min(viewportW-72,Math.max(tw,sw)+44+mascot);
+ const textWidth=Math.max(1,W-24-mascot);
+ const lines=[];
+ if(b.sub){
+  let row='';
+  for(const word of b.sub.split(' ')){
+   const next=row?row+' '+word:word;
+   if(row&&ctx.measureText(next).width>textWidth){lines.push(row);row=word;}
+   else row=next;
+  }
+  lines.push(row);
+ }
+ const H=(big?58:46)+Math.max(0,lines.length*18-2);
+ return b.layout={width:viewportW,fontReady,W,H,lines,textWidth,titleSize};
+}
 function placeToast(){
  if(info.dataset.active!=='true'||!viewportW)return;
  const portrait=viewportH>viewportW;
@@ -147,6 +172,7 @@ function renderBigMap(){
 function openMap(){
  if(gameOver||paused||cine.active||!gameReady)return;
  clearAllInputs();paused=true;mapOverlay.hidden=false;
+ compass.target=missionTarget();
  renderBigMap();
  const sc=document.querySelector('#mapScroll');sc.scrollLeft=Math.max(0,mapX(player.x,sc.scrollWidth)-sc.clientWidth/2);
  for(const el of [document.querySelector('.topbar'),pad,scene])el.inert=true;
@@ -200,20 +226,19 @@ savedButton.addEventListener('click',restoreRun);
 // Una página web no puede cerrar el navegador: «salir» guarda la partida, vuelve a la portada y avisa de que ya se puede cerrar.
 const exitButton=document.querySelector('#exitGame'),savedNoteEl=document.querySelector('#savedNote');
 let exitNote=''; // aviso que se muestra en la portada justo después de salir
-function storageWorks(){try{localStorage.setItem('danta.probe','1');localStorage.removeItem('danta.probe');return true;}catch{return false;}}
+const memoryOnlyNote='No se pudo guardar la partida en el dispositivo. Puedes continuarla aquí mientras no cierres ni recargues esta pestaña.';
 async function leaveFullscreen(){
  try{if(document.fullscreenElement||document.webkitFullscreenElement)await (document.exitFullscreen||document.webkitExitFullscreen).call(document);}catch{/* el navegador decide */}
  syncFullButton();
 }
 function exitToCover(){
  if(!gameReady||intro)return;
- const wasOver=gameOver,canStore=storageWorks();
+ const wasOver=gameOver;
  clearAllInputs();bankRun();
- if(!wasOver)saveRun(); // todavía con intro en false: guarda el punto exacto (o el comienzo del capítulo siguiente si acababa de cumplirse)
- const kept=!wasOver&&canStore&&!!savedRun;
- exitNote=!canStore?'Este navegador no deja guardar datos: si lo cierras, la partida no se podrá continuar. Prueba abrir el juego en el navegador normal del teléfono, fuera del modo incógnito.'
-  :kept?`Partida guardada en este dispositivo (${savedRunLabel().replace(/^Continuar partida\s*·?\s*/,'')||'lista para continuar'}). Ya puedes cerrar el navegador o la pestaña; al volver, toca «Continuar partida».`
-  :'Tu avance quedó guardado en este dispositivo: capítulo alcanzado, récord, alcancía y álbum. Ya puedes cerrar el navegador o la pestaña.';
+ if(wasOver)exitNote=saveFailed?'El navegador no pudo actualizar los datos de la partida terminada.':'Partida terminada. Puedes volver a jugar desde la portada.';
+ else exitNote=saveRun()
+  ?`Partida guardada en este dispositivo (${savedRunLabel().replace(/^Continuar partida\s*·?\s*/,'')||'lista para continuar'}). Ya puedes cerrar el navegador o la pestaña. Al volver, toca «Continuar partida».`
+  :memoryOnlyNote;
  // Debajo de la portada queda lista una partida nueva, igual que al abrir el juego.
  intro=true;pauseKind='pause';chapterStartScore=0;paused=true;
  const fx=sfxOn;sfxOn=false; // sin la fanfarria de capítulo al volver a la portada
@@ -282,7 +307,8 @@ function refreshModal(kind){
  restartFreshButton.hidden=!(ended&&(chapter>1||freeRoam));
  overwriteArmed=null;freeButton.textContent='Vida libre';
  exitButton.hidden=first;exitButton.textContent=ended?'Salir a la portada':'Guardar y salir';
- savedNoteEl.hidden=!(first&&exitNote);savedNoteEl.textContent=first?exitNote:'';
+ savedNoteEl.textContent=first?exitNote:!ended&&saveFailed?memoryOnlyNote:'';
+ savedNoteEl.hidden=!savedNoteEl.textContent;
  savedButton.hidden=!(first&&savedRun);savedButton.textContent=savedRunLabel();
  continueButton.hidden=!(first&&bestChapter>1&&!savedRun);freeButton.hidden=!first;
  document.querySelector('#setupRow').hidden=!first;sexNoteEl.hidden=!first;sexNoteEl.textContent=SEX_NOTE[dantaSex];
@@ -312,7 +338,7 @@ function refreshModal(kind){
   continueButton.textContent=bestChapter>CHAPTERS.length?'Seguir en vida libre':`Seguir en el capítulo ${bestChapter}`;
  }else{
   overlayTitle.textContent='Partida en pausa';
-  overlayText.textContent=gx(`${freeRoam?'Vida libre':`Capítulo ${chapter} · ${CHAPTERS[chapter-1].name}, paso ${chapStep+1} de ${CHAPTERS[chapter-1].steps.length}`}. Misión: ${currentMission()?currentMission().text:''}. La partida se guarda sola; para terminar por hoy, toca «Guardar y salir».`);
+  overlayText.textContent=gx(`${freeRoam?'Vida libre':`Capítulo ${chapter} · ${CHAPTERS[chapter-1].name}, paso ${chapStep+1} de ${CHAPTERS[chapter-1].steps.length}`}. Misión: ${currentMission()?currentMission().text:''}. ${saveFailed?'Toca «Guardar y salir» para intentarlo de nuevo.':'La partida se guarda sola. Para terminar por hoy, toca «Guardar y salir».'}`);
   resumeButton.textContent='Continuar';
  }
  factCard.textContent='¿Sabías que…? '+FACTS[factIdx%FACTS.length];
@@ -325,16 +351,16 @@ function closeModal(){exitNote='';overlay.hidden=true;for(const el of [document.
 // Teclas propias de la versión 9 (antes que las del juego): escena, mapa y tecla M.
 window.addEventListener('keydown',ev=>{
  const key=ev.key.toLowerCase();
+ if(!mapOverlay.hidden){
+  if(key==='escape'||key===' '||key==='m'){ev.preventDefault();if(!ev.repeat)closeMap();}
+  ev.stopImmediatePropagation();return;
+ }
  if(cine.active&&overlay.hidden){
   if(key===' '||key==='enter'||key==='escape'){ev.preventDefault();ev.stopImmediatePropagation();skipCine();}
   else if(key.startsWith('arrow')||(key.length===1&&'wasd'.includes(key))){ev.preventDefault();ev.stopImmediatePropagation();}
   return;
  }
  if(preview.active&&overlay.hidden&&(key===' '||key==='enter'||key.startsWith('arrow')||(key.length===1&&'wasd'.includes(key)))){ev.preventDefault();ev.stopImmediatePropagation();skipPreview();return;}
- if(!mapOverlay.hidden){
-  if(key==='escape'||key===' '||key==='m'){ev.preventDefault();closeMap();}
-  ev.stopImmediatePropagation();return;
- }
- if(key==='m'&&overlay.hidden&&!ev.target.closest?.('input,textarea')){ev.preventDefault();ev.stopImmediatePropagation();openMap();}
+ if(key==='m'&&overlay.hidden&&!ev.target.closest?.('input,textarea')){ev.preventDefault();ev.stopImmediatePropagation();if(!ev.repeat)openMap();}
 },true);
 syncControlButton();setSex(dantaSex);

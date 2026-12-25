@@ -14,11 +14,11 @@ const errs = [];
 page.on('console', m => { if (m.type() === 'error') errs.push('console.error: ' + m.text()); });
 page.on('pageerror', e => errs.push('PAGEERROR: ' + e.message));
 await page.goto(pathToFileURL(file).href);
-await page.waitForTimeout(2500);
+await page.locator('#resumeGame').waitFor({state:'visible'});
 const title = await page.title();
 const overlay = await page.locator('#overlayTitle').textContent();
 await page.click('#resumeGame');
-await page.waitForTimeout(1500);
+await page.waitForFunction(() => gameReady && !paused && playTime > 0);
 const playing = await page.evaluate(() => ({
   paused: typeof paused === 'undefined' ? null : paused,
   x: typeof player === 'undefined' ? null : player.x,
@@ -28,3 +28,5 @@ console.log(JSON.stringify({ title, overlay, playing, errors: [...new Set(errs)]
 await browser.close();
 if (errs.length) process.exit(1);
 if (!/Huellas de Danta/.test(title)) process.exit(2);
+if (!/Huellas de Danta/.test(overlay) || playing.paused !== false ||
+    !Number.isFinite(playing.x) || !Number.isFinite(playing.y)) process.exit(3);

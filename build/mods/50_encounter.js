@@ -20,6 +20,7 @@ function updateEncounterHint(){
  if(e.phase==='warning')text=kidsMode?'¡Un pizote curioso se acerca!':'Se oyen pasos y un perro…';
  if(e.phase==='active')text=e.pizote?'Pizote curioso · ¡protege tu comida!':healthState.stun>0?'¡Qué susto! Prepárate para correr':e.hidden?'¡Bien escondid{a|o}! Bajo los robles no te ven':e.dog?.state==='windup'?'¡El perro va a saltar! Corre':e.hunter?.alert>0?'¡Te vieron! Aléjate o escóndete bajo un roble':e.patrolCalled?'La patrulla de guardaparques viene en camino':'Cazador furtivo cerca · escóndete bajo un roble';
  if(e.phase==='retreat')text=kidsMode?'La patrulla acompaña al pizote de vuelta al bosque':'Los guardaparques hacen retirarse al cazador';
+ text=gx(text);
  if(encounterHint.textContent!==text){setText(encounterHint,text);encounterHint.hidden=!text;scheduleUiMeasure();}
 }
 function beginEncounter(){
@@ -119,7 +120,7 @@ function updateEncounter(dt){
   else if(d.clock>=.5){d.state='lunge';d.clock=0;}
  }else if(d.state==='lunge'){
   moveBankActor(d,d.target,225,dt);
-  if(sameBank&&Math.hypot(player.x-d.x,player.y-d.y)<25&&damagePlayer(HEALTH_RULES.bite,'scare')){d.state='bark';d.clock=0;}
+  if(sameBank&&!e.hidden&&Math.hypot(player.x-d.x,player.y-d.y)<25&&damagePlayer(HEALTH_RULES.bite,'scare')){d.state='bark';d.clock=0;}
   else if(d.clock>=.32){d.state='recover';d.clock=0;d.cooldown=2.4;}
  }else if(d.state==='recover'){
   if(d.clock>=.55){d.state='wander';d.clock=0;}
@@ -244,7 +245,8 @@ function tickHealth(dt){
  healthState.flash=Math.max(0,healthState.flash-dt);
  healthState.yuck=Math.max(0,(healthState.yuck||0)-dt);
  // Hambre: si pasa mucho tiempo sin comer, la salud baja poco a poco. Espera durante el encuentro y antes de una escena.
- if(encounter.phase!=='active'&&!pendingScene)healthState.sinceMeal+=dt;
+ if(encounter.phase==='active'||pendingScene)return;
+ healthState.sinceMeal+=dt;
  const grace=kidsMode?HEALTH_RULES.mealGraceKids:HEALTH_RULES.mealGrace;
  const starving=!gameOver&&healthState.sinceMeal>grace;
  if(starving){
