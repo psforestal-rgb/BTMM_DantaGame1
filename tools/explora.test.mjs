@@ -5,28 +5,36 @@ import {readFileSync} from 'node:fs';
 import {fileURLToPath} from 'node:url';
 import {join} from 'node:path';
 import vm from 'node:vm';
+import {portada} from './publicar-explora.mjs';
 const dir=process.env.EXPLORA_DIR||fileURLToPath(new URL('../explora/',import.meta.url));
 function mundo(W,H,datos={}){
  const listeners={},nodemap={};
  function el(id){
-  return {id,clientWidth:W,clientHeight:H,style:{},classList:{add(){},remove(){}},getContext:()=>({setTransform(){}}),setAttribute(){},addEventListener(k,v){listeners[k]=v},appendChild(){},focus(){},open:false}
+  const events={};let pointer=null;
+  return {id,events,clientWidth:W,clientHeight:H,style:{},
+   setPointerCapture(k){pointer=k},hasPointerCapture:k=>pointer===k,releasePointerCapture(){pointer=null},
+   getBoundingClientRect:()=>({left:W-110,top:H-110,width:100,height:100}),classList:{add(){},remove(){}},getContext:()=>({setTransform(){}}),setAttribute(){},addEventListener(k,v){events[k]=v},appendChild(){},focus(){},open:false}
  }
  const ctx=vm.createContext({document:{getElementById:id=>nodemap[id]??=el(id),createElement:el,addEventListener(){}},
-  window:{addEventListener(){},matchMedia:()=>({matches:false})},localStorage:{getItem:key=>datos[key],setItem:(k,v)=>{datos[k]=v}},
+  window:{addEventListener(k,v){listeners[k]=v},matchMedia:()=>({matches:false})},localStorage:{getItem:key=>datos[key],setItem:(k,v)=>{datos[k]=v}},
   performance:{now:()=>0},Image:class{},devicePixelRatio:1,console,assert});
  const run=s=>vm.runInContext(s,ctx);
- for(const n of ['atlas','paso','plantas','senderos','paisaje','equipo','guardaparques','juego','paneles']) {
+ for(const n of ['atlas','paso','plantas','senderos','paisaje','equipo','guardaparques','juego','palanca','paneles']) {
   let codigo=readFileSync(join(dir,n+'.js'),'utf8');
   if(n==='paneles')codigo=codigo.split('for(const b of document.querySelectorAll')[0];
   vm.runInContext(codigo,ctx,{filename:n+'.js'})
  }
  run(`
   function silenciar(){}
-  let preguntas=0,detalles=0;
+  let preguntas=0,detalles=0;const abrirReal=abrir;
   escenario=pintar=abrir=galeria=parrafo=boton=nodo=menuInicio=silenciar;
   cercaDe=()=>detalles++;
   pregunta=()=>{preguntas++;panel.open=true};cerrar=()=>panel.open=false;
   function sim(seconds){for(let i=0;i<seconds*60;i++)avanzar(1/60)}
+  function apuntar(tipo,dx=0,dy=0,id=1){
+   const r=disco.getBoundingClientRect();
+   disco.events[tipo]({button:0,pointerId:id,clientX:r.left+r.width/2+dx,clientY:r.top+r.height/2+dy,preventDefault(){}})
+  }
   function visita(id){
    let obj=objetos().find(o=>o.id===id);
    if(!obj)throw Error('Falta '+id);
@@ -41,7 +49,7 @@ function mundo(W,H,datos={}){
 for(const [w,h] of [[320,568],[390,844],[844,390],[1363,936]])for(const peq of [true,false]){
  test((peq?'Peques':'Grandes')+' '+w+' × '+h+' · 18 pasos, 6 decisiones, 21 láminas',()=>{
  const env=mundo(w,h);
- env.run(`datos.peques=${peq};datos.encuentro=true;
+ env.run(`datos.mando='tocar';datos.peques=${peq};datos.encuentro=true;
  for(let i=0;i<6;i++){
   iniciar(i);
   for(const id of [['pizote'],['ave'],[],[],['animal'],[]][i])visita(id);
@@ -164,3 +172,78 @@ test('La historia exige los cuatro pasos en orden, en Peques y en Grandes',()=>{
    assert.equal(logro,0);pulsar('Brote');pulsar('Brote');assert.equal(logro,1)`)
  }
 })
+
+test('La portada principal sirve Explora y conserva las tres versiones anteriores',()=>{
+ const leer=path=>readFileSync(join(dir,path),'utf8');
+ assert.equal(leer('../index.html'),portada(leer('index.html')));
+ for(const ruta of ['v9-huellas-de-danta','v7-danta-crossing-kawaii7','v1-cruce-del-bosque']){
+  assert.ok(leer('paneles.js').includes(ruta));
+  assert.ok(leer('../versions/'+ruta+'/index.html').length>10000)
+ }
+});
+test('Palanca analógica con zona neutra, arrastre diagonal y velocidad limitada',()=>{
+ const e=mundo(390,844);
+ e.run(`iniciar(0);assert.equal(datos.mando,'derecha');
+  const x=estado.x,y=estado.y;
+  apuntar('pointerdown',2,2);sim(.12);
+  assert.equal(estado.x,x);assert.equal(estado.y,y);
+  apuntar('pointermove',14,0);sim(.1);
+  const suave=estado.x-x;assert.ok(suave>0);
+  const paso=estado.x;apuntar('pointermove',180,0);sim(.1);
+  assert.ok(estado.x-paso>suave*1.7);assert.equal(estado.y,y);
+  apuntar('pointermove',300,-400);
+  assert.ok(Math.abs(mando.x-.6)<1e-8&&Math.abs(mando.y+.8)<1e-8);
+  apuntar('pointerdown',0,32,2);apuntar('pointercancel',0,0,2);
+  assert.equal(mando.dedo,1);sim(.1);
+  assert.ok(estado.y<y);
+  apuntar('pointerup');const quieta=estado.x;sim(.25);
+  assert.equal(estado.x,quieta);assert.equal(perilla.style.transform,'');assert.equal(mando.dedo,null)`)
+});
+test('Cambio de mano, toque tradicional y recuperación de entradas interrumpidas',()=>{
+ const datos={},e=mundo(390,844,datos);
+ e.run(`iniciar(0);elegirMando('izquierda');
+  for(const evento of ['pointercancel','lostpointercapture']){
+   apuntar('pointerdown',-25,0);sim(.04);apuntar(evento);
+   assert.equal(mando.dedo,null);assert.equal(player.vx,0);
+   const x=estado.x;sim(.1);assert.equal(estado.x,x)
+  }
+  listo=true;abrir=abrirReal;panel.showModal=()=>panel.open=true;
+  $('contenido').replaceChildren=silenciar;globalThis.requestAnimationFrame=fn=>fn();
+  nodo=boton=()=>({setAttribute:silenciar});
+  apuntar('pointerdown',24,0);pausar();assert.ok(panel.open);assert.equal(mando.dedo,null);`);
+ const re=mundo(844,390,datos);
+ re.run(`assert.equal(datos.mando,'izquierda');iniciar(0,false,true);apuntar('pointerdown',-25,0)`);
+ re.listeners.blur();
+ re.run(`assert.equal(mando.dedo,null);apuntar('pointerdown',23,0)`);
+ re.listeners.resize();
+ re.run(`assert.equal(mando.dedo,null);const x=estado.x,y=estado.y;
+  const gesto={pointerId:3,isPrimary:true,clientX:X(54),clientY:Y(76),preventDefault(){}};
+  canvas.events.pointerdown(gesto);canvas.events.pointerup(gesto);sim(.1);
+  assert.equal(estado.x,x);assert.equal(estado.y,y);
+  elegirMando('tocar');assert.equal(disco.hidden,true);apuntar('pointerdown',16,0);assert.equal(mando.dedo,null);
+  // El paisaje recupera la altura de la palanca al elegir Tocar.
+  gesto.clientY=Y(76);canvas.events.pointerdown(gesto);canvas.events.pointerup(gesto);
+  sim(.2);assert.ok(estado.y>y);
+  elegirMando('derecha');assert.equal(disco.hidden,false);assert.equal(destino,null)`);
+ mundo(390,844,datos).run("assert.equal(datos.mando,'derecha')")
+});
+for(const [w,h] of [[320,568],[390,844],[568,320],[844,390],[1363,936]])for(const lado of ['izquierda','derecha']){
+ test('18 objetivos con la palanca a la '+lado+' · '+w+' × '+h,()=>{
+  mundo(w,h).run(`elegirMando('${lado}');
+   for(let i=0;i<6;i++){
+    iniciar(i);
+    for(let j=0;j<3;j++){
+     const meta=objetos().find(o=>o.id===actual()[0]);
+     const dx=meta.x-X(estado.x),dy=meta.y-Y(estado.y);
+     apuntar('pointerdown',dx,dy);
+     for(let n=0;n<300&&estado.paso===j&&!cruzando;n++)avanzar(1/60);
+     apuntar('pointerup');sim(2.4);
+     assert.equal(estado.paso,j+1,'Objetivo '+meta.id+' en '+fase().nombre);
+     assert.equal(mando.dedo,null);
+     if(i===3&&j===1)assert.ok(estado.cruzo&&estado.y<34)
+    }
+    completar()
+   }
+   assert.equal(datos.hechas.length,6);assert.equal(preguntas,6)`)
+ })
+}

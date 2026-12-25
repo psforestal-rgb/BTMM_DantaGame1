@@ -100,6 +100,16 @@ function ajustes(volver=cerrar){
   let b=boton(t,()=>{datos[k]=!datos[k];b.setAttribute('aria-pressed',String(datos[k]));v.textContent=datos[k]?'Sí':'No';if(fn)fn();guardar();menuInicio()},'opcion');
   b.setAttribute('aria-pressed',String(datos[k]));const v=nodo('span','marca',datos[k]?'Sí':'No',b);return b
  }
+ nodo('h3','submando','Control de movimiento');
+ const fila=nodo('div','selector-mando');fila.setAttribute('role','group');fila.setAttribute('aria-label','Control de movimiento');
+ const detalle=parrafo('','meta instruccion');detalle.setAttribute('aria-live','polite');
+ const mandos=[['izquierda','Izquierda'],['derecha','Derecha'],['tocar','Tocar']];
+ function mostrarMando(){
+  for(const [i,[lado]] of mandos.entries())fila.children[i].setAttribute('aria-pressed',String(datos.mando===lado));
+  detalle.textContent=datos.mando==='tocar'?'Tocá el paisaje o arrastrá el dedo para caminar.':'Palanca abajo a la '+datos.mando+'. Arrastrala para caminar y soltala para parar.'
+ }
+ for(const [lado,txt] of mandos)boton(txt,()=>{elegirMando(lado);mostrarMando()},'lado',fila);
+ mostrarMando();
  control('Sonidos del bosque','sonido',()=>{if(datos.sonido){prepararSonido();efecto('ave')}});
  if('speechSynthesis' in window&&'SpeechSynthesisUtterance' in window){
   control('Leer las pistas en voz alta','voz',()=>{if(datos.voz)voz('Vamos a explorar el Cerro.');else speechSynthesis.cancel()});
@@ -109,7 +119,16 @@ function ajustes(volver=cerrar){
  control('Día y noche en Vida libre','ciclo');
  if(!datos.peques)control('Cazador y perro en el robledal','encuentro',()=>{if(juega)actualizarMeta()});
  const f=nodo('div','fila');boton('Mi danta',()=>vestir(retornar),'',f,'hat');boton('Guía de juego',()=>ayuda(retornar),'',f,'info');
- boton('Fotos y fuentes',()=>fuentes(retornar));parrafo('Huellas de Danta · Explora el Cerro · 1.2','meta centro')
+ const extras=nodo('div','fila');boton('Fotos y fuentes',()=>fuentes(retornar),'',extras);boton('Versiones anteriores',()=>versiones(retornar),'',extras);
+ parrafo('Huellas de Danta · Explora el Cerro · 1.3','meta centro')
+}
+function versiones(volver){
+ abrir('Versiones anteriores',volver);
+ parrafo('El progreso de Explora se conserva en este navegador.','meta');
+ for(const [ruta,nombre] of [['v9-huellas-de-danta','Huellas de Danta · v9'],['v7-danta-crossing-kawaii7','Danta Crossing · Kawaii 7'],['v1-cruce-del-bosque','Danta · Cruce del Bosque']]){
+  const a=enlace(parrafo(''),nombre,'../versions/'+ruta+'/index.html');a.className='archivo'
+ }
+ boton('Volver a Ajustes',volver,'principal')
 }
 function vestir(volver){
  abrir('Mi danta',volver);parrafo('Cada capítulo que terminás te da un accesorio. Las láminas también desbloquean premios.','meta');
@@ -126,7 +145,8 @@ function vestir(volver){
 }
 function ayuda(volver){
  abrir('Cómo explorar',volver);
- for(const [icon,t] of [['sniff','Tocá una planta o arrastrá el dedo para caminar. El hocico te da pistas y marca un rastro.'],['bino','Activá los binoculares y tocá una planta para verla de cerca. También podés tocar un animal directamente.'],['book','El álbum guarda hallazgos y fotos de plantas reales. Jugá con las guardaparques y practicá con las fotos.'],['map','En Rutas podés elegir cualquier capítulo o entrar a Vida libre. El túnel del juego es imaginario.']]){
+ parrafo(datos.mando==='tocar'?'Tocá el paisaje o arrastrá el dedo para caminar.':'Mové la palanca hacia donde querés ir. Cuanto más la alejás del centro, más rápido caminás. Soltala para parar. Cambiá de lado en Ajustes y ayuda.','pista');
+ for(const [icon,t] of [['sniff','El hocico te da pistas y marca un rastro.'],['bino','Activá los binoculares y tocá una planta para verla de cerca. También podés tocar un animal directamente.'],['book','El álbum guarda hallazgos y fotos de plantas reales. Jugá con las guardaparques y practicá con las fotos.'],['map','En Rutas podés elegir cualquier capítulo o entrar a Vida libre. El túnel del juego es imaginario.']]){
   const p=parrafo(t);let i=document.createElement('span');i.innerHTML=svg(icon);i.style.cssText='display:inline-block;vertical-align:middle;width:25px;height:25px;margin-right:9px';p.prepend(i)
  }
  parrafo('Teclado · Flechas o WASD para caminar, espacio para observar cerca, H para olfatear, B para abrir el álbum y P para pausar.','meta');

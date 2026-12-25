@@ -2,12 +2,14 @@
   "name": "huellas-de-danta",
   "private": true,
   "type": "module",
-  "description": "Pruebas locales de Huellas de Danta v9",
+  "description": "Huellas de Danta · Explora el Cerro y versiones anteriores",
   "scripts": {
-    "build": "python3 build/build.py",
-    "publish-game": "python3 build/build.py --publish",
-    "test": "node --test tools/game.test.mjs tools/workers.test.mjs",
-    "smoke": "node tools/smoke.mjs index.html"
+    "build": "node tools/publicar-explora.mjs",
+    "build-v9": "python3 build/build.py",
+    "publish-game": "node tools/publicar-explora.mjs",
+    "publish-v9": "python3 build/build.py --publish",
+    "test": "node --test tools/explora.test.mjs tools/game.test.mjs tools/workers.test.mjs",
+    "smoke": "node tools/smoke.mjs versions/v9-huellas-de-danta/index.html"
   },
   "devDependencies": {
     "playwright": "^1.49.1"

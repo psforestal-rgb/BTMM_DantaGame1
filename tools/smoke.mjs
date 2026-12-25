@@ -4,7 +4,7 @@ import path from 'path';
 import { pathToFileURL } from 'url';
 
 const chromium = await loadChromium();
-const file = path.resolve(process.argv[2] || 'index.html');
+const file = path.resolve(process.argv[2] || 'versions/v9-huellas-de-danta/index.html');
 const browser = await chromium.launch({
   executablePath: chromePath(),
   args: ['--no-sandbox', '--autoplay-policy=no-user-gesture-required']

@@ -18,11 +18,12 @@
 <script defer src="equipo.js"></script>
 <script defer src="guardaparques.js"></script>
 <script defer src="juego.js"></script>
+<script defer src="palanca.js"></script>
 <script defer src="paneles.js"></script>
 </head>
 <body>
 <div id="app">
-<canvas id="mundo" aria-label="Bosque del Cerro de la Muerte. Tocá el paisaje o usá las flechas para caminar. Espacio para observar." tabindex="0"></canvas>
+<canvas id="mundo" aria-label="Bosque del Cerro de la Muerte. Usá la palanca o las flechas para caminar. Espacio para observar." tabindex="0"></canvas>
 <section id="inicio" aria-label="Inicio">
   <div class="atajos"><button id="ajustes" class="circulo" aria-label="Ajustes y ayuda" data-ico="settings"></button><button class="circulo" id="sonido" aria-label="Sonidos del bosque" data-ico="sound"></button></div>
   <div id="titulo"><h1>Huellas <span>de Danta</span></h1>
@@ -39,9 +40,25 @@
    <div id="meta" aria-live="polite" aria-atomic="true"><div id="lugar"></div><strong id="tarea"></strong><div id="avance"></div></div>
    <button class="circulo" id="pista" aria-label="Olfatear y pedir una pista" data-ico="sniff"></button>
   </div>
-  <div class="abajo"><button class="circulo" id="cuaderno" aria-label="Abrir el álbum" data-ico="book"></button>
+  <div class="abajo">
+    <div class="acciones">
+      <button class="circulo" id="cuaderno" aria-label="Abrir el álbum" data-ico="book"></button>
+      <button class="circulo" id="observar" aria-label="Observar con los binoculares" data-ico="bino"></button>
+    </div>
     <div id="aviso" aria-live="polite" hidden></div>
-    <button class="circulo" id="observar" aria-label="Observar con los binoculares" data-ico="bino"></button>
+    <div id="palanca" role="group" aria-label="Palanca virtual">
+      <svg class="rumbos" aria-hidden="true" viewBox="0 0 100 100" fill="none" stroke="currentColor" stroke-width="3.6" stroke-linejoin="round" stroke-linecap="round">
+        <path d="M44 14L50 9L56 14M44 86L50 91L56 86M14 44L9 50L14 56M86 44L91 50L86 56"/>
+      </svg>
+      <span id="perilla">
+        <svg aria-hidden="true" viewBox="0 0 40 40" fill="currentColor">
+          <ellipse cx="20" cy="26.5" rx="10.5" ry="7.8"/>
+          <ellipse cx="20" cy="9" rx="4.2" ry="6.5"/>
+          <ellipse cx="8" cy="15" rx="4" ry="6" transform="rotate(-29 8 15)"/>
+          <ellipse cx="32" cy="15" rx="4" ry="6" transform="rotate(29 32 15)"/>
+        </svg>
+      </span>
+    </div>
   </div>
 </section>
 <dialog id="panel" aria-labelledby="encabezado"><div id="contenido"></div></dialog>

@@ -188,3 +188,46 @@ button.guia:hover,button.guia:active{transform:none;filter:none}
  #panel .campo .estado-guia{font-size:.75rem}
  #panel .principal{font-size:1.1rem}
 }
+
+/* El lado del control deja libres las dos acciones para el otro pulgar. */
+.abajo{--diametro:clamp(96px,min(30vmin,15.5vh),140px);align-items:flex-end}
+.acciones{display:flex;flex-direction:column;gap:10px;flex:none}
+#hud[data-mando=izquierda] .abajo{flex-direction:row-reverse}
+#hud[data-mando=tocar] .acciones{display:contents}
+#hud[data-mando=tocar] #observar{order:2}
+#palanca{
+ width:var(--diametro);height:var(--diametro);flex:none;pointer-events:auto;
+ position:relative;display:grid;place-items:center;touch-action:none;
+ border:3px solid var(--ink);border-radius:50%;cursor:grab;isolation:isolate;
+ color:#fff7d6;background:radial-gradient(circle,#173e40cf 18%,#21524fe0 53%,#366c5ef0 80%);
+ box-shadow:inset 0 0 0 3px #fffce0eb,inset 0 5px 9px #102c31b3,0 3px 0 #183534,0 6px 12px #16362f45;
+ -webkit-touch-callout:none
+}
+#palanca *{pointer-events:none}
+#palanca .rumbos{position:absolute;width:100%;height:100%;inset:0}
+#palanca.moviendo{cursor:grabbing;background-color:var(--deep)}
+#perilla{display:grid;place-items:center;width:48%;height:48%;border-radius:50%;
+ background:radial-gradient(ellipse at 42% 19%,#fff3ac 5%,#ffdc76 52%,#f4a94b 94%);color:var(--ink);
+ box-shadow:inset 0 2px 0 #fff8bd,inset 0 -4px 0 #c57c42,0 0 0 2.5px var(--ink),0 4px 0 #102e30,0 6px 9px #122e324f
+}
+#perilla svg{width:61%;height:61%;margin-bottom:6%}
+#hud[data-mando=izquierda] #perilla svg{transform:rotate(12deg)}
+#hud[data-mando=derecha] #perilla svg{transform:rotate(-12deg)}
+#hud:not([data-mando=tocar]) #aviso{margin:0 auto 4px;min-width:0;padding:.54rem .7rem}
+#panel .selector-mando{display:flex;gap:3px;background:#e2ecd9;padding:4px;border-radius:22px;margin:.48rem 0}
+#panel .selector-mando button{flex:1 1 0;font-size:clamp(.91rem,3.9vw,1.08rem);min-height:44px;background:transparent;padding:5px 2px}
+#panel .selector-mando button[aria-pressed=true]{color:white;background:var(--deep);box-shadow:0 2px 0 var(--ink)}
+#panel .submando{margin:.3rem 0 0;font-size:1.17rem}
+#panel .instruccion{margin:7px 2px 16px}
+@media(orientation:landscape){
+ .abajo{--diametro:clamp(88px,27vmin,138px)}
+ .acciones{flex-direction:row}
+ #hud[data-mando=derecha] .acciones{flex-direction:row-reverse}
+}
+@media(max-width:420px){
+ #hud:not([data-mando=tocar]) #aviso{padding:.5rem;font-size:.94rem;line-height:1.15}
+ .acciones{gap:7px}
+}
+@media(max-height:460px) and (orientation:portrait){.acciones{flex-direction:row}}
+#panel .archivo{display:flex;align-items:center;min-height:48px;border-radius:16px;background:var(--light);padding:.65rem .95rem;font-weight:600;text-decoration:none}
+#panel .archivo::after{content:'↗';margin-left:auto;padding-left:.8rem}

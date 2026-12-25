@@ -46,6 +46,11 @@ function reajustar(){
  ancho=W/H>=1.2;S=ancho?Math.min(H/477,W/740):Math.min(W/421,H/730);
  let w=Math.min(.954*W,H*1.76);
  rect={x:(W-w)/2,w,y:H*(ancho?.374:.33),h:H*(ancho?.461:.516)};
+ // Mantener libres los objetos del borde inferior aunque cambie la orientación.
+ if(juega&&datos.mando!=='tocar'){
+  const limite=$('palanca').getBoundingClientRect?.().top;
+  if(limite>rect.y)rect.h=Math.min(rect.h,Math.max(H*.32,limite-rect.y-4))
+ }
  for(let c of [canvas,fondo,borde]){c.width=Math.round(W*dpr);c.height=Math.round(H*dpr)}
  ctx.setTransform(dpr,0,0,dpr,0,0);
  if(listo){escenario();pintar()}

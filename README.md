@@ -2,11 +2,29 @@
 
 Juego educativo en HTML sobre la danta centroamericana (*Tapirus bairdii*) y el cruce seguro en el Cerro de la Muerte, Costa Rica.
 
-La versión publicada y principal es **Huellas de Danta · Aventura en el Cerro de la Muerte** (v9, noviembre 2026). GitHub Pages sirve el `index.html` de la raíz.
+[**Jugar en GitHub Pages**](https://psforestal-rgb.github.io/BTMM_DantaGame1/) · [Guardaparques](https://psforestal-rgb.github.io/BTMM_DantaGame1/#guardaparques) · [Guía de Explora](./explora/README.md)
 
-## Cómo jugar
+## Cómo jugar a Explora el Cerro
 
-1. Abre la página publicada o el archivo `index.html` de la raíz.
+1. Elegí **Peques** o **Grandes** y tocá **Jugar**. **Continuar** recupera la partida de este navegador.
+2. Arrastrá la palanca de la esquina inferior derecha para caminar. Alejala del centro para acelerar y soltala para parar.
+3. Entrá en **Ajustes y ayuda** desde la portada o la pausa. En **Control de movimiento**, elegí **Izquierda**, **Derecha** o **Tocar**. También funcionan las flechas y WASD.
+4. Acercate a los objetivos del bosque. El hocico da pistas. Activá los binoculares y tocá una especie para observarla.
+5. Abrí el álbum para jugar con las guardaparques o reconocer plantas en fotos. Hay seis capítulos, 21 láminas y cuatro retos opcionales.
+
+El navegador guarda el lado elegido y el avance de Explora. La partida de GitHub Pages es independiente de la que se haya jugado en otros dominios.
+
+## Versiones anteriores
+
+También están en **Ajustes y ayuda → Versiones anteriores**.
+
+- [Huellas de Danta · Aventura en el Cerro de la Muerte, v9](./versions/v9-huellas-de-danta/index.html)
+- [Danta Crossing · El bosque florece, Kawaii 7](./versions/v7-danta-crossing-kawaii7/index.html)
+- [Danta · Cruce del Bosque](./versions/v1-cruce-del-bosque/index.html)
+
+### Cómo jugar a la v9
+
+1. Abrí la v9 desde Versiones anteriores.
 2. Elige si tu danta es hembra o macho, y el nivel **Peques** o **Grandes**.
 3. Pulsa **Aventura**.
 4. Muévete con la palanca táctil, arrastrando el paisaje, o con las flechas / WASD.
@@ -14,21 +32,19 @@ La versión publicada y principal es **Huellas de Danta · Aventura en el Cerro 
 
 Para retomar la aventura, usa **Pausa → Guardar y salir** y luego **Continuar partida** en el mismo navegador y dispositivo. Si aparece un aviso de que la partida solo está en la pestaña, mantenla abierta hasta poder guardarla.
 
-También puedes abrir las versiones anteriores:
-
-- [Danta: Cruce del Bosque](./versions/v1-cruce-del-bosque/index.html) (julio 2026)
-- [Danta Crossing · El bosque florece, Kawaii 7](./versions/v7-danta-crossing-kawaii7/index.html) (noviembre 2026)
-
 ## Historial de versiones
 
 1. **v1 · Danta: Cruce del Bosque** (julio 2026). Prototipo PWA con Mamá Danta, crías y pasos de fauna. Archivado en `versions/v1-cruce-del-bosque/`.
 2. **Kawaii 7 · Danta Crossing · El bosque florece** (noviembre 2026). Juego autónomo con modo peques, paso de fauna y evaluación de Z.ai. Archivado en `versions/v7-danta-crossing-kawaii7/`.
-3. **v9 · Huellas de Danta · Aventura en el Cerro de la Muerte** (noviembre 2026). Versión actual: exploración por ecosistemas, capítulos, mapa y actividades del bosque. Es el `index.html` de la raíz.
+3. **v9 · Huellas de Danta · Aventura en el Cerro de la Muerte** (noviembre 2026). Exploración por ecosistemas, capítulos, mapa y actividades del bosque. Se conserva en `versions/v9-huellas-de-danta/`.
+4. **Explora el Cerro** (diciembre 2026). Versión principal con fotografías, guardaparques animadas y palanca configurable.
 
 ## Estructura del repositorio
 
 ```text
-index.html                 versión publicada (v9 compilada)
+index.html                 portada de Explora en GitHub Pages
+explora/                   código, recursos y entrada de Explora
+versions/v9-huellas-de-danta/  v9 completa
 src/original.html          base de Huellas de Danta usada por el compilador
 build/build.py             compilador de v9
 build/patches.py           sustituciones exactas sobre el original
@@ -41,7 +57,11 @@ docs/arquitectura-v1/      notas de la PWA de julio 2026
 sw.js                      limpia el service worker antiguo de la PWA
 ```
 
-## Reconstruir la versión publicada
+## Actualizar la página principal
+
+Editá los recursos en `explora/`. Si cambia la cabecera o el HTML de entrada, ejecutá `npm run build` y guardá también el cambio en el `index.html` de la raíz. El script mantiene un único conjunto de recursos. Para probar todo el proyecto localmente ejecutá `python3 -m http.server 8080` desde la raíz.
+
+## Reconstruir la v9 archivada
 
 Hace falta Python 3. El original no se edita a mano: el compilador aplica los parches y escribe el HTML autónomo.
 
@@ -49,7 +69,7 @@ Hace falta Python 3. El original no se edita a mano: el compilador aplica los pa
 python3 build/build.py --publish
 ```
 
-Eso genera `build/dist/Huellas_de_Danta.html` y copia el mismo archivo a `index.html` en la raíz. Sin `--publish`, solo se actualiza la carpeta `build/dist/`.
+Eso genera `build/dist/Huellas_de_Danta.html` y copia el mismo archivo a `versions/v9-huellas-de-danta/index.html`. Sin `--publish`, solo se actualiza la carpeta `build/dist/`.
 
 Para revisar la sintaxis del juego compilado:
 
@@ -59,20 +79,20 @@ node --check build/dist/game.js
 
 ## Pruebas
 
-Con Node.js 18 o posterior, ejecuta las pruebas de lógica sobre el `index.html` de la raíz y los dos service workers. No requieren instalar paquetes.
+Con Node.js 18 o posterior, ejecuta las pruebas de lógica sobre Explora, la v9 y los dos service workers. No requieren instalar paquetes.
 
 ```bash
 npm test
 ```
 
-Para verificar la interfaz con Playwright puedes usar estos comandos. Si tienes Chrome en una ruta personalizada, defínela en `CHROME_PATH`.
+Para verificar la interfaz de v9 con Playwright puedes usar estos comandos. Si tienes Chrome en una ruta personalizada, defínela en `CHROME_PATH`.
 
 ```bash
 npm install
 npx playwright install chromium
 npm run smoke
-node tools/run.mjs index.html /tmp/danta 892 412 tools/t_basic.mjs
-node tools/run.mjs index.html /tmp/danta-vertical 390 844 tools/t_exit.mjs
+node tools/run.mjs versions/v9-huellas-de-danta/index.html /tmp/danta 892 412 tools/t_basic.mjs
+node tools/run.mjs versions/v9-huellas-de-danta/index.html /tmp/danta-vertical 390 844 tools/t_exit.mjs
 ```
 
 La [revisión técnica de la v9](./docs/revision-v9.md) detalla los cambios, las pruebas realizadas y sus límites.

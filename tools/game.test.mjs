@@ -1,11 +1,11 @@
-// Pruebas de lógica sobre el mismo script que sirve GitHub Pages.
+// Pruebas de lógica sobre la versión archivada de Huellas de Danta v9.
 // El DOM mínimo solo recibe eventos y texto. Las pruebas de dibujo se hacen con Playwright.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import vm from 'node:vm';
 
-const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+const html = readFileSync(new URL('../versions/v9-huellas-de-danta/index.html', import.meta.url), 'utf8');
 const script = new vm.Script(html.match(/<script>\n([\s\S]*)<\/script>/)[1], {filename: 'index.html'});
 const noop = () => {};
 function game(seed = {}) {

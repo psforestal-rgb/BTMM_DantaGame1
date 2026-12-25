@@ -1,16 +1,17 @@
 # Huellas de Danta · Explora el Cerro
 
-[Jugar en la página alternativa](https://huellas-de-danta-explora.psforestal.chatgpt.site/)
+[Jugar en GitHub Pages](https://psforestal-rgb.github.io/BTMM_DantaGame1/) · [Álbum de las guardaparques](https://psforestal-rgb.github.io/BTMM_DantaGame1/#guardaparques)
 
-Edición independiente del juego educativo ambientado en el Cerro de la Muerte, Costa Rica. La rama codex/danta-explora parte de 1ccd550502cabb58be682163e0503f2c5177a124. El sitio alternativo sirve el contenido de esta carpeta. El index.html de la raíz, el compilador de v9 y las versiones anteriores permanecen intactos.
+Explora es la edición principal de Huellas de Danta. La portada usa los recursos de esta carpeta. Tras editar este index.html, ejecutá `npm run build` desde la raíz para actualizar la portada.
 
 ## Para jugar
 
 - Elegí Peques (5 a 7 años) o Grandes (8 en adelante) y tocá Jugar. Continuar recupera el punto de la aventura que guardó este navegador.
-- Tocá el paisaje o arrastrá para caminar. También podés usar las flechas o WASD. Con H obtenés una pista. Con espacio observás el elemento cercano. B abre el álbum y P abre la pausa.
+- Arrastrá la palanca en cualquier dirección y soltala para parar. Cuanto más la alejás del centro, más rápido camina la danta. En Ajustes y ayuda, elegí Izquierda, Derecha o Tocar. Esta última opción permite tocar o arrastrar el paisaje para caminar. La elección se guarda en el navegador. También podés usar las flechas o WASD. Con H obtenés una pista. Con espacio observás el elemento cercano. B abre el álbum y P abre la pausa.
 - Usá el hocico para olfatear o los binoculares para observar de cerca. Podés descubrir animales opcionales y obtener las 21 láminas en ambos niveles.
 - Los seis capítulos tienen tres objetivos de observación o exploración y una decisión final con explicación y reintento. Rutas permite saltar a otro capítulo. Vida libre conserva el punto de la aventura.
 - Jugá con fotografías reales desde el álbum, incluso si todavía no has completado las láminas.
+- Las guardaparques tienen cuatro retos opcionales. Sus sellos se guardan aparte de las 21 láminas. Tocá a cada una para repetir su gesto o activá Reducir el movimiento para ver las poses fijas.
 - Ajustes permite cambiar los efectos de sonido, activar la lectura de pistas si el navegador la admite, reducir el movimiento, personalizar la danta y en Grandes activar el encuentro opcional con el cazador y el perro.
 
 ## Diseño y fuentes
@@ -28,7 +29,7 @@ La danta, las animaciones de marcha y gestos, la fauna, los elementos decorativo
 Es una aplicación web estática sin compilación. Desde la raíz del repositorio, para probar esta edición en un servidor local, ejecutá lo siguiente.
 
 ```sh
-python3 -m http.server 8080 --directory explora
+python3 -m http.server 8080
 ```
 
 Abrí http://localhost:8080/. Los archivos se sirven juntos y las fotos se cargan al consultarlas. El estado reside únicamente en la clave huellas.explora.1 de localStorage. Las partidas de v9 quedan separadas. La edición no usa cuentas ni telemetría.
@@ -37,4 +38,4 @@ Abrí http://localhost:8080/. Los archivos se sirven juntos y las fotos se carga
 node --test tools/explora.test.mjs
 ```
 
-Las pruebas automatizadas de lógica usan Node sin paquetes adicionales. Simulan desplazamiento y selección en ambos niveles, cuatro tamaños de pantalla, los 18 objetivos, fin de capítulos, el álbum completo, Vida libre, guardado y restauración, almacenamiento bloqueado, paso de fauna y archivos fotográficos. No sustituyen pruebas con familias. La publicación del sitio alternativo se administra de forma independiente de la página principal de GitHub Pages.
+Las pruebas automatizadas de lógica usan Node sin paquetes adicionales. Simulan desplazamiento y selección en ambos niveles, cuatro tamaños de pantalla, los 18 objetivos, fin de capítulos, el álbum completo, Vida libre, guardado y restauración, almacenamiento bloqueado, paso de fauna y archivos fotográficos. No sustituyen pruebas con familias. Las comprobaciones de la palanca incluyen la orientación, la cancelación, el cambio de lado y los 18 objetivos. La publicación principal es la raíz de GitHub Pages.

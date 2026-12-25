@@ -1,12 +1,13 @@
 // Partidas de Explora viven en una clave independiente del juego v9.
 const KEY='huellas.explora.1';
-const nuevosDatos=()=>({peques:true,sonido:true,voz:false,reducir:!!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches,encuentro:false,ciclo:true,acc:'none',album:[],hechas:[],recuerdo:[],sellos:[],partida:null,libres:0});
+const nuevosDatos=()=>({peques:true,mando:'derecha',sonido:true,voz:false,reducir:!!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches,encuentro:false,ciclo:true,acc:'none',album:[],hechas:[],recuerdo:[],sellos:[],partida:null,libres:0});
 let sinGuardar=false;
 const datos=nuevosDatos();
 function leer(){
  try{
   const raw=JSON.parse(localStorage.getItem(KEY)||'{}');
   for(const key in datos)if(typeof datos[key]==='boolean'&&typeof raw[key]==='boolean')datos[key]=raw[key];
+  if(['izquierda','derecha','tocar'].includes(raw.mando))datos.mando=raw.mando;
   if(Number.isSafeInteger(raw.libres)&&raw.libres>0)datos.libres=raw.libres;
   if(typeof raw.acc==='string'&&Object.hasOwn(ACC_PLACE,raw.acc))datos.acc=raw.acc;
   for(let key of ['album','hechas','recuerdo']){
@@ -94,7 +95,8 @@ function actualizarMeta(hablar=false){
  $('avance').setAttribute('aria-label',libre?'Exploración libre':Math.min(estado.paso,3)+' de 3 hallazgos');
  if(hablar)voz(texto)
 }
-function dejarControl(){arrastre=null;teclas.clear();destino=null;player.vx=player.vy=0}
+function pararPaso(){arrastre=null;teclas.clear();destino=null;player.vx=player.vy=0}
+function dejarControl(){centrarPalanca();pararPaso()}
 function restablecer(){
  dejarControl();huellas=[];enfocar=false;$('observar').classList.remove('activo');
  pistaT=premioT=bocado=espera=florecer=cruzando=inactivo=finLibre=tiempoLibre=0;
@@ -107,10 +109,10 @@ function iniciar(n=0,modoLibre=false,continuar=false){
  estado=continuar&&datos.partida?{...datos.partida}:{ruta:n,x:p[0],y:p[1],paso:0,cruzo:false,dir:1};
  restablecer();if(libre)retoLibre();
  $('inicio').hidden=true;$('hud').hidden=false;
- escenario();actualizarMeta(true);guardar();canvas.focus({preventScroll:true});
+ reajustar();actualizarMeta(true);guardar();canvas.focus({preventScroll:true});
  if(estado.paso===3&&!libre){pregunta();return}
- if(libre)aviso('Tocá lo que querás explorar. Cambiá de lugar desde la pausa.',5.8);
- else if(!estado.paso&&estado.ruta===0)aviso('Tocá el paisaje para caminar.',5.2);
+ if(libre)aviso(datos.mando==='tocar'?'Tocá lo que querás explorar. Cambiá de lugar desde la pausa.':'Mové la palanca para explorar. Podés cambiar de lugar en la pausa.',5.8);
+ else if(!estado.paso&&estado.ruta===0)aviso(datos.mando==='tocar'?'Tocá el paisaje para caminar.':'Mové la palanca para caminar.',5.2);
  else if(sinGuardar)aviso('El avance queda solo en esta pestaña.',5.6);
  pintar()
 }
@@ -152,6 +154,9 @@ function inspeccion(o){
  if(o.base[5]&&['ave','avecita','pizote','animal','par'].includes(o.id))ganar(o.base[5]);
  cercaDe(o)
 }
+function regresarPorPaso(){
+ dejarControl();estado.cruzo=false;estado.x=40;estado.y=73;retoLibre();actualizarMeta();aviso('Volviste por el paso de fauna.')
+}
 function ir(px,py,tocar){
  if(!juega||panel.open||cruzando||espera>0)return;
  let o=tocar?encontrar(px,py):null;
@@ -164,7 +169,7 @@ function ir(px,py,tocar){
  let x=clamp((px-rect.x)/rect.w*100,3,97),y=clamp((py-rect.y)/rect.h*100,1,98);
  if(o){x=o.base[2];y=o.base[3]}
  if(estado.ruta===3){
-  if(o?.id==='tunel'&&libre&&estado.cruzo){estado.cruzo=false;estado.x=40;estado.y=73;retoLibre();actualizarMeta();aviso('Volviste por el paso de fauna.');return}
+  if(o?.id==='tunel'&&libre&&estado.cruzo){regresarPorPaso();return}
   if((!estado.cruzo&&y<61)||(estado.cruzo&&y>34)){
    if(tocar)aviso(estado.cruzo?'Ya estás del lado del páramo.':'La calle es peligrosa. Quedate en el bosque y buscá el paso.',4.2);
    dejarControl();return
@@ -182,7 +187,8 @@ function llegada(o){
  const p=actual();
  if(!p)return;
  const id=o.id;
- ultimoObjeto=id;dejarControl();inactivo=0;
+ ultimoObjeto=id;pararPaso();inactivo=0;
+ if(id==='tunel'||(!libre&&estado.paso===2))centrarPalanca();
  if(id==='tunel'&&(estado.paso===1||libre)&&!estado.cruzo){
   pistaT=0;aviso('Bajo la carretera, lejos de los vehículos.',2.2);
   cruzando=datos.reducir?.18:1.55;efecto('hojas');return
@@ -226,7 +232,12 @@ function caminar(dt){
  let x=X(estado.x),y=Y(estado.y),llego=false;
  let vx=Number(teclas.has('ArrowRight')||teclas.has('d'))-Number(teclas.has('ArrowLeft')||teclas.has('a'));
  let vy=Number(teclas.has('ArrowDown')||teclas.has('s'))-Number(teclas.has('ArrowUp')||teclas.has('w'));
- if(vx||vy){destino=null;const d=Math.hypot(vx,vy);dx=vx/d*paso;dy=vy/d*paso}
+ if(mando.dedo!==null){
+  destino=null;dx=mando.x*paso;dy=mando.y*paso;
+  if(estado.ruta===3&&libre&&estado.cruzo&&estado.y>=32&&Math.abs(estado.x-40)<5&&mando.y>.45){
+   regresarPorPaso();return
+  }
+ }else if(vx||vy){destino=null;const d=Math.hypot(vx,vy);dx=vx/d*paso;dy=vy/d*paso}
  else if(destino){
   const dest=destino,ox=X(dest.x)-x,oy=Y(dest.y)-y,d=Math.hypot(ox,oy);
   objetivo=dest.id?objetos().find(o=>o.id===dest.id):null;
@@ -247,7 +258,7 @@ function caminar(dt){
   }
  }
  if(llego&&objetivo){estado.dir=objetivo.x>=X(estado.x)?1:-1;llegada(objetivo)}
- else if(!destino&&mov>.1){
+ else if(!destino&&mov>.001){
   const objs=objetos(),o=objs.find(x=>x.id===actual()?.[0]&&cerca(x))||objs.find(x=>cerca(x)&&['pizote','ave','animal','avecita'].includes(x.id));
   if(!o)ultimoObjeto=null;
   else if(o.id!==ultimoObjeto){
@@ -286,20 +297,30 @@ function avanzar(dt){
 }
 
 canvas.addEventListener('pointerdown',e=>{
- if(!juega||panel.open||cruzando||espera>0||!e.isPrimary)return;
+ if(!juega||panel.open||cruzando||espera>0||!e.isPrimary||mando.dedo!==null)return;
  e.preventDefault();prepararSonido();canvas.setPointerCapture?.(e.pointerId);
  arrastre={x:e.clientX,y:e.clientY,id:e.pointerId,drag:false}
 });
 canvas.addEventListener('pointermove',e=>{
  if(!arrastre||e.pointerId!==arrastre.id||enfocar)return;
  if(!arrastre.drag&&Math.hypot(e.clientX-arrastre.x,e.clientY-arrastre.y)<8)return;
- arrastre.drag=true;ir(e.clientX,e.clientY,false)
+ arrastre.drag=true;if(datos.mando==='tocar')ir(e.clientX,e.clientY,false)
 });
 canvas.addEventListener('pointerup',e=>{
  if(!arrastre||e.pointerId!==arrastre.id)return;
- let tap=!arrastre.drag;arrastre=null;ir(e.clientX,e.clientY,tap)
+ const tap=!arrastre.drag;arrastre=null;
+ if(datos.mando==='tocar'||enfocar){ir(e.clientX,e.clientY,tap);return}
+ // Con palanca, un toque en el campo nunca deja una caminata pendiente.
+ if(!tap)return;
+ const o=encontrar(e.clientX,e.clientY);
+ if(!o)return;
+ if(['pizote','animal','ave','avecita','par'].includes(o.id)||(libre&&o.id==='tunel'&&estado.cruzo)){
+  ir(e.clientX,e.clientY,true)
+ }else if(cerca(o))llegada(o);
+ else aviso('Acercate con la palanca o usá los binoculares.',2.8)
+
 });
-canvas.addEventListener('pointercancel',dejarControl);
+canvas.addEventListener('pointercancel',e=>{if(e.pointerId===arrastre?.id)dejarControl()});
 const dirs=['ArrowRight','ArrowLeft','ArrowUp','ArrowDown','w','a','s','d'];
 window.addEventListener('keydown',e=>{
  if(!juega||panel.open||e.metaKey||e.ctrlKey||e.altKey)return;
@@ -316,7 +337,7 @@ window.addEventListener('keydown',e=>{
 });
 window.addEventListener('keyup',e=>teclas.delete(e.key.length===1?e.key.toLowerCase():e.key));
 window.addEventListener('blur',()=>{dejarControl();if(juega)guardar()});
-window.addEventListener('pagehide',guardar);
+window.addEventListener('pagehide',()=>{dejarControl();guardar()});
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&juega){guardar();if(!panel.open)pausar()}});
 window.addEventListener('resize',()=>{dejarControl();reajustar()});
 let anterior=0,autoT=0;

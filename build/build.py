@@ -7,7 +7,7 @@ el CSS, el HTML y los módulos de JavaScript nuevos. El dibujo de la danta no se
 
 Uso:
   python3 build/build.py              # escribe build/dist/Huellas_de_Danta.html
-  python3 build/build.py --publish    # además actualiza index.html en la raíz
+  python3 build/build.py --publish    # además actualiza versions/v9-huellas-de-danta/index.html
 """
 import argparse
 import json
@@ -19,14 +19,14 @@ ROOT = pathlib.Path(__file__).resolve().parent
 REPO = ROOT.parent
 SRC = REPO / 'src' / 'original.html'
 OUT = ROOT / 'dist' / 'Huellas_de_Danta.html'
-PUBLISH = REPO / 'index.html'
+PUBLISH = REPO / 'versions' / 'v9-huellas-de-danta' / 'index.html'
 MODS = ROOT / 'mods'
 
 parser = argparse.ArgumentParser(description='Compila Huellas de Danta v9')
 parser.add_argument(
     '--publish',
     action='store_true',
-    help='Copia el HTML compilado a index.html en la raíz del repositorio',
+    help='Copia el HTML compilado a versions/v9-huellas-de-danta/index.html',
 )
 args = parser.parse_args()
 
@@ -103,6 +103,7 @@ if not m:
 (ROOT / 'dist' / 'game.js').write_text(m.group(1), encoding='utf-8')
 
 if args.publish:
+    PUBLISH.parent.mkdir(parents=True, exist_ok=True)
     PUBLISH.write_text(src, encoding='utf-8')
     print(f'Publicado {PUBLISH.relative_to(REPO)}')
 
