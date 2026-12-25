@@ -1,0 +1,120 @@
+<div id="scene" role="img" aria-label="Juego de una danta que recorre el Cerro de la Muerte buscando alimento"><canvas id="traffic" aria-hidden="true"></canvas></div>
+<header class="topbar">
+ <div class="hud" aria-label="Marcador y misión">
+  <div class="health-status"><label for="healthBar" id="healthLabel">Salud</label><meter id="healthBar" min="0" max="100" low="30" high="60" optimum="100" value="100" aria-label="Salud de la danta">100 de 100</meter><strong id="healthValue">100/100</strong><span class="hearts" id="heartsEl" hidden aria-label="5 de 5 corazones"></span></div>
+  <span class="stat" aria-label="Puntos"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.8l2.7 5.6 6.1.8-4.5 4.2 1.1 6.1L12 16.6l-5.4 2.9 1.1-6.1-4.5-4.2 6.1-.8z" fill="#F2C14E" stroke="#392D3F" stroke-width="2" stroke-linejoin="round"/></svg><strong id="score">0</strong><span id="scorePop" hidden>+1</span></span>
+  <span class="stat">Cap. <strong id="level">1</strong></span>
+  <div id="missionChip" hidden></div>
+ </div>
+ <button id="toggleAudio" class="icon-btn" type="button" aria-label="Silenciar sonido" aria-pressed="true"></button>
+ <button id="toggleMotion" class="icon-btn" type="button" aria-label="Pausar y abrir opciones" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5.4" y="4.4" width="4.6" height="15.2" rx="1.6" fill="#FBF8F2" stroke="#392D3F" stroke-width="2"/><rect x="14" y="4.4" width="4.6" height="15.2" rx="1.6" fill="#FBF8F2" stroke="#392D3F" stroke-width="2"/></svg></button>
+ <button id="mapBtn" type="button" aria-label="Abrir el mapa del Cerro"><canvas id="miniMap" width="312" height="96"></canvas></button>
+</header>
+<div id="encounterHint" class="encounter-status" role="status" hidden></div>
+<div id="placeTag" aria-hidden="true" data-show="false"></div>
+<div id="stick" aria-hidden="true" data-on="false"><div id="stickKnob"></div></div>
+<div class="pad" id="pad" aria-label="Controles de movimiento" hidden>
+ <div class="ghost"></div><button data-dir="up" type="button" aria-label="Arriba"></button><div class="ghost"></div>
+ <button data-dir="left" type="button" aria-label="Izquierda"></button><div class="ghost"></div><button data-dir="right" type="button" aria-label="Derecha"></button>
+ <div class="ghost"></div><button data-dir="down" type="button" aria-label="Abajo"></button><div class="ghost"></div>
+</div>
+<div id="cineUi" hidden>
+ <div id="cineTop"><span id="cineKicker"></span><strong id="cineTitle"></strong></div>
+ <div id="cineBottom"><p id="cineCap" role="status"></p><button id="cineSkip" type="button">Saltar ▸</button></div>
+</div>
+<div id="mapOverlay" role="dialog" aria-modal="true" aria-labelledby="mapTitle" hidden>
+ <div class="map-card">
+  <div class="map-head"><h2 id="mapTitle">Mapa del Cerro</h2><button id="mapClose" type="button">Cerrar</button></div>
+  <div class="map-scroll" id="mapScroll"><canvas id="mapCanvas" role="img" aria-label="Mapa completo con los ecosistemas, la carretera y la posición de la danta"></canvas></div>
+  <ul class="map-legend" id="mapLegend"></ul>
+ </div>
+</div>
+<div class="overlay" id="overlay" role="dialog" aria-modal="true" aria-labelledby="overlayTitle" aria-describedby="overlayText" hidden>
+ <div class="card">
+  <div class="hero"><canvas id="heroArt" width="920" height="300" aria-hidden="true"></canvas><img class="card-mascot" id="cardMascot" alt="Danta con pañuelito verde" /></div>
+  <h2 id="overlayTitle">Huellas de Danta</h2>
+  <p class="subtitle" id="overlaySub">Una aventura en el Cerro de la Muerte</p>
+  <p id="overlayText"></p>
+  <div class="stars" id="endStars" hidden></div>
+  <div class="endstats" id="endStats" hidden></div>
+  <div class="setup" id="setupRow">
+   <div class="seg" role="group" aria-label="Sexo de la danta"><span class="seg-label">Tu danta</span><button id="sexF" type="button" aria-pressed="true">Hembra</button><button id="sexM" type="button" aria-pressed="false">Macho</button></div>
+   <div class="seg" role="group" aria-label="Nivel de dificultad"><span class="seg-label">Nivel</span><button id="modeKids" type="button" aria-pressed="false" title="5 a 7 años: corazones y tráfico lento">Peques</button><button id="modeAdv" type="button" aria-pressed="true" title="8 años en adelante">Grandes</button></div>
+  </div>
+  <p class="tip" id="sexNote" hidden></p>
+  <div class="row"><button id="resumeSaved" type="button" hidden>Continuar partida</button><button id="resumeGame" type="button">Aventura</button><button id="freeGame" type="button" hidden>Vida libre</button><button id="continueGame" type="button" hidden>Seguir</button><button id="restartGame" type="button" hidden>Jugar de nuevo</button><button id="restartFresh" type="button" hidden>Empezar desde el capítulo 1</button><button id="exitGame" type="button" hidden>Guardar y salir</button></div>
+  <p class="tip saved-note" id="savedNote" role="status" hidden></p>
+  <p class="tip" id="rotateTip" hidden>Consejo: gira el teléfono. En horizontal se ven venir mejor los vehículos.</p>
+  <div class="menu-stats">Récord: <strong id="best">0</strong> puntos · Alcancía: <strong id="bankView">0</strong> <svg class="ic coin" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9.2" fill="#F2C14E" stroke="#392D3F" stroke-width="2"/><circle cx="12" cy="12" r="5.6" fill="none" stroke="#C9952E" stroke-width="1.6"/><path d="M8.6 8.2q1.6-1.6 3.6-1.6" fill="none" stroke="#fff" stroke-width="1.6" stroke-linecap="round" opacity=".8"/></svg><br><span id="difficultyHint"></span></div>
+  <div class="fact" id="factCard" role="button" tabindex="0" title="Toca o pulsa Enter para ver otra curiosidad">¿Sabías que…?</div>
+  <details class="help" id="accDetails"><summary>Accesorios de la danta</summary>
+   <div class="acc-preview" id="accPreviewBox">
+    <canvas id="accPreview" width="200" height="150" role="img" aria-label="Vista previa de la danta"></canvas>
+    <div class="acc-side">
+     <span id="accPreviewCap">Natural · puesta</span>
+     <button id="buyAcc" type="button" hidden>Comprar</button>
+    </div>
+   </div>
+   <div class="acc-row" id="accRow" aria-label="Accesorios de la danta"></div>
+   <p>Cada partida suma sus puntos a la alcancía; con ella se compran los accesorios. Toca uno con candado para ver cómo le queda.</p>
+  </details>
+  <details class="help" id="albumDetails"><summary id="albumSummary">Álbum de naturaleza</summary>
+   <p>Las láminas se ganan explorando el Cerro. Toca una para leer su dato.</p>
+   <div class="album" id="albumGrid"></div>
+   <p class="fact" id="albumFact" role="status" hidden></p>
+  </details>
+  <details class="help"><summary>Opciones</summary>
+   <div class="controls" id="menuOptions">
+    <button id="toggleSound" type="button" aria-pressed="true">Música: sí</button>
+    <button id="toggleSfx" type="button" aria-pressed="true">Efectos: sí</button>
+    <button id="toggleControl" type="button" aria-pressed="false">Control: palanca</button>
+    <button id="toggleFull" type="button" aria-pressed="false">Pantalla completa</button>
+    <button id="toggleKids" type="button" aria-pressed="false">Nivel peques: no</button>
+    <button id="toggleGestures" type="button" aria-pressed="false">Gestos: auto</button>
+    <button id="restart" type="button">Reiniciar desde el capítulo 1</button>
+   </div>
+  </details>
+  <details class="help" id="help"><summary>Cómo jugar</summary>
+   <ol>
+    <li>Toca la pantalla y arrastra el dedo: aparece una palanca y la danta camina hacia donde la empujas. En computadora, usa las flechas o WASD. En Opciones puedes cambiar a la cruceta.</li>
+    <li>En la pantalla se ve solo una parte del Cerro. Camina para descubrir el resto. El mapa pequeño de arriba muestra dónde estás; tócalo para ver el mapa completo.</li>
+    <li>La danta se come sola las plantas con número cuando se acerca. Cada ecosistema da un alimento distinto.</li>
+    <li>Hay dos formas de jugar. La <strong>aventura</strong> tiene seis capítulos de tres pasos cada uno; al cumplir el tercero hay una escena y sube un poco el tráfico. La <strong>vida libre</strong> da misiones sueltas sin fin y se puede elegir desde el inicio.</li>
+    <li>La misión aparece arriba y una flecha amarilla señala hacia dónde ir.</li>
+    <li>La partida se guarda sola cada pocos segundos. Si el navegador se cierra, al volver aparece «Continuar partida».</li>
+    <li>Para terminar por hoy, pausa y toca <strong>«Guardar y salir»</strong>: la partida queda guardada, el juego vuelve a la portada y ya se puede cerrar el navegador. Una página web no puede cerrar el navegador por sí sola; ese último paso lo haces tú.</li>
+    <li>Pausa con el botón, Espacio o Escape. Si la danta se queda sin energía, puedes seguir desde el mismo capítulo.</li>
+   </ol>
+   <table class="food-guide"><thead><tr><th>Alimento</th><th>Dónde crece</th><th>Puntos</th></tr></thead><tbody><tr><td>Junco</td><td>Turbera</td><td>+1</td></tr><tr><td>Dalia imperial<br><i>Dahlia imperialis</i></td><td>Áreas arboladas</td><td>+2</td></tr><tr><td>Bellota de roble</td><td>Robledal</td><td>+4</td></tr><tr><td>Chusquea</td><td>Páramo, al otro lado de la carretera</td><td>+5</td></tr></tbody></table>
+   <p>Tres alimentos seguidos en poco tiempo dan racha: puntos dobles. Cada alimento deja además una semilla que la danta siembra al caminar.</p>
+  </details>
+  <details class="help"><summary>Ecosistemas del Cerro</summary>
+   <p>El mapa sigue el orden de la montaña, de lo más bajo (oeste) a la cumbre (este).</p>
+   <ul>
+    <li><strong>Robledal.</strong> Bosque de robles gigantes cubiertos de musgo y bromelias. Bajo sus copas la danta se esconde.</li>
+    <li><strong>Áreas arboladas.</strong> Claros con árboles dispersos, arbustos y flores, alrededor de la cabaña de guardaparques.</li>
+    <li><strong>Turbera.</strong> Una depresión de suelo esponjoso que guarda el agua de lluvia. En sus charcas la danta se baña y recupera salud.</li>
+    <li><strong>Arbustal de altura.</strong> La franja donde el bosque se hace bajito antes del páramo.</li>
+    <li><strong>Páramo.</strong> La cumbre fría y ventosa, sin árboles, cubierta de chusquea. Allí está el mirador.</li>
+   </ul>
+  </details>
+  <details class="help"><summary>Cuidados en el camino</summary>
+   <ul>
+    <li><strong>Carretera.</strong> Mira a ambos lados antes de cruzar. Un golpe quita salud: poco una motocicleta, más un automóvil y mucho un autobús o un camión. Algunos conductores atentos frenan y dejan pasar; otros van con prisa y avisan con la bocina.</li>
+    <li><strong>Hambre.</strong> Si pasa mucho rato sin comer, la salud baja poco a poco. Cada alimento la recupera.</li>
+    <li><strong>Basura.</strong> A veces un vehículo tira basura a la orilla. No te acerques: enferma a la danta y la vuelve lenta un momento. La patrulla de guardaparques la recoge al pasar.</li>
+    <li><strong>Cazador furtivo.</strong> Desde el capítulo 3 puede aparecer con su perro. No dispara ni hay mordidas: él busca y el perro persigue y ladra. Escóndete bajo la copa de un roble o aléjate hasta que lleguen los guardaparques. En el modo peques lo reemplaza un pizote curioso.</li>
+    <li><strong>Neblina.</strong> Desde el capítulo 3 llega de repente. Los vehículos se reconocen por sus luces.</li>
+    <li><strong>Patrulla de guardaparques.</strong> Nunca hace daño. Si la danta cruza cerca de ella, detiene el tránsito en ambos sentidos.</li>
+   </ul>
+  </details>
+  <details class="help"><summary>Para quien acompaña el juego</summary>
+   <p>El juego es apto para todo público. No hay disparos, mordidas ni sangre: los golpes se muestran con una estrella de historieta y la partida siempre puede continuar. El nivel peques usa corazones, tráfico más lento y un pizote en lugar del cazador.</p>
+   <p>Cada capítulo de la aventura está pensado para unos tres minutos y la aventura completa para un rato de 15 a 20 minutos, que se puede repartir en varios momentos gracias al guardado automático.</p>
+   <p>Al inicio se elige si la danta es hembra o macho. En la naturaleza se ven casi iguales (la hembra suele ser un poco más grande), por eso el dibujo no cambia: cambian los textos y, en el capítulo del páramo, la visita es del sexo contrario.</p>
+   <p>Ideas que deja cada capítulo: los animales silvestres se miran de lejos; no se les da comida; la basura se lleva de vuelta; las dantas son solitarias y siembran el bosque con las semillas que comen; cada ecosistema del Cerro tiene sus plantas; del bosque y del páramo nace el agua.</p>
+   <p>En la Ruta 2 no hay pasos de fauna: por eso el juego no los muestra y enseña a manejar despacio y con atención.</p>
+  </details>
+ </div>
+</div>
+<div class="info" id="info" role="status"></div><div class="sr-only" id="live" aria-live="polite" aria-atomic="true"></div>
