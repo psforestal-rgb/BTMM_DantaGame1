@@ -151,7 +151,13 @@ El capítulo 1, El despertar, ocurre de mañana en un claro con la cabaña de la
 
 Cada capítulo necesita, como mínimo, su cielo, sus bandas de lejanía, cerros y arboleda, su suelo y su primer plano. Los capítulos 3 y 6 necesitan además una banda de niebla, el 3 la charca como capa de zona, y el 4 la carretera como capa de zona. Mientras esas piezas no existan, la escena provisional actual las sigue dibujando.
 
-## 13. Cómo entregar y cómo se verifica
+## 13. Cambio en estudio: escenarios más grandes y un claro aparte
+
+Pablo propuso el 26 de diciembre que los entornos sean más grandes y que el claro del puesto de guardaparques, donde se estacionan los carros y llegan los turistas, se distinga de los senderos. La forma exacta todavía no está decidida. La propuesta en estudio es que cada sendero mida unas tres pantallas de largo, con una cámara que sigue a la danta, y que el claro sea un escenario propio con el puesto, el estacionamiento y la llegada de visitantes.
+
+Mientras se decide, conviene priorizar los recursos que sirven en cualquier tamaño de escenario: objetos, flora, fauna, personajes secundarios, bandas que se repiten sin costuras, texturas, insignias e íconos. Conviene no producir todavía composiciones fijas del tamaño de una pantalla (capas de tipo pantalla o zona que dependan de la composición actual), porque con escenarios más anchos cambiarían de tamaño y de ubicación. Si se adopta la propuesta, este contrato se actualizará con el ancho del mundo, el desplazamiento de cada capa según su profundidad y los nuevos límites de memoria antes de pedir esas piezas.
+
+## 14. Cómo entregar y cómo se verifica
 
 El trabajo de arte se sube a la rama `desarrollo/rediseno-explora`, o a una rama propia creada desde ella con un pull request hacia `desarrollo/rediseno-explora` (nunca hacia `main`). Cada entrega agrega los archivos en su carpeta y sus entradas en `explora/escenas.js`, y no modifica los archivos de la danta ni de las guardaparques.
 
