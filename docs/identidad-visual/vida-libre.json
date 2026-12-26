@@ -5,6 +5,11 @@
     {"id":"bahia-oeste","x":1740,"ancho":238,"fondo":88},
     {"id":"bahia-este","x":2135,"ancho":216,"fondo":88}
   ],
+  "avistamiento": {
+    "bahia":"bahia-oeste",
+    "dantaEnLaLamina":{"x":1608,"y":784},
+    "frase":"¡Mirá! Desde aquí la vemos muy bien."
+  },
   "senderos": [
     [[565,680],["C",390,718,300,575,142,629],["C",53,664,-61,635,-132,738]],
     [[529,901],["C",373,917,333,1007,160,941],["C",55,901,-132,985,-132,738]],
@@ -27,7 +32,8 @@
     {"lugar":"senderos","rol":"visitante","sendero":0,"x":142,"y":629,"figura":"tour_cam","alto":79},
     {"lugar":"senderos","rol":"visitante","sendero":1,"x":160,"y":941,"figura":"tour_bino","alto":88,"reflejar":true},
     {"lugar":"interamericana","rol":"transeunte","x":867,"y":497,"figura":"vecina","alto":68,"reflejar":true},
-    {"lugar":"bahias","rol":"visitante","bahia":"bahia-oeste","x":1758,"y":933,"figura":"tour_bino","alto":82,"reflejar":true},
+    {"lugar":"bahias","rol":"visitante","bahia":"bahia-oeste","familia":"adulto","x":1708,"y":903,"figura":"tour_bino","alto":89,"reflejar":true},
+    {"lugar":"bahias","rol":"visitante","bahia":"bahia-oeste","familia":"peque","x":1765,"y":932,"figura":"tour_cam","alto":62,"reflejar":true},
     {"lugar":"bahias","rol":"visitante","bahia":"bahia-este","x":2118,"y":912,"figura":"tour_cam","alto":81},
     {"lugar":"poblado","rol":"turista","x":226,"y":352,"figura":"tour_cam","alto":61},
     {"lugar":"poblado","rol":"habitante","x":322,"y":369,"figura":"habitante","alto":65,"reflejar":true},

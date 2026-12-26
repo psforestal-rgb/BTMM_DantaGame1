@@ -30,6 +30,16 @@ Las reglas del rediseño se aplican en Aventura y en Vida libre. La posición de
 
 [La distribución del boceto](vida-libre.json) contiene las posiciones de las personas, sus roles, los trazados, las bahías y la torre. Las dos bahías dibujadas, la ubicación del poblado, el número de personajes y los edificios son decisiones de composición para esta muestra. No representan un inventario ni una ubicación de campo. Las coordenadas se refieren al terreno de la v9. Al integrarlas deben adaptarse al sistema de coordenadas de cada sector de Explora.
 
+### Desde la bahía
+
+<img src="desde-la-bahia.webp" width="480" alt="Una persona adulta y un peque se quedan en la bahía. Observan a la danta desde lejos, con binoculares y una cámara, mientras ella pasa entre la chusquea.">
+
+En la bahía oeste, una familia observa a la danta. «¡Mirá! Desde aquí la vemos muy bien». El niño puede seguir caminando entre la chusquea sin detenerse para activar el encuentro. Las dos personas se quedan en la bahía. La escena da un ejemplo de cómo observar sin acercarse, llamar al animal ni ofrecerle comida.
+
+En la muestra, la frase aparece cuando la danta pasa por el páramo con la familia a la vista. Al seguir caminando se recupera el texto del lugar. La escena es silenciosa, sin destello, desplazamiento de los visitantes ni premio por acercarse. Con «Reducir el movimiento» se mantiene la misma lectura. Se reutilizan las figuras `tour_bino` y `tour_cam` del juego y la pose original de la danta.
+
+En **Mapa → Ver familia** se puede consultar la lámina sin cambiar la posición de la partida. El punto `dantaEnLaLamina` del archivo de referencia solo encuadra esta ilustración. El jugador elige su recorrido. La lámina queda fuera de la descarga de Explora.
+
 ### Piezas para integrar
 
 | Torre de telecomunicaciones | Límite de la bahía | Casa del poblado |

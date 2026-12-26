@@ -86,6 +86,24 @@ test('el plano de Vida libre ubica a las personas según el terreno y las bahía
   }
 });
 
+test('la familia observa desde la misma bahía y la danta sigue en el páramo', () => {
+  const {avistamiento,personas,bahias} = JSON.parse(readFileSync(new URL('../docs/identidad-visual/vida-libre.json', import.meta.url), 'utf8'));
+  const {biomeAt,roadNear} = game().run('({biomeAt,roadNear})');
+  const b = bahias.find(z => z.id === avistamiento.bahia);
+  const familia = personas.filter(p => p.familia);
+  const d = avistamiento.dantaEnLaLamina;
+  assert.deepEqual(familia.map(p => p.familia).sort(), ['adulto','peque']);
+  assert.equal(biomeAt(d.x,d.y), 'paramo');
+  assert.ok(roadNear(d.x).y - d.y > 30 + b.fondo);
+  for (const p of familia) {
+    assert.equal(p.bahia,b.id);
+    assert.equal(p.lugar,'bahias');
+    assert.ok(['tour_bino','tour_cam'].includes(p.figura));
+    assert.equal(p.reflejar,d.x < p.x);
+    assert.ok(p.y - p.alto > d.y, 'La familia y la danta deben distinguirse a distancia');
+  }
+});
+
 test('las curvas cúbicas de las ilustraciones tienen tres pares de coordenadas por tramo', () => {
   const art = game().run('CHAR_ART');
   for (const [name, sprite] of Object.entries(art)) {
