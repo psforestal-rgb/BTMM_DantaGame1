@@ -1,0 +1,160 @@
+# Contrato de arte · Huellas de Danta · Explora el Cerro
+
+Versión 1 · 26 de diciembre de 2026 · rama `desarrollo/rediseno-explora`
+
+Este documento fija las condiciones técnicas que debe cumplir cada recurso gráfico del rediseño de Explora el Cerro para que el código lo integre sin cambios manuales y sin perder rendimiento en teléfonos Android de gama media. La dirección artística, las ilustraciones, los escenarios, la flora, la fauna, los personajes, las animaciones, las insignias y el diseño visual de las interfaces corresponden a ChatGPT. La arquitectura, las mecánicas, los controles, los microjuegos, la progresión, el almacenamiento, la integración y la optimización corresponden a Claude. Ninguna de las dos partes cambia el trabajo de la otra sin pasar por este contrato: si una necesidad artística no cabe en estas reglas, se propone un cambio al contrato antes de producir el recurso.
+
+El contrato describe dos cosas. La primera es el estado actual del juego, que se toma como punto de partida medido. La segunda es el sistema de capas y el registro de recursos que la rama de desarrollo agrega para que el arte nuevo sustituya al provisional pieza por pieza. Mientras una pieza nueva no exista, el juego sigue dibujando la provisional, de modo que siempre queda una versión jugable.
+
+## 1. Lo que no se cambia
+
+El dibujo de la danta está hecho a mano y no se rediseña, no se redibuja, no se recolorea y no se sustituye. Proviene de la región `danta` del atlas `explora/bosque.webp` (416 × 320 píxeles) y el código la anima deformando partes de ese mismo dibujo: orejas, trompa, cola, párpados, mejilla y patas. Cualquier sustitución rompería esas animaciones, que dependen de coordenadas exactas dentro del dibujo original. Tampoco se rediseñan las cuatro guardaparques, que salen de la hoja `explora/equipo.webp` (1536 × 845 píxeles) y se animan por articulaciones en `explora/equipo.js`. El registro de recursos rechaza cualquier entrada que intente reemplazar las claves `danta`, `gp_1_visera`, `gp_2_rubia`, `gp_3_rizada` o `gp_4_gorro`, y una prueba automática lo verifica.
+
+Se conservan además la animación de marcha de las patas, los gestos espontáneos de la danta, el guiño, la sacudida al salir de la charca y todas las optimizaciones de caché de poses que ya existen. Los accesorios de la danta (flor, lazo, gorro, lentes, chonete, corona, mariposa y bandera) pueden recibir arte nuevo siempre que mantengan el mismo encuadre y el mismo punto de colocación, porque sus posiciones sobre la cabeza están fijadas en `ACC_PLACE` dentro de `explora/paso.js`.
+
+El arte nuevo debe convivir con esos personajes. Ambos tienen contorno oscuro violeta grisáceo (`#322e3f` en la danta y `#392d3f` en las guardaparques) con un trazo de unos 2 a 3 píxeles a la escala en que se ven en pantalla. La paleta y el estilo los decide ChatGPT, pero un escenario cuyo contraste o grosor de línea haga desaparecer a la danta se considera un defecto técnico, no una elección estética.
+
+Hay tres reglas de contenido del proyecto que también afectan al arte. No se usan marcas, logotipos, escudos ni colores institucionales reconocibles: las guardaparques, la policía y tránsito aparecen genéricos, y el vehículo existente lleva solo la palabra «GUARDAPARQUES». En la Ruta 2 (la Interamericana) no hay pasos de fauna; el capítulo 4 todavía tiene un túnel imaginario marcado como ficticio dentro del juego, y no se debe dibujar ningún paso de fauna adicional ni ampliar el existente mientras Pablo no decida qué hacer con él. Cada elemento nuevo que tenga movimiento o interacción debe revisarse también en su sonido; si un recurso necesita un sonido nuevo, se anota en su entrada del registro para que Claude lo sintetice o lo integre.
+
+## 2. Pantalla, unidades y coordenadas
+
+El juego dibuja en un único lienzo que ocupa toda la pantalla, en orientación vertical u horizontal, y la interfaz (botones, palanca, avisos y paneles) va por encima en HTML. El lienzo limita su densidad de píxeles a un máximo de 2 y a un área total de 3,6 millones de píxeles, por lo que en ningún dispositivo se dibuja con más detalle que eso. Un recurso con más resolución de la indicada aquí no se verá mejor y solo consumirá memoria.
+
+Toda medida del juego se expresa en tres sistemas.
+
+El primero es la unidad de escena S. En horizontal (cuando el ancho es al menos 1,2 veces el alto) vale el menor entre el alto de pantalla dividido por 477 y el ancho dividido por 740. En vertical vale el menor entre el ancho dividido por 421 y el alto dividido por 730. En un teléfono de 390 × 844 píxeles CSS, S vale 0,93 en vertical; girado a 844 × 390 vale 0,82; en una tableta de 1363 × 936 vale 1,84. Los tamaños de objetos y personajes se dan en unidades S. La danta mide 104 × 80 unidades S en pantalla.
+
+El segundo es la zona de juego, un rectángulo donde camina la danta y donde se colocan los objetos. Sus coordenadas van de 0 a 100 en ambos ejes, con el origen arriba a la izquierda y la ordenada creciendo hacia abajo. Al girar la pantalla, cada punto conserva su porcentaje, así que la composición no se rompe. En horizontal la zona empieza al 37,4 % del alto de pantalla, ocupa el 46,1 % del alto y tiene un ancho igual al menor entre el 95,4 % del ancho y 1,76 veces el alto, centrada. En vertical empieza al 33 % del alto, ocupa el 51,6 % y mide el 95,4 % del ancho; cuando la palanca está activa, el borde inferior de la zona se recorta para no quedar debajo de ella. Las posiciones de los objetos de cada capítulo están en `explora/senderos.js` y son responsabilidad de Claude; el arte no fija posiciones de objetos, salvo las capas de tipo zona descritas más abajo.
+
+El tercero son fracciones de la pantalla completa, de 0 a 1, para las capas del escenario. La línea de horizonte del juego está al 24,5 % del alto de pantalla en ambas orientaciones; en la portada está al 50 %.
+
+La pantalla tiene franjas reservadas para la interfaz. Arriba, desde el borde hasta aproximadamente el 18 % del alto en horizontal y el 11 % en vertical, están el botón de pausa, el cartel de la tarea y el botón de pista. Abajo, en la esquina que elija el jugador, está la palanca, que mide entre 88 y 138 píxeles de diámetro, junto con los botones del álbum y de los binoculares. En esas franjas el escenario puede tener decoración, pero nada que el jugador necesite ver o tocar.
+
+Las proporciones de pantalla que el juego debe soportar van desde 0,46 (un teléfono alto en vertical) hasta 2,2 (el mismo teléfono en horizontal). Por eso ningún escenario puede ser una sola imagen fija: se compone por capas que se adaptan, como se describe en la sección siguiente.
+
+## 3. Sistema de capas del escenario
+
+Cada capítulo y la portada tienen una escena formada por capas independientes que se pintan de atrás hacia adelante según su número de orden z. Las capas estáticas se componen una sola vez en un lienzo intermedio cada vez que cambia el tamaño de la pantalla o el capítulo, y luego se copian en cada cuadro con una sola operación, por lo que su número casi no afecta al rendimiento. Las capas dinámicas se dibujan en cada cuadro y por eso tienen límites estrictos. Entre las capas de fondo y las de frente se dibujan los objetos del capítulo y la danta, ordenados por su ordenada para dar profundidad: lo que está más abajo en la zona tapa a lo que está más arriba.
+
+La rama define los órdenes de esta manera. Las capas con z entre 0 y 99 van detrás de los objetos y la danta; las capas con z de 200 en adelante van delante. Los nombres siguientes son los que usa la escena provisional y sirven de referencia; ChatGPT puede agregar capas intermedias usando cualquier número dentro del rango correcto.
+
+| z | Capa | Tipo habitual | Estática |
+|---|---|---|---|
+| 0 | cielo | cielo | sí |
+| 10 | astro (sol, luna y halo) | pantalla | sí |
+| 20 | nubes | banda | sí o dinámica |
+| 30 | lejanía (montañas lejanas) | banda | sí |
+| 40 | cerros | banda | sí |
+| 50 | arboleda del horizonte | banda o dispersos | sí |
+| 60 | suelo | textura | sí |
+| 70 | camino | zona o pantalla | sí |
+| 80 | detalles del suelo (pasto, flores) | dispersos | sí |
+| 90 | elementos fijos de la zona (charca, carretera) | zona | sí |
+| 95 | marco lateral (árboles fuera de la zona) | pantalla o dispersos | sí |
+| 200 | niebla | banda | dinámica |
+| 210 | motas de luz | código | dinámica |
+| 220 | primer plano (helechos y orillas inferiores) | pantalla | sí |
+
+Cada capa admite uno de seis tipos de colocación.
+
+El tipo cielo cubre toda la pantalla y debe ser opaco. Conviene que sea un degradado suave o una imagen de poco detalle de 1024 × 1024 píxeles, porque se estira para cubrir proporciones muy distintas y se recorta desde el punto de enfoque que se indique.
+
+El tipo banda es una franja horizontal que se repite de lado a lado sin costuras y se ancla a la línea de horizonte. Su alto se expresa como fracción del alto de pantalla, con un mínimo en unidades S para que no se achique demasiado en vertical. En el archivo se indica la fila de píxeles que coincide con el horizonte (por ejemplo, la base de las montañas). Los bordes izquierdo y derecho del archivo deben empalmar exactamente, porque en una pantalla ancha la franja se repite dos o tres veces y en una vertical se ve solo un tramo central. El ancho recomendado es de 2048 píxeles y el alto de 384 a 768 según la capa. Con este tipo se resuelven las nubes, las montañas, los cerros, la arboleda del horizonte y la niebla.
+
+El tipo textura es un mosaico cuadrado sin costuras de 512 × 512 píxeles que rellena una franja de pantalla (por ejemplo, del horizonte hacia abajo para el suelo). Debe tener poco contraste, porque se repite muchas veces. El color de base se puede dar como degradado en la propia entrada de la capa, y la textura se superpone con la opacidad indicada.
+
+El tipo dispersos reparte copias de uno o varios recursos del registro en una franja de pantalla, con una semilla fija para que la composición sea siempre la misma en el mismo tamaño de pantalla. Se indican las claves, la cantidad máxima, la franja vertical, el rango de altos en unidades S y si se reflejan al azar. El código ajusta la cantidad a la superficie de la pantalla. Así se hacen el pasto, las flores, los árboles lejanos y los arbustos de los bordes sin una imagen gigante.
+
+El tipo zona coloca un recurso en coordenadas de la zona de juego, con un punto de anclaje y un alto en unidades S o un ancho y un alto en porcentaje de la zona. Se usa para elementos que la mecánica necesita en un lugar preciso, como la charca de La turbera o la carretera del capítulo 4, cuya posición la decide Claude junto con la lógica.
+
+El tipo pantalla coloca un recurso en fracciones de la pantalla, con su punto de anclaje y su alto como fracción del alto de pantalla. Sirve para el sol, para árboles grandes del marco y para el primer plano. Se puede pedir una posición distinta para vertical y para horizontal dentro de la misma entrada.
+
+Las capas dinámicas pueden desplazarse lentamente de lado (deriva, en píxeles CSS por segundo), cambiar de opacidad de forma periódica o seguir una hoja de fotogramas. Cada capítulo puede tener como máximo tres capas dinámicas, y la suma de su superficie dibujada no debe pasar de una pantalla completa por cuadro. Con Reducir el movimiento activado, las capas dinámicas se dibujan quietas en su posición inicial.
+
+## 4. Objetos, flora, fauna y personajes secundarios
+
+Los objetos de cada capítulo (plantas, animales, la cabaña, el mirador, vehículos) se dibujan como imágenes recortadas con fondo transparente. Su punto de anclaje por defecto es el centro de la base, es decir, el punto donde la planta sale del suelo o donde apoyan las patas del animal, y se expresa como fracción del ancho y del alto del archivo (`[0.5, 1]`). Un ave posada o un animal colgado de una rama puede declarar otro punto, siempre que se indique con precisión.
+
+El alto en pantalla de cada objeto lo da el capítulo en unidades S (columna «altura» de los objetos en `explora/senderos.js`); hoy va de 41 unidades para el quetzal posado en La cumbre hasta 179 para el roble del robledal. Para que se vea nítido en la pantalla más exigente sin desperdiciar memoria, el archivo debe tener un alto en píxeles de unas tres veces su altura en unidades S, con un mínimo de 96 y un máximo de 600 píxeles. El ancho es el que pida la silueta. El margen transparente alrededor de la figura no debe pasar de 4 píxeles, porque el área táctil se calcula a partir del rectángulo del archivo: es una elipse de alrededor del 53 % del ancho y el 57,5 % del alto, centrada a un 46,5 % del alto por encima de la base. Un margen amplio hace que el niño toque «aire» y no el objeto.
+
+Los objetos no deben traer sombra pintada en el suelo, porque el código dibuja bajo cada objeto (salvo el perezoso) una sombra elíptica proporcional a su ancho, y con dos sombras se verían flotando. Tampoco deben traer texto: los nombres, las pistas y las fichas se escriben en HTML para que se puedan leer en voz alta.
+
+Los objetos pueden aparecer reflejados de izquierda a derecha según el capítulo, así que conviene que su luz venga de arriba y no tengan detalles que se lean mal al invertirlos. La danta mira hacia donde camina y se dibuja reflejada cuando va a la izquierda.
+
+Para sustituir un objeto provisional basta con registrar un recurso con la misma clave que usa el juego hoy. Las claves actuales del atlas son `cabin`, `mirador`, `oak1`, `oak2`, `mountains`, `fog1`, `fog2`, `cloud1`, `cloud2`, `cloud3`, `quetzal` (solo el que aparece en vuelo en el álbum), `hum1`, `hum2`, `danto`, `coati`, `sloth`, `dog_alert`, `hunter_walk1`, `hunter_walk2`, `hunter_retreat`, `tour_cam`, `tour_wave`, `tour_bino`, `visitor`, `veh_sinac_r`, `veh_suv`, `veh_car_yellow`, `veh_car_red`, `veh_car_blue`, `shrub1`, `shrub2`, `fern1`, `fern2`, `rock1`, `rock2`, `rock3`, `grass1`, `grass2`, `food_mound` y los accesorios `acc_*`. Las claves de los dibujos vegetales hechos por código en `explora/plantas.js` son `dalia`, `dalia2`, `hojas`, `hoja`, `bellota`, `bayas`, `arbusto`, `bambu`, `roseta`, `puya`, `musgo`, `agua`, `semilla`, `brote`, `paso`, `mordido` y `fern1` cuando no está en el atlas. El quetzal posado de los senderos y la portada está dibujado por código articulado en `explora/quetzal.js`; si se quiere arte nuevo para él, se entrega como piezas articuladas (sección 5). Las claves nuevas que no existan hoy se pueden registrar libremente y Claude las conecta con la mecánica que corresponda.
+
+El colibrí alterna entre `hum1` y `hum2` a unos 15 o 16 cuadros por segundo. Si se rediseña, sus dos poses deben compartir el mismo punto de anclaje y el mismo encuadre, o entregarse como hoja de fotogramas.
+
+## 5. Animaciones
+
+Hay tres formas de animar, y cada recurso debe declarar cuál usa.
+
+La primera es la hoja de fotogramas. Todos los fotogramas tienen el mismo tamaño de celda y el mismo punto de anclaje, se ordenan de izquierda a derecha y de arriba abajo, y la hoja completa no pasa de 2048 × 2048 píxeles. La celda no debe superar 512 × 512 píxeles. En la entrada se indican el número de fotogramas, las columnas, los fotogramas por segundo (máximo 12, salvo aleteos rápidos de hasta 16), si se repite en bucle y cuál es el fotograma de reposo. Una animación de ciclo debe cerrar sin salto entre el último y el primer fotograma.
+
+La segunda es la figura de piezas articuladas, como ya se hace con las guardaparques y el quetzal. Se entregan las partes recortadas en una sola hoja, y para cada parte se indican su rectángulo en la hoja, su punto de giro en píxeles de la parte, su pieza madre y su orden de dibujo. Claude programa los movimientos (giros, desplazamientos, parpadeos) con curvas suaves. Es la opción preferida para movimientos largos o continuos, como respirar, mirar alrededor o mover la cola, porque ocupa muy poca memoria comparada con una hoja de muchos fotogramas. Junto con las piezas conviene entregar una descripción breve del gesto deseado con sus tiempos aproximados.
+
+La tercera son los efectos por código: gotas, brillos, huellas, niebla en movimiento y partículas. Para ellos el arte puede aportar texturas pequeñas (de 32 a 128 píxeles) y colores, y Claude los anima.
+
+Todas las animaciones deben respetar Reducir el movimiento. Cada recurso animado necesita un fotograma o una pose de reposo que se entienda sola, porque con esa opción el juego muestra solo esa pose. No se permiten destellos ni cambios bruscos de brillo de más de tres por segundo, ni movimientos grandes de toda la pantalla. Los gestos de la danta se apagan también con esa opción y el arte nuevo no debe depender de ellos.
+
+## 6. Formatos y nombres de archivo
+
+Las ilustraciones con transparencia se entregan en WebP con canal alfa. Para ilustraciones con degradados y textura conviene WebP con pérdida, calidad de 80 a 88; para arte de colores planos y línea limpia, WebP sin pérdida si resulta más liviano. Los archivos maestros pueden ser PNG, pero al repositorio se suben en WebP. Las fotos opacas de plantas reales siguen en JPEG o PNG dentro de `explora/fotos/`, cada una con su autor, su enlace de origen y su licencia en `explora/senderos.js`. No se usan AVIF ni GIF animados. Los íconos de la interfaz se entregan en SVG.
+
+Todos los archivos van en sRGB de 8 bits por canal, sin perfil de color incrustado ni metadatos. Ningún archivo pasa de 2048 píxeles por lado, porque es el límite seguro de textura y de memoria en la gama media. Los nombres usan minúsculas, sin tildes, eñes ni espacios, con guiones como separador.
+
+Las carpetas son estas: `explora/arte/comun/` para lo que se usa en varios capítulos, `explora/arte/cap1-despertar/`, `explora/arte/cap2-robledal/`, `explora/arte/cap3-turbera/`, `explora/arte/cap4-paramo/`, `explora/arte/cap5-jardinera/`, `explora/arte/cap6-cumbre/` y `explora/arte/cap7-regreso/` para lo propio de cada capítulo, `explora/arte/portada/` para la portada, `explora/arte/interfaz/` para íconos y fondos de paneles, y `explora/arte/insignias/` para premios, sellos y logros.
+
+## 7. Registro de recursos y escenas
+
+El archivo `explora/escenas.js` es el punto de entrada del arte. Contiene dos estructuras de datos que ChatGPT puede editar directamente.
+
+La primera es `recursosArte`, un objeto cuyas claves son los nombres de recurso. Cada entrada declara `src` (la ruta del archivo relativa a `explora/`), `ancho` y `alto` en píxeles reales del archivo, `ancla` como par de fracciones, y opcionalmente `fotogramas` (con `n`, `columnas`, `fps`, `bucle` y `reposo`), `version` (un número que se incrementa cada vez que el archivo cambia, para que los navegadores no usen una copia vieja), `capitulos` (la lista de capítulos que lo usan, para cargarlo solo cuando hace falta) y `sonido` (una nota breve si el recurso necesita un sonido nuevo). Una entrada con la misma clave que un recurso provisional lo reemplaza en todo el juego.
+
+La segunda es `escenas`, que describe para la portada y para cada capítulo su lista de capas. Cada capa tiene un `id`, un orden `z`, un `tipo` (cielo, banda, textura, dispersos, zona o pantalla), y o bien un `src` con la clave de un recurso registrado, o bien un `provisional` con el nombre de la capa que hoy se dibuja por código. Si una capa tiene ambos, se usa el recurso cuando está cargado y la versión provisional mientras tanto o si el archivo falta. Los demás campos dependen del tipo: `alto`, `altoMinS`, `lineaHorizonte`, `dy` y `repetir` para las bandas; `franja`, `opacidad` y `degradado` para las texturas; `claves`, `cantidad`, `franja`, `altoS`, `reflejar` y `semilla` para los dispersos; `x`, `y`, `ancla` y `altoS` para las zonas; `x`, `y`, `ancla`, `alto`, y opcionalmente `vertical` con otra posición, para las de pantalla; y `dinamica`, `deriva` y `pulso` para las capas animadas. El archivo trae comentarios con un ejemplo de cada tipo.
+
+Los datos de juego de cada capítulo (objetos, pistas, preguntas y textos educativos) están en `explora/senderos.js`, separados del arte a propósito. El arte no necesita tocar ese archivo; si un recurso nuevo requiere cambiar un objeto o su tamaño, se pide a Claude.
+
+## 8. Escalado adaptable
+
+El código calcula todas las posiciones a partir de las fracciones y unidades descritas, nunca a partir del tamaño del archivo. Para que un recurso se vea bien en todas las pantallas conviene diseñarlo pensando en tres casos de referencia: un teléfono en vertical de 390 × 844 píxeles CSS con densidad 2, el mismo teléfono en horizontal, y una tableta de 1363 × 936 en horizontal. En las bandas, el contenido importante debe quedar en el tercio central del archivo, porque en vertical solo se ve un tramo de unos 800 a 1000 píxeles del ancho total. En las capas de pantalla con posición distinta para cada orientación, cada posición se revisa por separado.
+
+El código ya aplica una pequeña corrección de profundidad a la danta: se ve hasta un 6 % más grande cuanto más abajo camina en la zona. Los objetos se dibujan a su tamaño declarado sin esa corrección, salvo que la escena del capítulo pida un factor de profundidad, que la rama admite pero deja en cero para no alterar la composición actual.
+
+## 9. Límites de rendimiento
+
+Las cifras siguientes se midieron sobre la versión publicada el 26 de diciembre de 2026 y son el techo que el rediseño no debe superar sin acuerdo. Explora carga hoy 0,71 MB en total (0,62 MB transferidos) y pinta cada cuadro en 1,2 a 3,8 milisegundos en la máquina de medición, con un objetivo de 60 cuadros por segundo en teléfonos de gama media.
+
+La carga inicial, hasta poder tocar Jugar, no debe pasar de 900 KB transferidos, incluidos el código, la tipografía, el arte común y el del primer capítulo. Cada capítulo adicional puede sumar como máximo 500 KB de arte propio, que se descarga al entrar a ese capítulo o mientras el jugador está en el anterior. El juego completo con sus siete capítulos no debe superar 4,5 MB.
+
+La memoria de imágenes decodificadas (ancho × alto × 4 bytes por archivo) no debe pasar de 24 MB para el arte común y de 32 MB para el de un capítulo. El código mantiene en memoria el capítulo actual, el común y, como máximo, el siguiente, y libera los demás.
+
+En cada cuadro, el dibujo debe seguir por debajo de 4 milisegundos en la máquina de referencia. Eso se logra componiendo lo estático una sola vez, limitando las capas dinámicas a tres por capítulo y los objetos visibles a unos 12 por capítulo, y evitando efectos caros que el navegador recalcula en cada cuadro, como desenfoques, sombras proyectadas por código o filtros de color. Si un efecto de ese tipo es necesario, se pinta dentro del propio archivo.
+
+## 10. Caché
+
+Cada recurso se descarga una sola vez y se decodifica antes de usarse, fuera del momento en que la danta camina. La rama guarda los archivos de arte en el almacenamiento de caché del navegador con su número de versión, de modo que la segunda visita no los vuelve a descargar aunque la conexión sea mala; si el navegador no permite esa caché, el juego funciona igual descargando normalmente. Al cambiar un archivo hay que subir su `version` en el registro, porque de lo contrario algunos teléfonos seguirán mostrando el anterior.
+
+Las poses de la danta se siguen guardando ya compuestas, como hasta ahora, y las capas estáticas de cada escena se componen una vez por tamaño de pantalla y capítulo.
+
+## 11. Interfaz e insignias
+
+Los colores de la interfaz están definidos como variables al principio de `explora/estilo.css` (tinta, verde profundo, hoja, crema, miel, albaricoque y verde claro), y la propuesta visual de ChatGPT puede cambiarlos ahí. Los íconos se entregan en SVG con un cuadro de 24 × 24, trazo de 2 unidades, extremos redondeados y color `currentColor`, para que hereden el color del botón, igual que los actuales de `explora/paneles.js`. Los botones táctiles miden al menos 44 × 44 píxeles CSS. La tipografía actual es Fredoka 500 y 600 bajo licencia OFL; una tipografía nueva debe tener licencia libre y entregarse en WOFF2 recortado a los caracteres del español, sin pasar de 25 KB por peso. Ningún texto de la interfaz se entrega dentro de una imagen.
+
+Las insignias, sellos y premios se entregan en WebP transparente de 256 × 256 píxeles, con el dibujo dentro de un círculo central de 220 píxeles de diámetro, y deben leerse bien a 48 píxeles. La versión «todavía no ganada» la genera el código atenuando y pasando a gris la misma imagen, así que no hace falta entregarla aparte.
+
+## 12. Los siete capítulos
+
+Los seis primeros capítulos son los que ya existen en el juego publicado, y el séptimo es nuevo y por ahora provisional: la rama lo agrega con arte provisional y contenido de repaso para que la arquitectura de siete capítulos sea jugable, a la espera de que Pablo defina su tema definitivo. Cada capítulo tiene tres hallazgos y una decisión final.
+
+El capítulo 1, El despertar, ocurre de mañana en un claro con la cabaña de las guardaparques, dalias imperiales, un pizote y un colibrí. El capítulo 2, El robledal, también de mañana, transcurre entre robles con bellotas, hojas caídas y un quetzal posado. El capítulo 3, La turbera, es de tarde, con cojines de musgo, puyas, neblina y una charca de baño separada del humedal. El capítulo 4, Rumbo al páramo, es de tarde, con una carretera de dos carriles, tráfico y el túnel imaginario ya mencionado, y vegetación de chusquea. El capítulo 5, Jardinera del bosque, ocurre al ocaso, con un arbusto con frutos, la historia de las semillas viajeras, un brote que germina y un perezoso. El capítulo 6, La cumbre, es al alba, con neblina, chusquea, el mirador y el quetzal. El capítulo 7, De regreso, es el provisional: se recorre de nuevo el bosque al atardecer reconociendo plantas ya vistas y vuelve a la cabaña.
+
+Cada capítulo necesita, como mínimo, su cielo, sus bandas de lejanía, cerros y arboleda, su suelo y su primer plano. Los capítulos 3 y 6 necesitan además una banda de niebla, el 3 la charca como capa de zona, y el 4 la carretera como capa de zona. Mientras esas piezas no existan, la escena provisional actual las sigue dibujando.
+
+## 13. Cómo entregar y cómo se verifica
+
+El trabajo de arte se sube a la rama `desarrollo/rediseno-explora`, o a una rama propia creada desde ella con un pull request hacia `desarrollo/rediseno-explora` (nunca hacia `main`). Cada entrega agrega los archivos en su carpeta y sus entradas en `explora/escenas.js`, y no modifica los archivos de la danta ni de las guardaparques.
+
+La prueba `tools/arte.test.mjs` comprueba de forma automática que cada archivo registrado existe, que sus dimensiones coinciden con las declaradas, que no pasa de 2048 píxeles por lado, que los anclajes están entre 0 y 1, que las hojas de fotogramas cuadran con su número de celdas, que ninguna entrada intenta reemplazar a la danta ni a las guardaparques, que cada capa apunta a un recurso registrado o a una capa provisional existente, y que el peso y la memoria por capítulo respetan los límites de la sección 9. Se ejecuta junto con las demás con `npm test`, que no necesita instalar paquetes. Una entrega solo se integra si todas las pruebas pasan.
+
+Nada de la rama se publica en `main` ni en GitHub Pages sin la aprobación expresa de Pablo.
