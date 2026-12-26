@@ -222,8 +222,7 @@ function portada(){
  danta(x,y,k,1);
  const ax=ancho?W*.50:W*.19,ay=ancho?H*.435:H*.408;
  arte(ctx,Math.floor(t*16)%2?'hum1':'hum2',ax+Math.sin(t*1.5)*S*7,ay+Math.cos(t*2.4)*S*7,h*.19,true,-.14);
- const q=ancho?.872:.798;
- arte(ctx,'quetzal',W*q+Math.cos(.9*t)*9,H*.385+Math.sin(t*.91)*H*.017,h*.165,true,-.15);
+ quetzal.posar(ctx,W*(ancho?.87:.814),H*(ancho?.29:.386),h*.46,t,W);
  if(ancho)arte(ctx,'coati',x+h*.71,y+h*.06,h*.29,true)
 }
 
@@ -236,6 +235,9 @@ function lienzoObjeto(o){
  if(ancho&&k==='paso')h*=.9;
  if(k==='paso'){h=Math.min(h,rect.h*.23);y=Y(65)}
  if(k==='agua'&&ancho)h*=.78;
+ // El quetzal posado ocupa una silueta vertical. El pie del área táctil
+ // sigue en la misma coordenada del sendero, también en Vida libre.
+ if(k==='quetzal')return {id,k,x,y,w:h*1.72,h:h*1.94,base:o};
  if(estado.ruta===3&&id==='canas'&&estado.paso===3)k='mordido';
  if(estado.ruta===3&&id==='par'&&estado.paso<2&&!libre){x=X(62);y=Y(6)}
  let r=atlas[k]?atlas[k][2]/atlas[k][3]:({agua:1.96,musgo:1.62,semilla:1.46,paso:1.31,brote:.93,roseta:1.6,dalia:.81,dalia2:.82,bambu:1.08,bayas:1.06}[k]||1);
@@ -261,10 +263,11 @@ function pintarObjeto(o,t){
  if(k==='agua'){
   charca(ctx,x,y-h*.42,h*.86,h*.42);
   anillo(x,y-.42*h,(17+4*Math.sin(t*2))*S,6*S,'#ffffe5',1.1*S);
+ }else if(k==='quetzal'){
+  quetzal.posar(ctx,x,y-h*.475,h,t)
  }else{
-  if(k!=='sloth'&&k!=='quetzal')sombra(ctx,x,y,w*.42,.65);
+  if(k!=='sloth')sombra(ctx,x,y,w*.42,.65);
   const rot=['dalia','dalia2','hojas','bambu','bayas','arbusto'].includes(k)?Math.sin(t*1.4+x)*.032:0;
-  if(k==='quetzal')y+=Math.sin(t*1.33)*5*S;
   if(k==='coati')x+=Math.sin(t*1.05)*7*S;
   if(k==='paso'&&estado.cruzo&&estado.paso<3)ctx.globalAlpha=.97;
   if(k==='brote'&&florecer>0){
@@ -352,7 +355,11 @@ function partida(){
   }
   ctx.globalAlpha=1
  };
+ // La horqueta queda detrás de la danta, también al pasar junto al tronco.
+ const posado=lista.find(o=>o.k==='quetzal');
+ if(posado)pintarObjeto(posado,t);
  for(let o of lista.sort((a,b)=>a.y-b.y)){
+  if(o===posado)continue;
   if(o.y>py+4&&tapir&&o.k!=='agua'&&!anim){tapir();tapir=null}
   const tapa=o.y>py+4&&Math.abs(px-o.x)<o.w*.45&&py>o.y-o.h-20*S;
   ctx.save();if(tapa&&o.k!=='agua')ctx.globalAlpha=.53;

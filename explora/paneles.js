@@ -120,7 +120,7 @@ function ajustes(volver=cerrar){
  if(!datos.peques)control('Cazador y perro en el robledal','encuentro',()=>{if(juega)actualizarMeta()});
  const f=nodo('div','fila');boton('Mi danta',()=>vestir(retornar),'',f,'hat');boton('Guía de juego',()=>ayuda(retornar),'',f,'info');
  const extras=nodo('div','fila');boton('Fotos y fuentes',()=>fuentes(retornar),'',extras);boton('Versiones anteriores',()=>versiones(retornar),'',extras);
- parrafo('Huellas de Danta · Explora el Cerro · 1.3','meta centro')
+ parrafo('Huellas de Danta · Explora el Cerro · 1.3.1','meta centro')
 }
 function versiones(volver){
  abrir('Versiones anteriores',volver);

@@ -13,13 +13,13 @@ function mundo(W,H,datos={}){
   const events={};let pointer=null;
   return {id,events,clientWidth:W,clientHeight:H,style:{},
    setPointerCapture(k){pointer=k},hasPointerCapture:k=>pointer===k,releasePointerCapture(){pointer=null},
-   getBoundingClientRect:()=>({left:W-110,top:H-110,width:100,height:100}),classList:{add(){},remove(){}},getContext:()=>({setTransform(){}}),setAttribute(){},addEventListener(k,v){events[k]=v},appendChild(){},focus(){},open:false}
+   getBoundingClientRect:()=>({left:W-110,top:H-110,width:100,height:100}),classList:{add(){},remove(){},toggle(){}},getContext:()=>({setTransform(){}}),setAttribute(){},addEventListener(k,v){events[k]=v},appendChild(){},focus(){},open:false}
  }
  const ctx=vm.createContext({document:{getElementById:id=>nodemap[id]??=el(id),createElement:el,addEventListener(){}},
   window:{addEventListener(k,v){listeners[k]=v},matchMedia:()=>({matches:false})},localStorage:{getItem:key=>datos[key],setItem:(k,v)=>{datos[k]=v}},
   performance:{now:()=>0},Image:class{},devicePixelRatio:1,console,assert});
  const run=s=>vm.runInContext(s,ctx);
- for(const n of ['atlas','paso','plantas','senderos','paisaje','equipo','guardaparques','juego','palanca','paneles']) {
+ for(const n of ['atlas','paso','plantas','senderos','quetzal','paisaje','equipo','guardaparques','juego','palanca','paneles']) {
   let codigo=readFileSync(join(dir,n+'.js'),'utf8');
   if(n==='paneles')codigo=codigo.split('for(const b of document.querySelectorAll')[0];
   vm.runInContext(codigo,ctx,{filename:n+'.js'})
@@ -247,3 +247,56 @@ for(const [w,h] of [[320,568],[390,844],[568,320],[844,390],[1363,936]])for(cons
    assert.equal(datos.hechas.length,6);assert.equal(preguntas,6)`)
  })
 }
+
+test('El quetzal mueve la cabeza y las plumas sin despegar las patas de la rama',()=>{
+ const e=mundo(390,844);
+ e.run(`
+  const reposo=quetzal.gesto(0);
+  assert.deepEqual(reposo,{giro:0,brisa:0,ojo:1});
+  assert.ok(quetzal.gesto(2).giro>0&&quetzal.gesto(5).giro<0);
+  assert.ok(quetzal.gesto(2.91).ojo<.1);
+  assert.notEqual(quetzal.gesto(.8).brisa,quetzal.gesto(2.7).brisa);
+  // Registrar el apoyo solicitado al dibujar, incluyendo un ciclo de reposo.
+  let apoyo;
+  quetzal.posar=(g,x,y,h,t,borde)=>{apoyo={x,y,h,t,borde}};
+  arte=danta=silenciar;
+  const fijo=fn=>{
+   let anterior;
+   for(const t of [0,.7,2,2.91,4.5,7.9,8.4]){
+    tiempo=t;apoyo=null;fn();
+    assert.equal(apoyo.t,t);
+    const {x,y,h,borde}=apoyo;
+    if(anterior)assert.deepEqual({x,y,h,borde},anterior);
+    anterior={x,y,h,borde}
+   }
+  };
+  datos.reducir=false;fijo(portada);
+  assert.equal(apoyo.borde,W);
+  datos.reducir=true;tiempo=2;portada();assert.equal(apoyo.t,0);
+  datos.reducir=false;
+  for(const i of [1,5]){
+   iniciar(i);const ave=objetos().find(o=>o.k==='quetzal');
+   fijo(()=>pintarObjeto(ave,tiempo));
+   assert.equal(apoyo.x,ave.x);assert.ok(apoyo.y>ave.y-ave.h&&apoyo.y<ave.y)
+  }`)
+});
+
+test('La cabeza y las plumas del quetzal se pueden tocar en ambas rutas y en Vida libre',()=>{
+ for(const [w,h] of [[320,568],[390,844],[568,320],[844,390],[1363,936]]){
+  mundo(w,h).run(`
+   for(const ruta of [1,5]){
+    iniciar(ruta);
+    const ave=objetos().find(o=>o.k==='quetzal'),{x,y,h,id}=ave;
+    assert.equal(y,Y(ave.base[3]));
+    for(const [dx,dy] of [[.05,.82],[0,.57],[-.31,.16],[-.39,.09]]){
+     assert.equal(encontrar(x+h*dx,y-h*dy)?.id,id)
+    }
+    const previos=detalles;observar();ir(x+.05*h,y-.82*h,true);
+    assert.equal(detalles,previos+1);assert.equal(estado.paso,0);
+    assert.ok(datos.album.includes('quetzal'));
+    iniciar(ruta,true);libreId=id;
+    const hallazgos=datos.libres;ir(x,y-h*.65,true);
+    assert.equal(datos.libres,hallazgos+1)
+   }`)
+ }
+})

@@ -21,8 +21,11 @@ El paso de fauna es un elemento ficticio. La danta espera a cubierto y se despla
 - [Tobler, dieta de la danta en Talamanca](https://doi.org/10.1111/j.1744-7429.2002.tb00563.x)
 - [León Alfaro y Reyes Chaves, turberas de Salsipuedes y cerro Asunción](https://doi.org/10.22458/urj.v10i1.2030)
 - [Capece, Aliaga-Rossel y Jansen, semillas transportadas por dantas en Panamá](https://doi.org/10.1111/j.1749-4877.2012.00313.x)
+- [American Bird Conservancy, plumaje del quetzal macho](https://abcbirds.org/birds/resplendent-quetzal/)
 
-La danta, las animaciones de marcha y gestos, la fauna, los elementos decorativos y los accesorios proceden de Huellas de Danta v9. El módulo plantas.js contiene los dibujos botánicos de esta edición. Las ocho fotografías incluyen autor, enlace de origen y licencia en senderos.js. Los créditos están visibles en Ajustes y ayuda, en las fichas y en los retos. La figura 1A se extrajo del artículo de Cruz-Laufer, Mardones y Piepenbring con su flecha original. Las fotografías conservan sus propias licencias. El texto de la licencia de Fredoka está en fredoka-OFL.txt.
+La danta, las animaciones de marcha y gestos, la fauna del atlas, los elementos decorativos y los accesorios proceden de Huellas de Danta v9. El álbum conserva la ilustración del quetzal en vuelo. En la portada, El robledal y La cumbre, quetzal.js dibuja al ave posada, con las patas fijas en la rama y movimiento independiente de la cabeza y las plumas.
+
+El módulo plantas.js contiene los dibujos botánicos de esta edición. Las ocho fotografías incluyen autor, enlace de origen y licencia en senderos.js. Los créditos están visibles en Ajustes y ayuda, en las fichas y en los retos. La figura 1A se extrajo del artículo de Cruz-Laufer, Mardones y Piepenbring con su flecha original. Las fotografías conservan sus propias licencias. El texto de la licencia de Fredoka está en fredoka-OFL.txt.
 
 ## Ejecución y pruebas
 
