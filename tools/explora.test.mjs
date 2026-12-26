@@ -301,33 +301,66 @@ test('La cabeza y las plumas del quetzal se pueden tocar en ambas rutas y en Vid
  }
 })
 
-test('La danta quieta hace gestos de vez en cuando, incluidos una oreja, olfatear y bostezar',()=>{
+test('Diez minutos de reposo sin repeticiones consecutivas, gestos simultáneos ni bostezos seguidos',()=>{
  const env=mundo(844,390);
  env.run(`(()=>{
-  const vistos={},inicios=[];let anterior=-1,bostezos=[];
+  const f=dantaFace,vistos=new Set(),lados=new Set();
+  f.seed=319871;resetDantaExpressions();
+  let inicio=0,fin=0,anterior='',ultimoBostezo=-99,total=0;
   for(let i=0;i<60*600;i++){
    avanzar(1/60);
-   if(dantaFace.gestureStart!==anterior){anterior=dantaFace.gestureStart;vistos[dantaFace.kind]=(vistos[dantaFace.kind]||0)+1;inicios.push(dantaFace.gestureStart);if(dantaFace.kind==='bostezo')bostezos.push(dantaFace.gestureStart)}
+   if(f.clock<f.gestureStart+f.gestureLength)assert.ok(f.clock>=f.blinkStart+f.blinkLength);
+   if(f.gestureStart<=inicio)continue;
+   assert.notEqual(f.kind,anterior);
+   assert.ok(f.gestureStart-fin>=3&&f.gestureStart-inicio<=7+1/60);
+   inicio=f.gestureStart;fin=inicio+f.gestureLength;anterior=f.kind;vistos.add(f.kind);total++;
+   if(f.kind==='oreja')lados.add(f.ear);
+   if(f.kind==='bostezo'){assert.ok(inicio-ultimoBostezo>=28);ultimoBostezo=inicio}
   }
-  for(const k of ['ears','oreja','trunk','olfatear','tail','bostezo'])assert.ok(vistos[k]>0,'falta el gesto '+k+' '+JSON.stringify(vistos));
-  for(let i=1;i<inicios.length;i++)assert.ok(inicios[i]-inicios[i-1]>=3.4,'gestos demasiado seguidos');
-  for(let i=1;i<bostezos.length;i++)assert.ok(bostezos[i]-bostezos[i-1]>28,'bostezos demasiado seguidos');
-  const total=Object.values(vistos).reduce((a,b)=>a+b,0);
-  assert.ok(total>=60&&total<=170,'gestos en 10 minutos: '+total);
+  for(const k of ['ears','oreja','trunk','olfatear','tail','bostezo'])assert.ok(vistos.has(k),'falta '+k);
+  assert.equal(lados.size,2);assert.ok(total>=85&&total<=170,'gestos en 10 minutos: '+total);
  })()`)
 })
-test('Cada gesto nuevo alcanza su pose y vuelve al reposo',()=>{
+test('Los gestos salen suavemente del reposo y regresan sin mover el resto de la cara',()=>{
  const env=mundo(844,390);
  env.run(`(()=>{
   const f=dantaFace,reposo=()=>{const p=expressionAmounts();assert.equal(p.move,0);assert.equal(p.bite,0);assert.equal(p.chew,0)};
   f.clock=100;f.blinkStart=-50;f.blinkAt=1e9;f.gestureAt=1e9;f.chewStart=-50;f.shakeStart=-50;
-  for(const [kind,ear,largo,pico] of [['oreja',0,.6,.125],['oreja',1,.6,.125],['olfatear',0,1.3,.45],['bostezo',0,2.4,.5]]){
+  for(const [kind,ear,largo,pico] of [['ears',0,1,.3],['trunk',0,1.3,.5],['tail',0,.8,.22],
+    ['oreja',0,.6,.125],['oreja',1,.6,.125],['olfatear',0,1.4,.45],['bostezo',0,2.4,.5]]){
    f.kind=kind;f.ear=ear;f.gestureLength=largo;f.gestureStart=f.clock-largo*pico;
    const p=expressionAmounts();
    assert.ok(Math.abs(p.move)>.6,kind+' se mueve');
-   if(kind==='oreja')assert.equal(p.kind,'oreja'+ear);else assert.equal(p.kind,'trompa');
-   if(kind==='bostezo'){assert.ok(p.bite>.9);assert.equal(p.blink,1)}else assert.equal(p.bite,0);
+   const zona=kind==='oreja'?'oreja'+ear:['olfatear','bostezo'].includes(kind)?'trompa':kind;
+   assert.equal(p.kind,zona);
+   if(kind==='bostezo'){assert.ok(p.bite>.9);assert.equal(p.blink,1)}
+   else{assert.equal(p.bite,0);assert.equal(p.blink,0)}
+   for(const t of [.001,.999]){
+    f.gestureStart=f.clock-largo*t;
+    assert.ok(Math.abs(expressionAmounts().move)<.001,kind+' sin salto');
+   }
    f.gestureStart=f.clock-largo-.01;reposo();
+  }
+ })()`)
+})
+test('Se distinguen dos sacudidas de una oreja y cinco tirones aun con las poses redondeadas',()=>{
+ mundo(390,844).run(`(()=>{
+  const f=dantaFace;
+  for(const kind of ['oreja','olfatear'])for(const largo of duracionesDanta[kind]){
+   f.kind=kind;f.gestureStart=0;f.gestureLength=largo;
+   for(const fps of [15,30,60])for(const desfase of [0,.25,.5,.75]){
+    const niveles=[0];
+    for(let i=desfase;i<fps*largo;i++){
+     f.clock=i/fps;
+     const v=Math.abs(Math.round(expressionAmounts().move*12));
+     if(niveles.at(-1)!==v)niveles.push(v);
+    }
+    niveles.push(0);
+    const picos=niveles.filter((v,i)=>v>niveles[i-1]&&v>niveles[i+1]);
+    assert.equal(picos.length,kind==='oreja'?2:5,kind+' a '+fps+' fps');
+    if(kind==='oreja')assert.ok(picos[0]>picos[1]);
+    else assert.ok(niveles.slice(niveles.indexOf(picos[0]),niveles.lastIndexOf(picos[4])).every(v=>v>=3));
+   }
   }
  })()`)
 })
@@ -335,28 +368,162 @@ test('El bostezo no sale caminando ni comiendo',()=>{
  const env=mundo(844,390);
  env.run(`(()=>{
   iniciar(0);panel.open=false;dantaFace.clock=100;dantaFace.yawnAt=-99;
-  player.vx=60;player.vy=0;let n=0;
-  for(let i=0;i<400;i++){dantaFace.gestureAt=dantaFace.clock;updateDantaExpressions(1/60);player.vx=60;if(dantaFace.kind==='bostezo')n++}
+  faceRandom=()=>0;player.vx=.1;player.vy=0;let n=0;
+  for(let i=0;i<400;i++){dantaFace.gestureAt=dantaFace.clock;updateDantaExpressions(1/60);if(dantaFace.kind==='bostezo')n++}
   assert.equal(n,0);
   player.vx=player.vy=0;dantaFace.chewStart=dantaFace.clock;
   for(let i=0;i<120;i++){dantaFace.gestureAt=dantaFace.clock;updateDantaExpressions(1/60);if(dantaFace.kind==='bostezo')n++}
   assert.equal(n,0);
  })()`)
 })
-test('Al salir de la charca la danta se sacude con sonido de agua, sin despegar las patas',()=>{
+test('La trompa precede a la boca y los ojos. El bostezo se interrumpe al caminar o morder',()=>{
+ mundo(390,844).run(`(()=>{
+  const f=dantaFace;
+  faceRandom=()=>0;iniciar(0);
+  sim(3.18);const nariz=expressionAmounts();
+  assert.equal(f.kind,'bostezo');assert.ok(nariz.move<0);assert.equal(nariz.bite,0);assert.equal(nariz.blink,0);
+  sim(.2);const boca=expressionAmounts();assert.ok(boca.bite>0&&boca.bite<.2);assert.equal(boca.blink,0);
+  sim(.85);assert.equal(expressionAmounts().blink,1);
+  const inicio=f.gestureStart;olfato();assert.ok(pistaT>0);assert.equal(f.kind,'bostezo');
+  apuntar('pointerdown',20,0);avanzar(1/60);
+  const corte=expressionAmounts();
+  assert.equal(corte.bite,0);assert.equal(corte.blink,0);assert.equal(corte.move,0);
+  apuntar('pointerup');sim(.5);assert.equal(expressionAmounts().bite,0);
+  iniciar(3);sim(3.3);assert.notEqual(f.kind,'bostezo');assert.equal(f.yawnAt,inicio);
+  datos.peques=false;sim(inicio+26-f.clock);
+  // A los 26 s el siguiente sorteo queda programado para después del límite de 28 s.
+  resetDantaExpressions();sim(4.2);assert.equal(f.kind,'bostezo');assert.equal(expressionAmounts().blink,1);
+  estado.paso=2;acertar(objetos().find(o=>o.id==='canas'));avanzar(1/60);
+  assert.ok(expressionAmounts().intake>0);assert.equal(expressionAmounts().blink,0);
+  sim(.6);const masticando=expressionAmounts();
+  assert.ok(masticando.chew>0);assert.equal(masticando.move,0);assert.equal(masticando.bite,0);
+ })()`)
+})
+test('La pista reutiliza el olfateo sin reiniciarlo ni adelantar el siguiente gesto',()=>{
+ mundo(390,844).run(`(()=>{
+  const sonidos=[];efecto=tipo=>sonidos.push(tipo);
+  iniciar(0);olfato();const f=dantaFace;
+  assert.equal(f.kind,'olfatear');assert.ok(pistaT>0);
+  const inicio=f.gestureStart,siguiente=f.gestureAt;
+  assert.ok(siguiente>=inicio+f.gestureLength+3);
+  sim(.33);olfato();assert.equal(f.gestureStart,inicio);assert.equal(f.gestureAt,siguiente);
+  assert.deepEqual(sonidos,['pista','pista']);
+ })()`)
+})
+test('La altura en la orilla es gradual y queda fija al soltar el control',()=>{
+ mundo(390,844).run(`(()=>{
+  iniciar(2);estado.y=84;estado.x=79;
+  let nivel=nivelCharca();assert.equal(nivel,1);
+  for(let x=78.5;x>=63;x-=.5){
+   estado.x=x;const siguiente=nivelCharca();
+   assert.ok(siguiente<=nivel&&nivel-siguiente<.08);nivel=siguiente;
+  }
+  assert.equal(nivel,0);
+  estado.x=68;const orilla=nivelCharca();assert.ok(orilla>0&&orilla<1);
+  sim(4);assert.equal(nivelCharca(),orilla);
+ })()`)
+})
+test('Solo la salida de la charca dispara la sacudida y el agua, sin duplicarlas en la orilla',()=>{
  const env=mundo(844,390);
  env.run(`(()=>{
   let agua=0;efecto=t=>{if(t==='agua')agua++};
   iniciar(2);panel.open=false;estado.x=79;estado.y=84;avanzar(1/60);avanzar(1/60);
   assert.equal(sacudidaDanta(),null);assert.equal(agua,0);
+  const f=dantaFace;
+  f.kind='bostezo';f.gestureStart=f.clock-1.25;f.gestureLength=2.5;
+  assert.ok(expressionAmounts().bite>.9);
   estado.x=60;avanzar(1/60);
   assert.equal(agua,1);const s=sacudidaDanta();assert.ok(s&&Math.abs(s.giro)<.07);
-  assert.equal(expressionAmounts().kind,'ears');
-  for(let i=0;i<60;i++)avanzar(1/60);
+  const inicio=f.shakeStart;
+  estado.x=79;avanzar(1/60);estado.x=60;avanzar(1/60);olfato();
+  assert.equal(f.shakeStart,inicio);assert.equal(agua,1);
+  for(let i=0;i<60;i++){
+   const p=expressionAmounts();
+   if(sacudidaDanta())assert.equal(p.kind,'ears');
+   assert.equal(p.bite,0);assert.equal(p.blink,0);avanzar(1/60);
+  }
   assert.equal(sacudidaDanta(),null);assert.equal(agua,1);
+  estado.x=79;sim(1);estado.x=60;avanzar(1/60);assert.equal(agua,2);
+  agua=0;
   iniciar(0);panel.open=false;estado.x=79;estado.y=84;avanzar(1/60);estado.x=60;avanzar(1/60);
-  assert.equal(agua,1,'en otra ruta no hay charca');
+  assert.equal(agua,0,'en otra ruta no hay charca');
   datos.reducir=true;gestureMode='off';iniciar(2);panel.open=false;estado.x=79;estado.y=84;avanzar(1/60);estado.x=60;avanzar(1/60);
-  assert.equal(agua,1);assert.equal(sacudidaDanta(),null);assert.equal(expressionAmounts().move,0);
+  assert.equal(agua,0);assert.equal(sacudidaDanta(),null);assert.equal(expressionAmounts().move,0);
+ })()`)
+})
+test('La sacudida gira arriba del apoyo, las orejas se retrasan y las gotitas se apagan',()=>{
+ mundo(390,844).run(`(()=>{
+  // Registrar las transformaciones que llegan a cada dibujo sobre el mismo lienzo.
+  const f=dantaFace,pila=[],dibujos=[],gotas=[],imagen={};
+  let giro=0,y=0,corte=null;
+  Object.assign(ctx,{
+   save(){pila.push([giro,y,corte])},restore(){[giro,y,corte]=pila.pop()},
+   translate(dx,dy){y+=dy},rotate(r){giro+=r},scale(){},rect(x,y,w,h){corte=[y,y+h]},
+   beginPath(){},clip(){},fill(){},stroke(){},globalAlpha:1,ellipse(x,y){gotas.push([x,y])},
+   drawImage(im,...pos){assert.equal(im,imagen);dibujos.push({giro,y,corte,pos})}
+  });
+  dantaSprite={width:104,height:80};spriteExpresivo=()=>imagen;
+  sombra=(g,x,y)=>assert.deepEqual([x,y],[120,199]);
+  f.clock=100;sacudirDanta();
+  let max=0,desfase=false;
+  for(const q of [0,.12,.16,.2,.35,.75,.97,1.1]){
+   f.clock=f.shakeStart+q*f.shakeLength;
+   dibujos.length=gotas.length=0;danta(120,200,1,1);
+   assert.equal(pila.length,0);
+   const pies=dibujos.at(-1);
+   assert.equal(pies.giro,0);assert.equal(pies.y,184);
+   assert.deepEqual(pies.pos,[-52,-57,104,80]);
+   if(q>=1){assert.equal(dibujos.length,1);assert.equal(gotas.length,0);continue}
+   const s=sacudidaDanta();
+   assert.equal(dibujos.length,2);assert.ok(dibujos[0].giro===s.giro);
+   assert.ok(dibujos[0].corte[1]<10&&pies.corte[0]<=dibujos[0].corte[1]);
+   assert.equal(expressionAmounts().move,s.orejas);
+   if(s.orejas*s.giro<0)desfase=true;
+   max=Math.max(max,Math.abs(s.giro));
+   if(q===.35)assert.equal(gotas.length,7);
+   if(q===0||q>.95){assert.ok(Math.abs(s.giro)<.001);assert.equal(gotas.length,0)}
+  }
+  assert.ok(desfase&&max>.025&&max<.05);
+ })()`)
+})
+test('Reducir el movimiento apaga los gestos activos y la pista sigue funcionando',()=>{
+ mundo(390,844).run(`(()=>{
+  iniciar(0);const f=dantaFace;
+  datos.reducir=true;gestureMode='off';
+  for(const kind of Object.keys(duracionesDanta)){
+   f.kind=kind;f.gestureStart=f.clock-.25;f.blinkStart=f.clock-.1;f.gestureLength=1;
+   const p=expressionAmounts();
+   assert.deepEqual([p.move,p.blink,p.bite,p.chew],[0,0,0,0]);
+  }
+  f.shakeStart=f.clock-.12;assert.equal(sacudidaDanta(),null);
+  resetDantaExpressions();olfato();assert.ok(pistaT>0);
+  sim(60);assert.ok(f.gestureStart<0&&f.blinkStart<0&&f.shakeStart<0);
+ })()`)
+})
+test('Todas las poses siguen en la caché precalentada y una pose estable se compone una sola vez',()=>{
+ mundo(390,844).run(`(()=>{
+  // Precalentar con recortes ficticios. Pedir una clave ausente intentaría leer píxeles y fallaría.
+  const cara=getFaceFrame,paso=gaitFrameFor,imagen={width:416,height:320};
+  dantaSprite={canvas:imagen};
+  getFaceFrame=(k,v)=>guardarFotograma(faceFrames,k+':'+Math.round(v*12),imagen);
+  gaitFrameFor=(i,s)=>guardarFotograma(gaitFrames,i+':'+s,imagen);
+  globalThis.requestIdleCallback=fn=>fn({timeRemaining:()=>20});
+  precalentarDanta();getFaceFrame=cara;gaitFrameFor=paso;
+  assert.equal(faceFrames.size,168);assert.equal(gaitFrames.size,96);
+  const f=dantaFace;f.gestureLength=f.shakeLength=1;f.gestureStart=0;
+  for(const kind of [...Object.keys(duracionesDanta),'agua'])for(const sign of [-1,1])for(const ear of [0,1]){
+   f.kind=kind;f.ear=ear;f.sign=sign;f.shakeStart=kind==='agua'?0:-10;
+   for(let i=0;i<=120;i++){
+    f.clock=i/120;
+    const p=expressionAmounts();
+    assert.equal(cara(p.kind,p.move),imagen);
+    assert.equal(cara('blink',p.blink),imagen);
+   }
+  }
+  let veces=0;componerDanta=()=>veces++;
+  f.shakeStart=-10;f.kind='bostezo';f.clock=.52;
+  const pose=spriteExpresivo();
+  f.clock=.55;assert.equal(spriteExpresivo(),pose);assert.equal(veces,1);
+  f.clock=1;assert.equal(spriteExpresivo(),pose);assert.equal(veces,2);
  })()`)
 })
