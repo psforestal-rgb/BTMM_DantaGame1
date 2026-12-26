@@ -199,7 +199,8 @@ function danta(x,y,k,dir,comiendo=0){
  sombra(ctx,x,y-1,k*37);
  ctx.save();ctx.translate(x,y);ctx.scale(dir*k,k);ctx.translate(0,-16);
  if(!datos.reducir){
-  ctx.translate(0,Math.sin(tiempo*2)*.7+Math.sin(dantaGait.phase*2)*.75*dantaGait.weight);
+  // Quieta, la danta queda apoyada sobre su sombra; solo al caminar sube y baja con cada paso.
+  ctx.translate(0,Math.sin(dantaGait.phase*2)*.75*dantaGait.weight);
   ctx.rotate(comiendo>0?Math.sin(comiendo*10)*.055:0);
  }
  drawExpressiveSprite(dantaSprite);drawAccessory(datos.acc);ctx.restore()
