@@ -41,17 +41,60 @@ function expressionAmounts(){
  return {blink,move,chew,bite,intake,kind:f.kind};
 }
 // Deformación local del sprite en canvas. El cuerpo y el pañuelo permanecen estables.
-// Se cachean 13 posiciones por gesto y 7 de parpadeo; no se procesa la imagen a cada fotograma.
+// Cada posición de gesto, parpadeo o paso se calcula una sola vez y se guarda como recorte: solo el
+// rectángulo donde los píxeles difieren de la ilustración. Fuera de ese rectángulo el fotograma completo
+// equivale a la base (la ilustración tal cual en el parpadeo, o reescrita con putImageData en los demás),
+// así que al componer se obtiene el mismo resultado píxel por píxel que con el fotograma entero.
+// Caben todas las posiciones (72 de gestos, 12 de masticar, 12 de parpadeo y 96 de paso) y no se descarta
+// ninguna; antes se guardaban 48 gestos, 14 parpadeos y 26 pasos, y al caminar se recalculaban sin parar.
+const MAX_FOTOGRAMAS=256;
+let faceBase=null;
+function baseReescrita(){
+ if(faceBase)return faceBase;
+ const src=dantaSprite.canvas;
+ if(!faceSource)faceSource=src.getContext('2d').getImageData(0,0,src.width,src.height);
+ faceBase=document.createElement('canvas');faceBase.width=src.width;faceBase.height=src.height;
+ faceBase.getContext('2d').putImageData(faceSource,0,0);
+ return faceBase;
+}
+// Rectángulo (en coordenadas del sprite) donde dos conjuntos de píxeles RGBA de ancho w difieren.
+function zonaDistinta(a,b,w,filas,y0){
+ let minX=w,minY=filas,maxX=-1,maxY=-1;
+ for(let y=0;y<filas;y++){
+  const fila=y*w*4;
+  for(let x=0;x<w;x++){
+   const i=fila+x*4;
+   if(a[i]!==b[i]||a[i+1]!==b[i+1]||a[i+2]!==b[i+2]||a[i+3]!==b[i+3]){if(x<minX)minX=x;if(x>maxX)maxX=x;if(y<minY)minY=y;if(y>maxY)maxY=y}
+  }
+ }
+ return maxX<0?null:{x:minX,y:minY+y0,w:maxX-minX+1,h:maxY-minY+1};
+}
+function lienzoDe(w,h){const c=document.createElement('canvas');c.width=w;c.height=h;return c}
+// Fotograma recortado: base, recorte y su lugar. width y height son los del sprite completo.
+function fotograma(base,zona,recorte){
+ return {base,parche:recorte,x:zona?zona.x:0,y:zona?zona.y:0,w:zona?zona.w:0,h:zona?zona.h:0,width:base.width,height:base.height};
+}
+function guardarFotograma(mapa,key,f){mapa.set(key,f);if(mapa.size>MAX_FOTOGRAMAS)mapa.delete(mapa.keys().next().value);return f}
+// Equivale a g.clearRect(x,y,w,h) y luego copiar esa zona del fotograma completo en el mismo sitio.
+function copiarZona(g,f,x,y,w,h){
+ g.clearRect(x,y,w,h);
+ if(!f.base){g.drawImage(f,x,y,w,h,x,y,w,h);return}
+ g.drawImage(f.base,x,y,w,h,x,y,w,h);
+ if(!f.parche)return;
+ const ix=Math.max(x,f.x),iy=Math.max(y,f.y),fx=Math.min(x+w,f.x+f.w),fy=Math.min(y+h,f.y+f.h);
+ if(fx<=ix||fy<=iy)return;
+ g.clearRect(ix,iy,fx-ix,fy-iy);
+ g.drawImage(f.parche,ix-f.x,iy-f.y,fx-ix,fy-iy,ix,iy,fx-ix,fy-iy);
+}
 const eyeAreas=[{cx:951,cy:452,rx:93,ry:88,outer:133},{cx:1150,cy:438,rx:47,ry:72,outer:106}];
 function getFaceFrame(kind,amount){
  const keyAmount=Math.round(amount*12);if(!keyAmount)return dantaSprite.canvas;
  const key=kind+':'+keyAmount;if(faceFrames.has(key))return faceFrames.get(key);
  const src=dantaSprite.canvas,w=src.width,h=src.height;
  if(!faceSource)faceSource=src.getContext('2d').getImageData(0,0,w,h);
- const out=document.createElement('canvas');out.width=w;out.height=h;
- const g=out.getContext('2d'),pixels=g.createImageData(w,h);pixels.data.set(faceSource.data);
  const sx=w/1450,sy=h/1085,a=keyAmount/12;
  if(kind==='blink'){
+  const out=lienzoDe(w,h),g=out.getContext('2d');
   g.drawImage(src,0,0);
   for(const e of eyeAreas){
    const cx=e.cx*sx,cy=e.cy*sy,rx=e.rx*sx,ry=e.ry*sy;
@@ -68,8 +111,12 @@ function getFaceFrame(kind,amount){
     g.beginPath();g.moveTo(cx-rx*.78,cy);g.quadraticCurveTo(cx,cy+ry*.32,cx+rx*.78,cy);g.stroke();
    }
   }
-  faceFrames.set(key,out);if(faceFrames.size>14)faceFrames.delete(faceFrames.keys().next().value);return out;
+  const zona=zonaDistinta(g.getImageData(0,0,w,h).data,faceSource.data,w,h,0);
+  let recorte=null;
+  if(zona){recorte=lienzoDe(zona.w,zona.h);recorte.getContext('2d').drawImage(out,zona.x,zona.y,zona.w,zona.h,0,0,zona.w,zona.h)}
+  return guardarFotograma(faceFrames,key,fotograma(src,zona,recorte));
  }
+ const pixels=src.getContext('2d').createImageData(w,h);pixels.data.set(faceSource.data);
  let regions;
  if(kind==='blink')regions=eyeAreas.map(e=>({x0:e.cx-e.rx*1.35,y0:e.cy-e.outer,x1:e.cx+e.rx*1.35,y1:e.cy+e.outer,eye:e}));
  else if(kind==='ears')regions=[
@@ -112,7 +159,15 @@ function getFaceFrame(kind,amount){
    samplePixel(ux*sx,uy*sy,(y*w+x)*4);
   }
  }
- g.putImageData(pixels,0,0);faceFrames.set(key,out);if(faceFrames.size>48)faceFrames.delete(faceFrames.keys().next().value);return out;
+ return guardarFotograma(faceFrames,key,recortarPixeles(pixels,faceSource.data,w,h,0));
+}
+// Recorta la zona de pixels (filas desde y0 del sprite) que difiere de la ilustración original.
+// putImageData con rectángulo sucio escribe esos píxeles igual que si se escribiera la imagen entera.
+function recortarPixeles(pixels,original,w,filas,y0){
+ const base=baseReescrita(),zona=zonaDistinta(pixels.data,original,w,filas,y0);
+ let recorte=null;
+ if(zona){recorte=lienzoDe(zona.w,zona.h);recorte.getContext('2d').putImageData(pixels,-zona.x,-(zona.y-y0),zona.x,zona.y-y0,zona.w,zona.h)}
+ return fotograma(base,zona,recorte);
 }
 // Paso suave basado en distancia real: los pies no patinan contra los bordes.
 const dantaGait={phase:0,weight:0};
@@ -135,12 +190,14 @@ function updateDantaGait(dt,dx,dy){
 function getGaitFrame(){
  const strength=Math.round(dantaGait.weight*4),phaseIndex=Math.round(dantaGait.phase/(Math.PI*2)*24)%24;
  if(!strength)return null;
+ return gaitFrameFor(phaseIndex,strength);
+}
+function gaitFrameFor(phaseIndex,strength){
  const key=phaseIndex+':'+strength;
- if(gaitFrames.has(key)){const cached=gaitFrames.get(key);gaitFrames.delete(key);gaitFrames.set(key,cached);return cached;}
+ if(gaitFrames.has(key))return gaitFrames.get(key);
  const src=dantaSprite.canvas,w=src.width,h=src.height;
  if(!faceSource)faceSource=src.getContext('2d').getImageData(0,0,w,h);
- const top=Math.floor(650*h/1085),out=document.createElement('canvas');out.width=w;out.height=h-top;
- const g=out.getContext('2d'),pixels=g.createImageData(w,h-top),data=faceSource.data;
+ const top=Math.floor(650*h/1085),pixels=src.getContext('2d').createImageData(w,h-top),data=faceSource.data;
  pixels.data.set(data.subarray(top*w*4));
  const sx=w/1450,sy=h/1085,a=strength/4,phase=phaseIndex/24*Math.PI*2;
  function sample(x,y,index){
@@ -164,11 +221,9 @@ function getGaitFrame(){
    }
   }
  }
- g.putImageData(pixels,0,0);
- const result={canvas:out,top};gaitFrames.set(key,result);
- // Only the lower part is cached; keep a small fixed memory ceiling.
- if(gaitFrames.size>26)gaitFrames.delete(gaitFrames.keys().next().value);
- return result;
+ // Solo se guarda el recorte de la parte baja que cambió; caben las 96 posiciones (24 fases por 4 fuerzas).
+ const f=recortarPixeles(pixels,data.subarray(top*w*4),w,h-top,top);f.top=top;
+ return guardarFotograma(gaitFrames,key,f);
 }
 function drawWalkingLegs(g){
  if(gestureMode==='off'||!player.alive)return;
@@ -177,23 +232,35 @@ function drawWalkingLegs(g){
  for(const leg of legAreas){
   const x=Math.max(0,Math.floor(leg.x0*source.width/1450)),y=Math.max(frame.top,Math.floor(leg.y0*source.height/1085));
   const w=Math.min(source.width-x,Math.ceil((leg.x1-leg.x0)*source.width/1450)+2),h=Math.min(source.height-y,Math.ceil((leg.y1-leg.y0)*source.height/1085)+2);
-  g.clearRect(x,y,w,h);
-  g.drawImage(frame.canvas,x,y-frame.top,w,h,x,y,w,h);
+  copiarZona(g,frame,x,y,w,h);
  }
 }
-let dantaComposite=null;
+let dantaComposite=null,claveCompuesta='';
+// La danta compuesta solo se rehace cuando cambia su pose; mientras tanto se reutiliza la misma imagen.
+function clavePose(pose){
+ const nivel=v=>Math.round(v*12);
+ const cara=nivel(pose.move)?pose.kind+nivel(pose.move):'0';
+ const paso=gestureMode==='off'||!player.alive?'-':Math.round(dantaGait.weight*4)?Math.round(dantaGait.phase/(Math.PI*2)*24)%24+':'+Math.round(dantaGait.weight*4):'0';
+ return [cara,paso,pose.chew>0?nivel(pose.chew):'-',pose.bite>0?pose.bite:'-',pose.blink>0?nivel(pose.blink):'-'].join('|');
+}
 function drawExpressiveSprite(im){
  const pose=expressionAmounts(),source=dantaSprite.canvas;
- if(!dantaComposite){dantaComposite=document.createElement('canvas');dantaComposite.width=source.width;dantaComposite.height=source.height;}
- const g=dantaComposite.getContext('2d');g.clearRect(0,0,source.width,source.height);
- g.drawImage(getFaceFrame(pose.kind,pose.move),0,0);
+ if(!dantaComposite){dantaComposite=document.createElement('canvas');dantaComposite.width=source.width;dantaComposite.height=source.height;claveCompuesta='';}
+ const clave=clavePose(pose);
+ if(clave!==claveCompuesta){
+  claveCompuesta=clave;
+  componerDanta(dantaComposite.getContext('2d'),pose,source);
+ }
+ ctx.drawImage(dantaComposite,-im.width/2,-57,im.width,im.height);
+}
+function componerDanta(g,pose,source){
+ copiarZona(g,getFaceFrame(pose.kind,pose.move),0,0,source.width,source.height);
  drawWalkingLegs(g);
- function replacePatch(frame,x,y,w,h){g.clearRect(x,y,w,h);g.drawImage(frame,x,y,w,h,x,y,w,h);}
  if(pose.chew>0){
   const frame=getFaceFrame('chew',pose.chew);
   const x=Math.floor(750*frame.width/1450),y=Math.floor(520*frame.height/1085);
   const w=Math.ceil(385*frame.width/1450)+2,h=Math.ceil(238*frame.height/1085)+2;
-  replacePatch(frame,x,y,w,h);
+  copiarZona(g,frame,x,y,w,h);
  }
  if(pose.bite>0){
   // Local mouth opening over the existing smile; the original sprite is untouched.
@@ -208,10 +275,28 @@ function drawExpressiveSprite(im){
   for(const e of eyeAreas){
    const x=Math.floor((e.cx-e.rx*1.35)*frame.width/1450),y=Math.floor((e.cy-e.outer)*frame.height/1085);
    const w=Math.ceil(e.rx*2.7*frame.width/1450)+2,h=Math.ceil(e.outer*2*frame.height/1085)+2;
-   replacePatch(frame,x,y,w,h);
+   copiarZona(g,frame,x,y,w,h);
   }
  }
- ctx.drawImage(dantaComposite,-im.width/2,-57,im.width,im.height);
+}
+
+// Con el navegador desocupado y sin partida en curso (portada, menús o pausa), se preparan de antemano las
+// posiciones que falten, una por vez. Así casi nunca hace falta calcular una mientras se juega.
+// Sin requestIdleCallback (por ejemplo en Safari) se calculan la primera vez que se usan, como antes.
+function precalentarDanta(){
+ if(typeof requestIdleCallback!=='function'||precalentarDanta.activo)return;
+ precalentarDanta.activo=true;
+ const tareas=[];
+ for(let s=1;s<=4;s++)for(let f=0;f<24;f++)tareas.push(()=>gaitFrameFor(f,s));
+ for(const k of ['ears','trunk','tail'])for(let n=-12;n<=12;n++)if(n)tareas.push(()=>getFaceFrame(k,n/12));
+ for(let n=1;n<=12;n++){tareas.push(()=>getFaceFrame('blink',n/12));tareas.push(()=>getFaceFrame('chew',n/12))}
+ const libre=()=>!juega||panel.open;
+ const turno=plazo=>{
+  while(tareas.length&&libre()&&plazo.timeRemaining()>12)tareas.shift()();
+  if(!tareas.length)return;
+  if(libre())requestIdleCallback(turno);else setTimeout(()=>requestIdleCallback(turno),1500);
+ };
+ requestIdleCallback(turno);
 }
 
 const ACC_PLACE=Object.freeze({

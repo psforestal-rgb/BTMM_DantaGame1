@@ -355,6 +355,6 @@ function cuadro(ms){
 }
 function listoYa(){
  const sp=charSprite('danta');dantaSprite={canvas:sp.canvas,width:104,height:80};
- listo=true;resetDantaExpressions();menuInicio();reajustar();$('jugar').disabled=false;requestAnimationFrame(cuadro)
+ listo=true;resetDantaExpressions();menuInicio();reajustar();$('jugar').disabled=false;requestAnimationFrame(cuadro);precalentarDanta()
 }
 
