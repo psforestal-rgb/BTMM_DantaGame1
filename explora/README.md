@@ -25,7 +25,7 @@ El paso de fauna es un elemento ficticio. La danta espera a cubierto y se despla
 
 La danta, las animaciones de marcha y gestos, la fauna del atlas, los elementos decorativos y los accesorios proceden de Huellas de Danta v9. El álbum conserva la ilustración del quetzal en vuelo. En la portada, El robledal y La cumbre, quetzal.js dibuja al ave posada, con las patas fijas en la rama y movimiento independiente de la cabeza y las plumas.
 
-En reposo, la danta orienta las orejas, da dos sacudidas con una sola oreja, estira la trompa, olfatea con cinco tirones o mueve la cola. Elige un gesto distinto cada 3 a 7 segundos. Cuando lleva un rato quieta también puede bostezar. Caminar o comer interrumpe el bostezo. Deben pasar al menos 28 segundos para que vuelva a bostezar, incluso si cambiás de ruta.
+En reposo, la danta orienta las orejas, da dos sacudidas con una sola oreja, estira la trompa, olfatea con cinco tirones o mueve la cola. Elige un gesto distinto cada 3 a 7 segundos. Después de dos segundos quieta y sin comer puede hacer un guiño con una sonrisa pícara. Es un detalle juguetón del personaje. La sonrisa empieza justo antes de cerrar un ojo y dura un poquito más que el guiño. Caminar o comer interrumpe el gesto. Deben pasar al menos 28 segundos entre guiños, incluso si cambiás de ruta.
 
 Al salir de la charca de La turbera se sacude el agua. El cuerpo gira sobre las patas, las orejas lo siguen y saltan gotitas. Es el único gesto espontáneo con sonido. Si pedís una pista durante otro gesto, recibís el aviso y su sonido sin interrumpir la animación. **Reducir el movimiento** desactiva los gestos, las gotas y el sonido de la sacudida.
 

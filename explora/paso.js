@@ -3,7 +3,7 @@ const dantaFace={
  clock:0,seed:(Math.random()*4294967296>>>0)||319871,
  blinkAt:0,blinkStart:-10,blinkLength:.25,doublePending:false,
  gestureAt:0,gestureStart:-10,gestureLength:1,kind:'',sign:1,ear:0,
- chewStart:-10,chewLength:2.1,quietaDesde:0,yawnAt:-99,shakeStart:-10,shakeLength:.95
+ chewStart:-10,chewLength:2.1,quietaDesde:0,ultimoGuino:-99,shakeStart:-10,shakeLength:.95
 };
 const faceFrames=new Map();
 let faceSource=null;
@@ -11,13 +11,13 @@ function faceRandom(){let n=dantaFace.seed|0;n^=n<<13;n^=n>>>17;n^=n<<5;dantaFac
 function faceBetween(a,b){return a+(b-a)*faceRandom();}
 function resetDantaExpressions(){
  const f=dantaFace;dantaGait.phase=0;dantaGait.weight=0;
- // El reloj y el último bostezo se conservan entre la portada, los ajustes y las rutas.
+ // El reloj y el último guiño se conservan entre la portada, los ajustes y las rutas.
  f.quietaDesde=f.clock;f.blinkStart=f.gestureStart=f.chewStart=f.shakeStart=-10;f.doublePending=false;
  f.blinkAt=f.clock+faceBetween(1.3,2.6);f.gestureAt=f.clock+faceBetween(3,7);
 }
 const duracionesDanta={
  ears:[.86,1.18],trunk:[1.18,1.65],tail:[.72,1.04],oreja:[.52,.65],
- olfatear:[1.36,1.64],bostezo:[2.35,2.75]
+ olfatear:[1.36,1.64],guino:[1.1,1.35]
 };
 const gestosEnMarcha=['ears','oreja','tail'];
 const gestosEnReposo=[...gestosEnMarcha,'trunk','olfatear'];
@@ -26,7 +26,7 @@ function iniciarGestoDanta(kind){
  const f=dantaFace;
  if(!dantaMotionEnabled()||!player.alive||comiendoDanta(f)||f.clock<f.shakeStart+f.shakeLength||
     f.clock<f.gestureStart+f.gestureLength||f.clock<f.blinkStart+f.blinkLength)return;
- if(kind==='bostezo')f.yawnAt=f.clock;
+ if(kind==='guino')f.ultimoGuino=f.clock;
  f.kind=kind;f.sign=faceRandom()<.5?-1:1;f.ear=faceRandom()<.5?0:1;
  f.gestureStart=f.clock;f.gestureLength=faceBetween(...duracionesDanta[kind]);
  // Al menos tres segundos de descanso y como máximo siete entre inicios espontáneos.
@@ -45,10 +45,10 @@ function updateDantaExpressions(dt){
   f.gestureAt=Math.max(f.gestureAt,f.clock+3);f.blinkAt=Math.max(f.blinkAt,f.clock+.5);
   return;
  }
- if(caminando&&f.kind==='bostezo')f.gestureStart=-10;
+ if(caminando&&f.kind==='guino')f.gestureStart=-10;
  if(f.clock<f.gestureStart+f.gestureLength)return;
  if(f.clock>=f.gestureAt){
-  if(f.clock-f.quietaDesde>=2&&f.clock-f.yawnAt>28&&faceRandom()<.18)iniciarGestoDanta('bostezo');
+  if(f.clock-f.quietaDesde>=2&&f.clock-f.ultimoGuino>28&&faceRandom()<.18)iniciarGestoDanta('guino');
   else{
    // Sortear solo entre los posibles evita que caminar convierta muchos gestos en coletazos.
    const opciones=(caminando?gestosEnMarcha:gestosEnReposo).filter(k=>k!==f.kind);
@@ -83,10 +83,10 @@ function impulso(p,inicio,pico,fin){
  return p<pico?smoothstep(inicio,pico,p):1-smoothstep(pico,fin,p);
 }
 function expressionAmounts(sacudida=sacudidaDanta()){
- if(!dantaMotionEnabled()||!player.alive)return {blink:0,move:0,chew:0,bite:0,intake:-1,kind:'ears'};
+ if(!dantaMotionEnabled()||!player.alive)return {blink:0,move:0,sonrisa:0,chew:0,bite:0,intake:-1,kind:'ears'};
  const f=dantaFace,b=(f.clock-f.blinkStart)/f.blinkLength,p=(f.clock-f.gestureStart)/f.gestureLength;
- let blink=0,move=0,kind=f.kind,bite=0;
- if(sacudida)return {blink,move:sacudida.orejas,chew:0,bite,intake:-1,kind:'ears'};
+ let blink=0,move=0,kind=f.kind,bite=0,sonrisa=0;
+ if(sacudida)return {blink,move:sacudida.orejas,sonrisa,chew:0,bite,intake:-1,kind:'ears'};
  const elapsed=f.clock-f.chewStart;
  const intake=elapsed>=0&&elapsed<.44?elapsed/.44:-1;
  const chewPhase=(elapsed-.44)/f.chewLength;
@@ -118,18 +118,16 @@ function expressionAmounts(sacudida=sacudidaDanta()){
          -.44*impulso(p,.14,.19,.27)-.33*impulso(p,.27,.32,.39)-.51*impulso(p,.39,.45,.55)
          -.4*impulso(p,.56,.61,.69)-.31*impulso(p,.69,.75,.84);
     break;
-   case 'bostezo':
-    // Primero sube la trompa, luego se abre la boca y al final se cierran los ojos.
-    kind='trompa';
-    move=-.84*(smoothstep(0,.38,p)-smoothstep(.59,1,p));
-    bite=Math.round(23*(smoothstep(.09,.49,p)-smoothstep(.6,.91,p)))/24;
-    blink=smoothstep(.18,.39,p)-smoothstep(.7,.92,p);
+   case 'guino':
+    // La comisura se adelanta al guiño y sigue arriba un instante al reabrir el ojo.
+    sonrisa=Math.round(12*(smoothstep(0,.34,p)-smoothstep(.69,1,p)))/12;
+    blink=smoothstep(.16,.3,p)-smoothstep(.51,.67,p);
     break;
   }
  }else if(b>=0&&b<1){
   if(b<.37)blink=Math.sin(b/.37*Math.PI/2);else if(b<.53)blink=1;else blink=Math.cos((b-.53)/.47*Math.PI/2);
  }
- return {blink,move,chew,bite,intake,kind};
+ return {blink,move,sonrisa,chew,bite,intake,kind};
 }
 // Deformación local del sprite en canvas. El cuerpo y el pañuelo permanecen estables.
 // Cada posición de gesto, parpadeo o paso se calcula una sola vez y se guarda como recorte: solo el
@@ -218,7 +216,7 @@ function getFaceFrame(kind,amount){
  else if(kind==='ears')regions=earRegions;
  else if(kind==='oreja0'||kind==='oreja1'){const e=earRegions[kind==='oreja0'?0:1];regions=[{...e,angle:e.angle*1.9}]}
  else if(kind==='trunk')regions=[trunkRegion];
- // «trompa» es la misma zona con casi el doble de giro, para olfatear y para el bostezo.
+ // «trompa» es la misma zona con casi el doble de giro para olfatear.
  else if(kind==='trompa')regions=[{...trunkRegion,angle:trunkRegion.angle*1.9}];
  else if(kind==='chew')regions=[{x0:750,y0:520,x1:1135,y1:758,cx:940,cy:638,rx:180,ry:116,cheek:true}];
  else regions=[{x0:83,y0:474,x1:286,y1:716,cx:178,cy:607,rx:98,ry:108,px:230,py:538,angle:.32}];
@@ -335,7 +333,7 @@ let dantaComposite=null,claveCompuesta='';
 // La danta compuesta solo se rehace cuando cambia su pose; mientras tanto se reutiliza la misma imagen.
 function clavePose(pose){
  const nivel=v=>Math.round(v*12);
- const cara=nivel(pose.move)?pose.kind+nivel(pose.move):'0';
+ const cara=pose.sonrisa?'sonrisa'+nivel(pose.sonrisa):nivel(pose.move)?pose.kind+nivel(pose.move):'0';
  const paso=gestureMode==='off'||!player.alive?'-':Math.round(dantaGait.weight*4)?Math.round(dantaGait.phase/(Math.PI*2)*24)%24+':'+Math.round(dantaGait.weight*4):'0';
  return [cara,paso,pose.chew>0?nivel(pose.chew):'-',pose.bite>0?pose.bite:'-',pose.blink>0?nivel(pose.blink):'-'].join('|');
 }
@@ -349,6 +347,31 @@ function spriteExpresivo(sacudida){
  }
  return dantaComposite;
 }
+// Coordenadas del recorte original del atlas (416 × 320). La mejilla contigua cubre
+// la sonrisa en reposo antes de girar el mismo trazo hacia el ojo más cercano.
+function sonrisaPicara(g,source,a){
+ g.save();
+ g.drawImage(source,265,185,22,9,287,185,22,9);
+ g.translate(305-6*a,188-.7*a);g.rotate(.39*a);
+ g.drawImage(source,287,185,22,9,-18,-3,22,9);
+ g.restore();
+}
+function guinarOjo(g,source,blink){
+ const cierre=Math.round(blink*12)/12;
+ if(!cierre)return;
+ // Girar el párpado del parpadeo completo solo sobre el ojo cercano.
+ const frame=getFaceFrame('blink',1);
+ g.save();g.beginPath();g.ellipse(270,129,22,24,0,0,Math.PI*2);g.clip();
+ g.translate(270,129);g.rotate(Math.PI-.12);
+ g.drawImage(frame.parche,249-frame.x,109-frame.y,47,49,-23.5,-24.5,47,49);
+ g.restore();
+ // Dejar ver la pupila original por la abertura, sin aplastarla al cerrar.
+ if(cierre<1){
+  g.save();g.beginPath();g.ellipse(270,129,23,25*(1-cierre),-.08,0,Math.PI*2);g.clip();
+  g.drawImage(source,245,103,50,53,245,103,50,53);
+  g.restore();
+ }
+}
 function componerDanta(g,pose,source){
  copiarZona(g,getFaceFrame(pose.kind,pose.move),0,0,source.width,source.height);
  drawWalkingLegs(g);
@@ -358,10 +381,13 @@ function componerDanta(g,pose,source){
   const w=Math.ceil(385*frame.width/1450)+2,h=Math.ceil(238*frame.height/1085)+2;
   copiarZona(g,frame,x,y,w,h);
  }
+ if(pose.sonrisa){
+  sonrisaPicara(g,source,pose.sonrisa);
+  guinarOjo(g,source,pose.blink);
+  return;
+ }
  if(pose.bite>0){
-  // Al bostezar, centrar la misma boca sobre la sonrisa y bajarla un poco al abrir.
   g.save();g.scale(source.width/1450,source.height/1085);
-  if(pose.intake<0)g.translate(-42,-22+7*pose.bite);
   g.beginPath();g.ellipse(1080,663,47,12+35*pose.bite,-.18,0,Math.PI*2);
   g.fillStyle='#503d50';g.fill();g.strokeStyle='#4d4055';g.lineWidth=7;g.stroke();
   g.beginPath();g.ellipse(1080,678,27,8*pose.bite,-.18,0,Math.PI*2);

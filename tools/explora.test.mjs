@@ -301,12 +301,12 @@ test('La cabeza y las plumas del quetzal se pueden tocar en ambas rutas y en Vid
  }
 })
 
-test('Diez minutos de reposo sin repeticiones consecutivas, gestos simultáneos ni bostezos seguidos',()=>{
+test('Diez minutos de reposo sin repeticiones consecutivas, gestos simultáneos ni guiños seguidos',()=>{
  const env=mundo(844,390);
  env.run(`(()=>{
   const f=dantaFace,vistos=new Set(),lados=new Set();
   f.seed=319871;resetDantaExpressions();
-  let inicio=0,fin=0,anterior='',ultimoBostezo=-99,total=0;
+  let inicio=0,fin=0,anterior='',ultimoGuino=-99,total=0;
   for(let i=0;i<60*600;i++){
    avanzar(1/60);
    if(f.clock<f.gestureStart+f.gestureLength)assert.ok(f.clock>=f.blinkStart+f.blinkLength);
@@ -315,29 +315,29 @@ test('Diez minutos de reposo sin repeticiones consecutivas, gestos simultáneos 
    assert.ok(f.gestureStart-fin>=3&&f.gestureStart-inicio<=7+1/60);
    inicio=f.gestureStart;fin=inicio+f.gestureLength;anterior=f.kind;vistos.add(f.kind);total++;
    if(f.kind==='oreja')lados.add(f.ear);
-   if(f.kind==='bostezo'){assert.ok(inicio-ultimoBostezo>=28);ultimoBostezo=inicio}
+   if(f.kind==='guino'){assert.ok(inicio-ultimoGuino>=28);ultimoGuino=inicio}
   }
-  for(const k of ['ears','oreja','trunk','olfatear','tail','bostezo'])assert.ok(vistos.has(k),'falta '+k);
+  for(const k of ['ears','oreja','trunk','olfatear','tail','guino'])assert.ok(vistos.has(k),'falta '+k);
   assert.equal(lados.size,2);assert.ok(total>=85&&total<=170,'gestos en 10 minutos: '+total);
  })()`)
 })
 test('Los gestos salen suavemente del reposo y regresan sin mover el resto de la cara',()=>{
  const env=mundo(844,390);
  env.run(`(()=>{
-  const f=dantaFace,reposo=()=>{const p=expressionAmounts();assert.equal(p.move,0);assert.equal(p.bite,0);assert.equal(p.chew,0)};
+  const f=dantaFace,reposo=()=>{const p=expressionAmounts();assert.equal(p.move,0);assert.equal(p.sonrisa,0);assert.equal(p.blink,0);assert.equal(p.bite,0);assert.equal(p.chew,0)};
   f.clock=100;f.blinkStart=-50;f.blinkAt=1e9;f.gestureAt=1e9;f.chewStart=-50;f.shakeStart=-50;
   for(const [kind,ear,largo,pico] of [['ears',0,1,.3],['trunk',0,1.3,.5],['tail',0,.8,.22],
-    ['oreja',0,.6,.125],['oreja',1,.6,.125],['olfatear',0,1.4,.45],['bostezo',0,2.4,.5]]){
+    ['oreja',0,.6,.125],['oreja',1,.6,.125],['olfatear',0,1.4,.45],['guino',0,1.2,.42]]){
    f.kind=kind;f.ear=ear;f.gestureLength=largo;f.gestureStart=f.clock-largo*pico;
    const p=expressionAmounts();
-   assert.ok(Math.abs(p.move)>.6,kind+' se mueve');
-   const zona=kind==='oreja'?'oreja'+ear:['olfatear','bostezo'].includes(kind)?'trompa':kind;
-   assert.equal(p.kind,zona);
-   if(kind==='bostezo'){assert.ok(p.bite>.9);assert.equal(p.blink,1)}
-   else{assert.equal(p.bite,0);assert.equal(p.blink,0)}
+   const zona=kind==='oreja'?'oreja'+ear:kind==='olfatear'?'trompa':kind;
+   assert.equal(p.kind,zona);assert.equal(p.bite,0);
+   if(kind==='guino'){assert.equal(p.sonrisa,1);assert.equal(p.blink,1);assert.equal(p.move,0)}
+   else{assert.ok(Math.abs(p.move)>.6,kind+' se mueve');assert.equal(p.blink,0);assert.equal(p.sonrisa,0)}
    for(const t of [.001,.999]){
     f.gestureStart=f.clock-largo*t;
-    assert.ok(Math.abs(expressionAmounts().move)<.001,kind+' sin salto');
+    const borde=expressionAmounts();assert.ok(Math.abs(borde.move)<.001,kind+' sin salto');
+    assert.equal(borde.sonrisa,0);assert.equal(borde.blink,0);
    }
    f.gestureStart=f.clock-largo-.01;reposo();
   }
@@ -364,39 +364,58 @@ test('Se distinguen dos sacudidas de una oreja y cinco tirones aun con las poses
   }
  })()`)
 })
-test('El bostezo no sale caminando ni comiendo',()=>{
+test('El guiño no sale caminando ni comiendo',()=>{
  const env=mundo(844,390);
  env.run(`(()=>{
-  iniciar(0);panel.open=false;dantaFace.clock=100;dantaFace.yawnAt=-99;
+  iniciar(0);panel.open=false;dantaFace.clock=100;dantaFace.ultimoGuino=-99;
   faceRandom=()=>0;player.vx=.1;player.vy=0;let n=0;
-  for(let i=0;i<400;i++){dantaFace.gestureAt=dantaFace.clock;updateDantaExpressions(1/60);if(dantaFace.kind==='bostezo')n++}
+  for(let i=0;i<400;i++){dantaFace.gestureAt=dantaFace.clock;updateDantaExpressions(1/60);if(dantaFace.kind==='guino')n++}
   assert.equal(n,0);
   player.vx=player.vy=0;dantaFace.chewStart=dantaFace.clock;
-  for(let i=0;i<120;i++){dantaFace.gestureAt=dantaFace.clock;updateDantaExpressions(1/60);if(dantaFace.kind==='bostezo')n++}
+  for(let i=0;i<120;i++){dantaFace.gestureAt=dantaFace.clock;updateDantaExpressions(1/60);if(dantaFace.kind==='guino')n++}
   assert.equal(n,0);
  })()`)
 })
-test('La trompa precede a la boca y los ojos. El bostezo se interrumpe al caminar o morder',()=>{
+test('La sonrisa precede al guiño y ambos se interrumpen al caminar o morder',()=>{
  mundo(390,844).run(`(()=>{
   const f=dantaFace;
   faceRandom=()=>0;iniciar(0);
-  sim(3.18);const nariz=expressionAmounts();
-  assert.equal(f.kind,'bostezo');assert.ok(nariz.move<0);assert.equal(nariz.bite,0);assert.equal(nariz.blink,0);
-  sim(.2);const boca=expressionAmounts();assert.ok(boca.bite>0&&boca.bite<.2);assert.equal(boca.blink,0);
-  sim(.85);assert.equal(expressionAmounts().blink,1);
-  const inicio=f.gestureStart;olfato();assert.ok(pistaT>0);assert.equal(f.kind,'bostezo');
+  sim(3.12);const antes=expressionAmounts();
+  assert.equal(f.kind,'guino');assert.ok(antes.sonrisa>0&&antes.sonrisa<1);assert.equal(antes.blink,0);
+  sim(.36);const pico=expressionAmounts();
+  assert.equal(pico.sonrisa,1);assert.equal(pico.blink,1);assert.equal(pico.move,0);assert.equal(pico.bite,0);
+  const inicio=f.gestureStart;olfato();assert.ok(pistaT>0);assert.equal(f.kind,'guino');
   apuntar('pointerdown',20,0);avanzar(1/60);
   const corte=expressionAmounts();
-  assert.equal(corte.bite,0);assert.equal(corte.blink,0);assert.equal(corte.move,0);
+  assert.equal(corte.sonrisa,0);assert.equal(corte.bite,0);assert.equal(corte.blink,0);assert.equal(corte.move,0);
   apuntar('pointerup');sim(.5);assert.equal(expressionAmounts().bite,0);
-  iniciar(3);sim(3.3);assert.notEqual(f.kind,'bostezo');assert.equal(f.yawnAt,inicio);
+  iniciar(3);sim(3.3);assert.notEqual(f.kind,'guino');assert.equal(f.ultimoGuino,inicio);
   datos.peques=false;sim(inicio+26-f.clock);
   // A los 26 s el siguiente sorteo queda programado para después del límite de 28 s.
-  resetDantaExpressions();sim(4.2);assert.equal(f.kind,'bostezo');assert.equal(expressionAmounts().blink,1);
+  resetDantaExpressions();sim(3.47);assert.equal(f.kind,'guino');assert.equal(expressionAmounts().blink,1);
   estado.paso=2;acertar(objetos().find(o=>o.id==='canas'));avanzar(1/60);
-  assert.ok(expressionAmounts().intake>0);assert.equal(expressionAmounts().blink,0);
+  assert.ok(expressionAmounts().intake>0);assert.equal(expressionAmounts().blink,0);assert.equal(expressionAmounts().sonrisa,0);
   sim(.6);const masticando=expressionAmounts();
   assert.ok(masticando.chew>0);assert.equal(masticando.move,0);assert.equal(masticando.bite,0);
+ })()`)
+})
+test('El guiño cierra un solo ojo, la sonrisa dura un poco más y el parpadeo normal cierra ambos',()=>{
+ mundo(390,844).run(`(()=>{
+  const f=dantaFace,imagen={width:416,height:320},parche={},ojos=[];
+  dantaSprite={canvas:imagen};
+  // Identificar de qué ojo procede cada recorte que se dibuja del parpadeo guardado.
+  faceFrames.set('blink:12',fotograma(imagen,{x:245,y:106,w:100,h:55},parche));
+  const g={save(){},restore(){},clearRect(){},beginPath(){},ellipse(){},clip(){},translate(){},rotate(){},
+   drawImage(origen,x,y,w){if(origen===parche)ojos.push(245+x+w/2<305?'cercano':'lejano')}};
+  f.kind='guino';f.gestureStart=0;f.gestureLength=1;f.clock=.42;
+  componerDanta(g,expressionAmounts(),imagen);
+  assert.deepEqual(ojos,['cercano']);
+  f.clock=.7;const despues=expressionAmounts();
+  assert.equal(despues.blink,0);assert.equal(despues.sonrisa,1);
+  f.clock=2;f.blinkStart=1.875;f.blinkLength=.25;ojos.length=0;
+  const normal=expressionAmounts();assert.equal(normal.sonrisa,0);assert.equal(normal.blink,1);
+  componerDanta(g,normal,imagen);
+  assert.deepEqual(ojos,['cercano','lejano']);
  })()`)
 })
 test('La pista reutiliza el olfateo sin reiniciarlo ni adelantar el siguiente gesto',()=>{
@@ -430,8 +449,8 @@ test('Solo la salida de la charca dispara la sacudida y el agua, sin duplicarlas
   iniciar(2);panel.open=false;estado.x=79;estado.y=84;avanzar(1/60);avanzar(1/60);
   assert.equal(sacudidaDanta(),null);assert.equal(agua,0);
   const f=dantaFace;
-  f.kind='bostezo';f.gestureStart=f.clock-1.25;f.gestureLength=2.5;
-  assert.ok(expressionAmounts().bite>.9);
+  f.kind='guino';f.gestureStart=f.clock-.5;f.gestureLength=1.2;
+  assert.equal(expressionAmounts().sonrisa,1);
   estado.x=60;avanzar(1/60);
   assert.equal(agua,1);const s=sacudidaDanta();assert.ok(s&&Math.abs(s.giro)<.07);
   const inicio=f.shakeStart;
@@ -440,7 +459,7 @@ test('Solo la salida de la charca dispara la sacudida y el agua, sin duplicarlas
   for(let i=0;i<60;i++){
    const p=expressionAmounts();
    if(sacudidaDanta())assert.equal(p.kind,'ears');
-   assert.equal(p.bite,0);assert.equal(p.blink,0);avanzar(1/60);
+   assert.equal(p.bite,0);assert.equal(p.blink,0);assert.equal(p.sonrisa,0);avanzar(1/60);
   }
   assert.equal(sacudidaDanta(),null);assert.equal(agua,1);
   estado.x=79;sim(1);estado.x=60;avanzar(1/60);assert.equal(agua,2);
@@ -493,7 +512,7 @@ test('Reducir el movimiento apaga los gestos activos y la pista sigue funcionand
   for(const kind of Object.keys(duracionesDanta)){
    f.kind=kind;f.gestureStart=f.clock-.25;f.blinkStart=f.clock-.1;f.gestureLength=1;
    const p=expressionAmounts();
-   assert.deepEqual([p.move,p.blink,p.bite,p.chew],[0,0,0,0]);
+   assert.deepEqual([p.move,p.blink,p.bite,p.chew,p.sonrisa],[0,0,0,0,0]);
   }
   f.shakeStart=f.clock-.12;assert.equal(sacudidaDanta(),null);
   resetDantaExpressions();olfato();assert.ok(pistaT>0);
@@ -521,9 +540,12 @@ test('Todas las poses siguen en la caché precalentada y una pose estable se com
    }
   }
   let veces=0;componerDanta=()=>veces++;
-  f.shakeStart=-10;f.kind='bostezo';f.clock=.52;
+  f.shakeStart=-10;f.kind='guino';f.clock=.4;
   const pose=spriteExpresivo();
-  f.clock=.55;assert.equal(spriteExpresivo(),pose);assert.equal(veces,1);
-  f.clock=1;assert.equal(spriteExpresivo(),pose);assert.equal(veces,2);
+  f.clock=.45;assert.equal(spriteExpresivo(),pose);assert.equal(veces,1);
+  // Al abrir el ojo todavía cambia la sonrisa hasta volver al reposo.
+  f.clock=.7;assert.equal(spriteExpresivo(),pose);assert.equal(veces,2);
+  f.clock=.84;assert.equal(spriteExpresivo(),pose);assert.equal(veces,3);
+  f.clock=1;assert.equal(spriteExpresivo(),pose);assert.equal(veces,4);
  })()`)
 })
