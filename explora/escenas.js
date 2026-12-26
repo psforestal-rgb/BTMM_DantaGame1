@@ -80,7 +80,20 @@ const escenas={
   capas:escenaProvisional({marco:'robles',camino:{fase:4}})},
  cumbre:{horizonte:.245,semilla:102,paleta:['#aeabd8','#ffdfad','#d2d882','#8aba76','#65856e','#447763'],
   capas:escenaProvisional({arboleda:'bambu',marco:'bambu',marcoAncho:false,camino:{fase:5},niebla:{opacidad:.32,opacidadFinal:.09}})},
- // Capítulo 7 provisional: tema por definir. Atardecer entre robles al volver a la cabaña.
- regreso:{horizonte:.245,semilla:103,paleta:['#9fb6d6','#ffe4b0','#c3d27e','#86b173','#5f8a6f','#3f725b'],
-  capas:escenaProvisional({marco:'robles',camino:{fase:6}})}
+ // Capítulo 7 provisional: el sector del puesto, tres pantallas de ancho y dos zonas de juego de alto. Las capas lejanas se desplazan menos
+ // que el suelo (profundidad 0,3 y 0,6; ver docs/contrato-arte.md, sección 13).
+ puesto:{horizonte:.245,semilla:103,mundo:{ancho:3,alto:2},paleta:['#9fc4d9','#fff0c4','#bcd57f','#7fb373','#4d8a68','#3a7560'],capas:[
+  ...capasComunes,
+  {id:'arboleda',z:50,tipo:'dispersos',provisional:'arboleda',especie:'robles'},
+  {id:'bruma',z:55,tipo:'pantalla',provisional:'bruma'},
+  {id:'suelo',z:60,tipo:'textura',provisional:'suelo'},
+  {id:'pradera',z:80,tipo:'dispersos',provisional:'pradera'},
+  {id:'senderos',z:82,tipo:'zona',provisional:'senderos'},
+  {id:'interamericana',z:84,tipo:'zona',provisional:'interamericana'},
+  {id:'providencia',z:85,tipo:'zona',provisional:'providencia'},
+  {id:'claro',z:86,tipo:'zona',provisional:'claro'},
+  {id:'bosque',z:88,tipo:'dispersos',provisional:'bosque'},
+  {id:'marco',z:95,tipo:'dispersos',provisional:'marco',especie:'robles',omitir:[0,.1]},
+  {id:'motas',z:210,tipo:'pantalla',provisional:'motas',dinamica:true},
+  {id:'primerPlano',z:220,tipo:'pantalla',provisional:'primerPlano'}]}
 };

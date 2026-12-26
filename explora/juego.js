@@ -1,6 +1,6 @@
 // Partidas de Explora viven en una clave independiente del juego v9.
 const KEY='huellas.explora.1';
-const nuevosDatos=()=>({peques:true,mando:'derecha',sonido:true,voz:false,reducir:!!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches,encuentro:false,ciclo:true,acc:'none',album:[],hechas:[],recuerdo:[],sellos:[],partida:null,libres:0});
+const nuevosDatos=()=>({peques:true,mando:'derecha',sonido:true,voz:false,reducir:!!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches,encuentro:false,ciclo:true,acc:'none',album:[],hechas:[],recuerdo:[],sellos:[],partida:null,libres:0,puntos:0});
 let sinGuardar=false;
 const datos=nuevosDatos();
 function leer(){
@@ -9,6 +9,8 @@ function leer(){
   for(const key in datos)if(typeof datos[key]==='boolean'&&typeof raw[key]==='boolean')datos[key]=raw[key];
   if(['izquierda','derecha','tocar'].includes(raw.mando))datos.mando=raw.mando;
   if(Number.isSafeInteger(raw.libres)&&raw.libres>0)datos.libres=raw.libres;
+  // Puntos de convivencia del sector del puesto: enteros, nunca negativos.
+  if(Number.isSafeInteger(raw.puntos)&&raw.puntos>0)datos.puntos=raw.puntos;
   if(typeof raw.acc==='string'&&Object.hasOwn(ACC_PLACE,raw.acc))datos.acc=raw.acc;
   for(let key of ['album','hechas','recuerdo']){
    if(Array.isArray(raw[key]))datos[key]=Array.from(new Set(raw[key].filter(k=>key==='hechas'?Number.isInteger(k)&&k>=0&&k<rutas.length:typeof k==='string'&&Object.hasOwn(fichas,k))))
@@ -37,7 +39,8 @@ function ganar(id){
  datos.album.push(id);guardar();premioT=1.2;return true
 }
 function opcionesLibres(excluir){
- return objetos().filter(o=>o.id!==excluir&&o.base[5]&&o.id!=='tunel'&&o.id!=='par'&&(!rasgo('via')||(estado.cruzo?o.base[3]<36:o.base[3]>59)))
+ // En el sector del puesto no se busca nada del otro lado del camino: cruzarlo nunca es una meta.
+ return objetos().filter(o=>o.id!==excluir&&o.base[5]&&o.id!=='tunel'&&o.id!=='par'&&(!rasgo('via')||(estado.cruzo?o.base[3]<36:o.base[3]>59))&&(!rasgo('providencia')||o.base[2]<SECTOR.orilla[0]))
 }
 function retoLibre(){
  if(rasgo('via')){libreId=estado.cruzo?'canas':'tunel';return}
@@ -73,7 +76,8 @@ function efecto(tipo){
    const src=audio.createBufferSource(),f=audio.createBiquadFilter();src.buffer=buf;f.type='lowpass';f.frequency.value=tipo==='agua'?700:2600;src.connect(f);f.connect(audio.destination);src.start(t);return
   }
   let b=audio.createOscillator(),v=audio.createGain();b.connect(v);v.connect(audio.destination);
-  let p=tipo==='ave'?[1650,3150,.135]:tipo==='pista'?[650,870,.145]:[365,735,.193];
+  // foto: dos notas cortas que suben; resta: una nota que baja. Suaves, porque pueden repetirse.
+  let p=tipo==='ave'?[1650,3150,.135]:tipo==='pista'?[650,870,.145]:tipo==='foto'?[880,1320,.12]:tipo==='resta'?[420,250,.26]:[365,735,.193];
   b.frequency.setValueAtTime(p[0],t);b.frequency.exponentialRampToValueAtTime(p[1],t+p[2]*.56);
   b.frequency.exponentialRampToValueAtTime(p[1]*.82,t+p[2]);v.gain.value=0;v.gain.linearRampToValueAtTime(.044,t+.025);v.gain.exponentialRampToValueAtTime(.0001,t+p[2]);b.start(t);b.stop(t+p[2]+.01)
  }catch{}
@@ -87,7 +91,7 @@ function aviso(texto='',t=3.3,leer=false){
  if(leer&&texto)voz(texto)
 }
 function actualizarMeta(hablar=false){
- let p=actual(),titulo=libre?'Vida libre · '+fase().nombre:(estado.ruta+1)+' · '+fase().nombre;
+ let p=actual(),titulo=(libre?'Vida libre · '+fase().nombre:(estado.ruta+1)+' · '+fase().nombre)+(rasgo('visitantes')?' · '+datos.puntos+' puntos':'');
  $('lugar').textContent=titulo;
  let texto=p?p[datos.peques?1:2]:'¡Tramo completo!';
  if(enRiesgo())texto='Hay un cazador. Refugiate bajo el roble.';
@@ -109,7 +113,7 @@ function iniciar(n=0,modoLibre=false,continuar=false){
  estado=continuar&&datos.partida?{...datos.partida}:{ruta:n,x:p[0],y:p[1],paso:0,cruzo:false,dir:1};
  restablecer();if(libre)retoLibre();
  $('inicio').hidden=true;$('hud').hidden=false;
- reajustar();actualizarMeta(true);guardar();canvas.focus({preventScroll:true});
+ reajustar();reiniciarSector();actualizarMeta(true);guardar();canvas.focus({preventScroll:true});
  if(estado.paso===3&&!libre){pregunta();return}
  if(libre)aviso(datos.mando==='tocar'?'Tocá lo que querás explorar. Cambiá de lugar desde la pausa.':'Mové la palanca para explorar. Podés cambiar de lugar en la pausa.',5.8);
  else if(!estado.paso&&estado.ruta===0)aviso(datos.mando==='tocar'?'Tocá el paisaje para caminar.':'Mové la palanca para caminar.',5.2);
@@ -167,7 +171,7 @@ function ir(px,py,tocar){
   if(libre&&actual()?.[0]===o.id){llegada(o);return}
   inspeccion(o);return
  }
- let x=clamp((px-rect.x)/rect.w*100,3,97),y=clamp((py-rect.y)/rect.h*100,1,98);
+ let x=clamp((px-rect.x+cam.x)/mundoW()*100,3,97),y=clamp((py-rect.y+cam.y)/mundoH()*100,1,98);
  if(o){x=o.base[2];y=o.base[3]}
  if(rasgo('via')){
   if(o?.id==='tunel'&&libre&&estado.cruzo){regresarPorPaso();return}
@@ -180,6 +184,7 @@ function ir(px,py,tocar){
  if(estado.ruta===0&&!estado.paso&&pendiente>0&&!pistaT)aviso()
 }
 function evitarVía(y){
+ if(rasgo('interamericana'))return clamp(y,SECTOR.limiteDanta,99);
  if(!rasgo('via'))return clamp(y,0,99);
  return estado.cruzo?clamp(y,0,33):clamp(y,62,99)
 }
@@ -247,7 +252,8 @@ function caminar(dt){
   if(d<=freno+paso+.1){destino=null;llego=true}
  }
  const ax=estado.x,ay=estado.y;
- estado.x=clamp(ax+dx*100/rect.w,2,98);estado.y=evitarVía(ay+dy*100/rect.h);
+ estado.x=clamp(ax+dx*100/mundoW(),2,98);estado.y=evitarVía(ay+dy*100/mundoH());
+ frenarEnCamino(ax);
  dx=X(estado.x)-x;dy=Y(estado.y)-y;
  if(Math.abs(dx)>.1)estado.dir=Math.sign(dx);
  player.vx=dx/dt;player.vy=dy/dt;updateDantaGait(dt,dx/S,dy/S);
@@ -299,6 +305,7 @@ function avanzarPartida(dt){
  }
  if(!libre&&estado.paso===3){pregunta();return}
  if(!enfocar)caminar(dt);
+ centrarCamara(dt);avanzarSector(dt);
  inactivo+=dt;
  if(datos.peques&&!avisado&&inactivo>9&&!pendiente&&!enfocar&&!libre){olfato()}
  if(finLibre>0)finLibre-=dt

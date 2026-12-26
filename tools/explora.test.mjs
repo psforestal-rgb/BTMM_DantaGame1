@@ -556,7 +556,7 @@ test('Todas las poses siguen en la caché precalentada y una pose estable se com
 test('Siete capítulos con id, escena y rasgos; el séptimo es provisional y las partidas anteriores siguen valiendo',()=>{
  const previo={hechas:[0,1,2,3,4,5],album:['roble'],partida:{ruta:5,paso:2,x:50,y:40,dir:1}};
  const env=mundo(390,844,{'huellas.explora.1':JSON.stringify(previo)});
- env.run(`const conocidos=['colibri','cazador','charca','via','germinar','amanecer'];
+ env.run(`const conocidos=['colibri','cazador','charca','via','germinar','amanecer','interamericana','providencia','visitantes'];
   assert.equal(rutas.length,7);assert.equal(new Set(rutas.map(r=>r.id)).size,7);
   for(const r of rutas){assert.ok(escenas[r.id],r.id);assert.ok(r.rasgos.every(x=>conocidos.includes(x)),r.id)}
   assert.deepEqual(rutas.map(r=>r.id).slice(0,6),['despertar','robledal','turbera','paramo','jardinera','cumbre']);
@@ -587,7 +587,7 @@ test('Una capa con arte reemplaza a la provisional sin mover las demás y respet
   const registro={bandaP:{src:'arte/cap7-regreso/b.webp',ancho:2048,alto:512},solP:{src:'arte/comun/sol.webp',ancho:200,alto:200,ancla:[.5,.5]},
    pasto:{src:'arte/comun/p.webp',ancho:100,alto:200},charcaP:{src:'arte/cap3-turbera/c.webp',ancho:400,alto:200,ancla:[.5,.5]}};
   recursos.imagen=k=>registro[k]?img:null;recursos.entrada=k=>registro[k]||null;
-  const esc=escenas.regreso,e0=()=>({home:false,i:6,tema:esc.paleta,rng:semillaAzar(esc.semilla),horizonte:.245,y:H*.245,inicio:H*.245+.049*H});
+  const esc=escenas.puesto,e0=()=>({home:false,i:6,tema:esc.paleta,rng:semillaAzar(esc.semilla),horizonte:.245,y:H*.245,inicio:H*.245+.049*H});
   function componer(capas){const g=lienzo(),e=e0(),marcas={};for(const c of capas){const n=g.llamadas.length;pintarCapa(g,c,e,0);marcas[c.id]=JSON.stringify(g.llamadas.slice(n))}return marcas}
   const base=componer(esc.capas.filter(c=>!c.dinamica));
   const cambiada=esc.capas.filter(c=>!c.dinamica).map(c=>c.id==='nubes'||c.id==='lejania'?{...c,src:'bandaP',alto:.2,lineaHorizonte:480,dy:.03}:c);
@@ -638,4 +638,56 @@ test('El arte se descarga una vez, se guarda con su versión y vuelve a lo provi
  await env.run(`recursosArte.pinoA.version=3;recursos.preparar('despertar')`);
  env.run(`assert.equal(recursos.imagen('pinoA').desde,'arte/comun/pino.webp?v=3');assert.equal(recursos.imagen('solo7'),null);
   assert.ok(cerradas>=1);assert.equal(avisos.length,1)`)
+});
+test('Sector del puesto: la cámara sigue a la danta y los demás capítulos siguen midiendo una pantalla',()=>{
+ for(const [w,h] of [[390,844],[844,390]])mundo(w,h).run(`
+  for(let i=0;i<6;i++){iniciar(i);assert.equal(anchoMundo(),1);assert.equal(cam.x,0);assert.equal(cam.y,0)}
+  iniciar(6);assert.equal(anchoMundo(),3);assert.equal(altoMundo(),2);
+  assert.ok(Math.abs(mundoW()-3*rect.w)<1e-9&&camMax()>0&&camMaxY()>0);
+  estado.x=95;estado.y=95;centrarCamara();
+  assert.ok(cam.x>0&&cam.x<=camMax()+1e-9&&cam.y>0&&cam.y<=camMaxY()+1e-9);
+  assert.ok(X(estado.x)>0&&X(estado.x)<W&&Y(estado.y)>0&&Y(estado.y)<H,'la danta queda en pantalla');
+  estado.x=2;centrarCamara();assert.equal(cam.x,0);
+  // Con Reducir el movimiento la cámara no se desliza: espera y salta por tramos.
+  datos.reducir=true;estado.x=40;centrarCamara();const fija=cam.x;
+  estado.x+=.5;centrarCamara(1/60);assert.equal(cam.x,fija);
+  estado.x=95;centrarCamara(1/60);assert.equal(cam.x,camMax());datos.reducir=false;
+  // Un toque en pantalla se convierte en coordenadas del mundo aunque la cámara se haya movido.
+  datos.mando='tocar';estado.x=50;estado.y=50;centrarCamara();ir(X(40),Y(60),false);
+  assert.ok(Math.abs(destino.x-40)<1e-6&&Math.abs(destino.y-60)<1e-6)`)
+});
+test('La danta no entra a la Interamericana y espera en la orilla del camino a Providencia si viene un carro',()=>{
+ mundo(844,390).run(`iniciar(6);visitantes=[];
+  estado.x=40;estado.y=14;teclas.add('ArrowUp');sim(2);teclas.clear();assert.ok(estado.y>=SECTOR.limiteDanta);
+  estado.x=62;estado.y=50;esperaCamino=999;vehiculoCamino={dir:1,y:40,tipo:0};
+  teclas.add('ArrowRight');sim(1.5);
+  assert.ok(!enCamino(estado.x)&&estado.x<=SECTOR.orilla[0]+1e-9,'espera en la orilla');
+  assert.match($('aviso').textContent,/Viene un carro/);
+  vehiculoCamino=null;sim(2.5);teclas.clear();assert.ok(estado.x>SECTOR.orilla[0],'cruza con el camino libre');
+  // Con la danta en el camino no aparece ningún vehículo.
+  estado.x=69;esperaCamino=0;sim(.5);assert.equal(vehiculoCamino,null);
+  estado.x=60;sim(.2);assert.ok(vehiculoCamino)`)
+});
+test('Dar comida resta, una foto de lejos suma y los puntos nunca bajan de cero',()=>{
+ const datos={},env=mundo(844,390,datos);
+ env.run(`iniciar(6);esperaCamino=999;
+  const [quien]=visitantes.filter(v=>v.tipo==='alimenta');visitantes=[quien];
+  datos.puntos=4;estado.x=quien.x;estado.y=quien.y;sim(.2);
+  assert.equal(datos.puntos,0);assert.equal(quien.estado,'ofrece');
+  datos.puntos=30;quien.enfriar=0;sim(.2);assert.equal(datos.puntos,20);assert.ok(Number.isFinite(quien.x)&&Number.isFinite(quien.y));
+  sim(5);assert.equal(datos.puntos,20,'una vez cada diez segundos');
+  // Visitante respetuoso: a 250 unidades S toma la foto; a menos de 150 retrocede sin sumar.
+  iniciar(6);esperaCamino=999;const [fotografo]=visitantes.filter(v=>v.tipo==='respeta');visitantes=[fotografo];
+  datos.puntos=0;fotografo.pausa=99;estado.y=fotografo.y;estado.x=fotografo.x+250*S/mundoW()*100;
+  sim(1);assert.equal(datos.puntos,0);sim(1);assert.equal(datos.puntos,5);assert.equal(fotografo.estado,'foto');
+  sim(4);assert.equal(datos.puntos,5,'una foto cada veinte segundos');
+  fotografo.enfriar=0;fotografo.estado='camina';estado.x=fotografo.x+100*S/mundoW()*100;sim(.1);
+  assert.equal(fotografo.estado,'retrocede');sim(1);assert.equal(datos.puntos,5);
+  assert.match($('lugar').textContent,/5 puntos/);guardar()`);
+ assert.equal(JSON.parse(datos['huellas.explora.1']).puntos,5);
+ for(const [v,esperado] of [[5,5],[-3,0],['8',0],[2.5,0]])mundo(390,844,{'huellas.explora.1':JSON.stringify({puntos:v})}).run(`assert.equal(datos.puntos,${esperado})`)
+});
+test('En Vida libre el sector no pide buscar nada del otro lado del camino',()=>{
+ mundo(390,844).run(`iniciar(6,true);for(let i=0;i<60;i++){retoLibre();assert.notEqual(libreId,'casa')}
+  assert.ok(opcionesLibres().every(o=>o.base[2]<SECTOR.orilla[0]))`)
 });

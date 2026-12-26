@@ -90,15 +90,22 @@ const rutas=[
  ['altura','Buscá la chusquea en la neblina','¿Qué bambú crece en el páramo?','Los tallos delgados tienen nudos y un manojo de hojas al final.','Ya conocés la vegetación del páramo.'],
  ['mirador','Subí al mirador','Seguí el sendero hasta la cumbre','La plataforma de madera está en lo alto de la montaña.','Las nubes se abren sobre Talamanca.']],
  final:['mirador','Amaneció en el Cerro','¿Qué pista sirve para reconocer una dalia cuando ya perdió sus flores?','Sus hojas grandes y divididas.','Los nudos de las cañas de bambú.','Los nudos y las hojas angostas dan una pista de la chusquea.','¡Reconociste el bosque hasta con neblina! Ya podés explorar nuevos caminos.']},
- // Capítulo 7 provisional: repaso con fichas ya verificadas mientras se define su tema.
- {id:'regreso',rasgos:[],provisional:true,nombre:'De regreso',arte:'cabin',luz:'atardecer',inicio:[47,87],objetos:[
- ['hoja','hoja',28,66,55,'roble'],['puya','puya',77,30,104,'puya'],['casa','cabin',46,9,104,'guarda'],
- ['roble','oak1',10,14,150],['macolla','bambu',86,72,70],['mata','arbusto',18,90,58],['helecho','fern1',64,52,48]],
+ // Capítulo 7 provisional: el sector del puesto. Arriba la Interamericana, el camino de lastre a Providencia baja
+ // perpendicular (abscisas 66 a 72, ordenadas 2 a 8 para la carretera), el claro del puesto queda a la derecha y la red de senderos a la izquierda.
+ // Coordenadas en porcentaje del mundo, que mide tres pantallas de ancho y dos zonas de juego de alto. Cruzar el camino nunca es una meta.
+ {id:'puesto',rasgos:['interamericana','providencia','visitantes'],provisional:true,nombre:'El puesto y los senderos',arte:'cabin',luz:'tarde',inicio:[30,46],objetos:[
+ ['casa','cabin',86,14,112,'guarda'],['macolla','bambu',20,50,78,'bambu'],['hoja','hoja',48,82,55,'roble'],
+ ['refugio','oak2',8,24,150],['roble','oak1',30,15,140],['mata','arbusto',57,46,60],['helecho','fern1',14,92,50],
+ ['otra','bambu',36,52,70],['arbusto','arbusto',62,94,58]],
+ // Senderos por donde camina la gente: dos que salen del camino y se unen al oeste, y un ramal hacia el sur.
+ red:[[[64,22],[52,19],[40,25],[26,30],[11,37]],[[64,62],[54,70],[42,66],[30,74],[18,66],[11,37]],[[42,66],[47,90]]],
+ // respeta: se queda en el sendero y toma fotos de lejos. alimenta: intenta darle comida.
+ visitantes:[{tipo:'respeta',sendero:0,inicio:.3},{tipo:'alimenta',sendero:0,inicio:.78},{tipo:'respeta',sendero:1,inicio:.55},{tipo:'alimenta',sendero:1,inicio:.15}],
  pasos:[
- ['hoja','Buscá la hoja del roble','Reconocé la hoja entera del roble','Buscá una hoja alargada y firme caída en el suelo.','¡Es la hoja del roble! Su lámina es entera.'],
- ['puya','Buscá la puya','Reconocé la roseta con hojas espinosas','Sus hojas salen juntas de un mismo centro.','¡Una puya! Todas sus hojas salen en roseta.'],
- ['casa','Volvé a la cabaña','Seguí el sendero hasta la cabaña','Buscá el techo de la cabaña entre los árboles.','Llegaste a la cabaña de las guardaparques.']],
- final:['guarda','Ahora sos visitante','Una guardaparques te pide volver por el sendero marcado. ¿Qué hacés?','Sigo el sendero y su indicación.','Corto camino entre las plantas.','Si salís del sendero podés pisar plantas y asustar a la fauna.','Volviste por el sendero. El bosque quedó tranquilo para la fauna.']}
+ ['macolla','Buscá la chusquea','Encontrá el bambú de montaña entre los senderos','Buscá tallos delgados con nudos y manojos de hojas angostas.','¡Chusquea! Es un bambú de montaña.'],
+ ['hoja','Buscá la hoja del roble','Reconocé la hoja entera del roble','Buscá una hoja alargada y firme caída cerca del sendero.','¡Es la hoja del roble! Su lámina es entera.'],
+ ['refugio','Volvé al bosque','Alejate de los senderos y buscá el bosque','Buscá el roble grande del otro lado de los senderos, lejos de la gente.','En el bosque, lejos del sendero, la danta descansa tranquila.']],
+ final:['turistas','Ahora sos visitante','Ves una danta cerca del sendero. ¿Qué hacés?','Me quedo lejos y le tomo una foto.','Le ofrezco algo de comer para que se acerque.','La comida humana puede hacerle daño y la acostumbra a acercarse a la gente.','Le diste espacio. La danta siguió tranquila por el bosque.']}
 ];
 const ensayos=[
  ['dalia','dah1.png','puy2.jpg','¿Dónde están las dalias?','Buscá flores lilas agrupadas al final de tallos altos.'],

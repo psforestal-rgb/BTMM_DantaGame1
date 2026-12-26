@@ -34,8 +34,18 @@ function muestra(k){
  const h=Math.min(205,294/ratio);
  arte(g,k,160,115+h*.5,h);return c
 }
-function X(u){return rect.x+rect.w*u/100}
-function Y(v){return rect.y+rect.h*v/100}
+// Mundo y cámara. Un capítulo con mundo.ancho mayor que 1 es más ancho que la pantalla y la cámara sigue a la danta.
+const cam={x:0,y:0};
+const mundoActual=()=>juega?escenas[rutas[estado.ruta]?.id]?.mundo:null;
+function anchoMundo(){return mundoActual()?.ancho||1}
+function altoMundo(){return mundoActual()?.alto||1}
+const mundoGrande=()=>anchoMundo()>1||altoMundo()>1;
+function mundoW(){return rect.w*anchoMundo()}
+function mundoH(){return rect.h*altoMundo()}
+function camMax(){return mundoW()-rect.w}
+function camMaxY(){return mundoH()-rect.h}
+function X(u){return rect.x+mundoW()*u/100-cam.x}
+function Y(v){return rect.y+mundoH()*v/100-cam.y}
 function reajustar(){
  W=canvas.clientWidth||innerWidth;H=canvas.clientHeight||innerHeight;
  dpr=Math.min(devicePixelRatio||1,2,Math.sqrt(3600000/(W*H)));
@@ -49,6 +59,7 @@ function reajustar(){
  }
  for(let c of [canvas,fondo,borde]){c.width=Math.round(W*dpr);c.height=Math.round(H*dpr)}
  ctx.setTransform(dpr,0,0,dpr,0,0);
+ if(juega)centrarCamara();
  if(listo){escenario();pintar()}
 }
 function degradado(g,y1,y2,...colores){
@@ -206,7 +217,9 @@ const capasProvisionales={
    oval(g,W*u,y,1.35*S,1.35*S,i%3?'#fff5b38f':'#ffffe5b5')
   }
  },
- primerPlano(g){frente(g)}
+ primerPlano(g){frente(g)},
+ // Relleno del suelo para mundos más altos que la pantalla: cubre lo que deja ver la cámara al bajar.
+ suelo(g,e){const y=e.inicio*1.1-e.y*.1;g.fillStyle=degradado(g,y,H,e.tema[3],e.tema[4],e.tema[5]);g.fillRect(0,y,W,H-y)}
 };
 // Una capa con arte cargado usa el arte; si no, su versión provisional. Ver docs/contrato-arte.md, sección 3.
 function arteDeCapa(c){
@@ -284,8 +297,62 @@ function escenario(){
  const e={home,i:home?0:estado.ruta,tema:esc.paleta,rng:semillaAzar(esc.semilla),horizonte:esc.horizonte};
  e.y=H*e.horizonte;e.inicio=e.y+.049*H;
  componiendo=true;
- try{for(const c of capasOrdenadas(id))if(!c.dinamica)pintarCapa(c.z>=200?capa:g,c,e,0)}
- finally{componiendo=false}
+ try{
+  if(!mundoGrande()){
+   for(const c of capasMundo)c.width=c.height=0;
+   for(const c of capasOrdenadas(id))if(!c.dinamica)pintarCapa(c.z>=200?capa:g,c,e,0)
+  }else componerMundo(id,g,capa,e)
+ }finally{componiendo=false}
+}
+// Profundidad de cada capa: 0 queda fija, 1 se mueve con el suelo. Ver docs/contrato-arte.md, sección 13.
+const PROFUNDIDAD={cielo:0,astro:0,nubes:.3,lejania:.3,cerros:.3,arboleda:.6,bruma:.6};
+const GRUPOS=[0,.3,.6,1],capasMundo=[document.createElement('canvas'),document.createElement('canvas'),document.createElement('canvas')];
+// Los lienzos del mundo se componen con densidad 1,25 como máximo y, en pantallas grandes, con la que haga
+// falta para que entre los tres no pasen de unos 20 MB.
+function densidadMundo(){
+ const area=GRUPOS.slice(1).reduce((a,f)=>a+(W+camMax()*f)*(H+camMaxY()*f),0);
+ return Math.min(dpr,1.25,Math.sqrt(20*1048576/4/area))
+}
+function grupoDe(c){
+ const p=c.profundidad??PROFUNDIDAD[c.id]??1;
+ return GRUPOS.reduce((a,b)=>Math.abs(b-p)<Math.abs(a-p)?b:a)
+}
+function componerMundo(id,g,capa,e){
+ const Wp=W,Hp=H,cx=cam.x,cy=cam.y,max=camMax(),maxY=camMaxY(),d=densidadMundo();
+ const destino={0:g};
+ GRUPOS.slice(1).forEach((f,n)=>{
+  const c=capasMundo[n],ancho=W+max*f,alto=H+maxY*f;c.ancho=ancho;c.alto=alto;c.factor=f;
+  c.width=Math.round(ancho*d);c.height=Math.round(alto*d);
+  const k=c.getContext('2d');k.setTransform(d,0,0,d,0,0);k.clearRect(0,0,ancho,alto);destino[f]=k
+ });
+ cam.x=cam.y=0;
+ try{
+  for(const c of capasOrdenadas(id)){
+   if(c.dinamica)continue;
+   if(c.z>=200){W=Wp;H=Hp;pintarCapa(capa,c,e,0);continue}
+   const f=grupoDe(c),lienzo=f?capasMundo[GRUPOS.indexOf(f)-1]:null;
+   // Solo el suelo usa el alto completo del mundo; lo lejano conserva la composición de la pantalla.
+   W=lienzo?lienzo.ancho:Wp;H=f===1?lienzo.alto:Hp;
+   pintarCapa(destino[f],c,e,0)
+  }
+ }finally{W=Wp;H=Hp;cam.x=cx;cam.y=cy}
+}
+// La cámara sigue a la danta en cada eje con un margen central en el que no se mueve.
+function seguirEje(eje,pos,centro,lado,max,dt){
+ if(max<=0){cam[eje]=0;return}
+ const objetivo=clamp(pos-centro,0,max),en=pos-cam[eje];
+ if(dt===undefined){cam[eje]=objetivo;return}
+ // Con Reducir el movimiento la cámara salta por tramos en lugar de deslizarse.
+ if(datos.reducir){if(en<centro-lado*.35||en>centro+lado*.35)cam[eje]=objetivo;return}
+ const margen=lado*.12;
+ if(Math.abs(en-centro)>margen){
+  const meta=clamp(pos-centro-Math.sign(en-centro)*margen,0,max);
+  cam[eje]+=(meta-cam[eje])*(1-Math.exp(-dt*6))
+ }
+}
+function centrarCamara(dt){
+ seguirEje('x',rect.x+mundoW()*estado.x/100,W/2,W,camMax(),dt);
+ seguirEje('y',rect.y+mundoH()*estado.y/100,rect.y+rect.h*.55,rect.h,camMaxY(),dt)
 }
 recursos.alCambiar(()=>{if(listo){escenario();pintar()}});
 function floraPortada(g){
@@ -457,6 +524,7 @@ function partida(){
  const t=datos.reducir?0:tiempo,lista=objetos(),obj=lista.find(o=>o.id===actual()?.[0]);
  const px=X(estado.x),py=Y(estado.y);
  if(rasgo('via'))trafico(t);
+ if(rasgo('interamericana'))traficoSector(t);
  if(rasgo('amanecer')&&estado.paso===3){
   const sol=ctx.createRadialGradient(W*.74,H*.19,0,W*.74,H*.19,H*.59);
   sol.addColorStop(0,'#fff4a897');sol.addColorStop(1,'#ffd73100');
@@ -501,9 +569,11 @@ function partida(){
  // La horqueta queda detrás de la danta, también al pasar junto al tronco.
  const posado=lista.find(o=>o.k==='quetzal');
  if(posado)pintarObjeto(posado,t);
- for(let o of lista.sort((a,b)=>a.y-b.y)){
+ const extra=dibujablesSector(),orden=extra.length?lista.concat(extra):lista;
+ for(let o of orden.sort((a,b)=>a.y-b.y)){
   if(o===posado)continue;
   if(o.y>py+4&&tapir&&o.k!=='agua'&&!anim){tapir();tapir=null}
+  if(o.pintar){if(o.x>-o.w-60*S&&o.x<W+o.w+60*S)o.pintar();continue}
   const tapa=o.y>py+4&&Math.abs(px-o.x)<o.w*.45&&py>o.y-o.h-20*S;
   ctx.save();if(tapa&&o.k!=='agua')ctx.globalAlpha=.53;
   pintarObjeto(o,t);ctx.restore()
@@ -541,6 +611,7 @@ function pintar(){
  if(!listo)return;
  ctx.setTransform(dpr,0,0,dpr,0,0);
  ctx.drawImage(fondo,0,0,W,H);
+ if(mundoGrande())for(const c of capasMundo)if(c.width)ctx.drawImage(c,-cam.x*c.factor,-cam.y*c.factor,c.ancho,c.alto);
  capasDinamicas(0,100);
  if(juega)partida();else{portada();capasDinamicas(100,210)}
  capasDinamicas(210,220);
