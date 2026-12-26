@@ -4,18 +4,40 @@
 
 En **Vida libre**, la danta puede salir del puesto, bajar por el sendero, bordear las charcas y regresar por el robledal. Puede darse vuelta a medio camino y volver a encontrar el mismo árbol. El terreno continúa bajo sus patas mientras la cámara la acompaña. Los números del plano corresponden al relato de **Aventura**. El jugador elige el recorrido en Vida libre.
 
-[![Plano de Vida libre sobre el terreno del juego. El puesto queda entre el robledal y las charcas. La carretera atraviesa el paisaje. El poblado es una propuesta.](vida-libre.webp)](vida-libre.webp)
+[![En el parque hay visitantes en el puesto y sobre los senderos. La turbera queda libre de visitas. En el páramo las personas permanecen en las bahías de la Interamericana. Una torre sobresale entre los arbustos. En el poblado se encuentran habitantes y turistas.](vida-libre.webp)](vida-libre.webp)
 
 El plano se dibujó con el terreno del propio juego a partir del [mundo de la v9](../../build/mods/10_world.js), su [dibujo del paisaje](../../build/mods/20_landscape.js) y los [elementos originales](../../src/original.html). Las coordenadas siguientes son internas del juego y carecen de escala geográfica. Los rótulos señalan referencias para el diseño, sin fijar límites de movimiento.
 
 | Referencia | Continuidad visual y orientación |
 | --- | --- |
-| Puesto y senderos | La cabaña en (445, 648) sirve de referencia para volver al inicio. Desde el claro se distingue el sendero que continúa bajo los árboles. |
-| Robledal | Las copas se cierran poco a poco hacia la izquierda. Un roble con una rama donde se posa el quetzal puede reconocerse desde ambos sentidos. La hojarasca se mezcla con el pasto del claro. |
-| Turbera | El suelo se oscurece y aparecen musgos, barro y reflejos antes de llegar a las cinco charcas alrededor de (930, 985). Dejar margen para distinguir las huellas junto al agua. |
-| Páramo | Entre el bosque y el terreno abierto van bajando los arbustos. Mantener la silueta del mirador de la v9 en (2046, 452) como punto de orientación. Respetar las áreas de acceso restringido de la historia. |
-| Carretera | La vía atraviesa la matriz. Puede verse desde varios lugares antes de jugar su capítulo. Mantener las curvas al desplazarse y dejar despejada la visibilidad a ambos lados. En la Ruta 2 no se agrega ningún paso de fauna. |
-| Poblado | El restaurante de (95, 313) ya está en el terreno. Se propone ubicar el borde del poblado cerca de (300, 356). Las casas, los cultivos y los linderos siguen por definir. |
+| Puesto | En el claro junto a la cabaña (445, 648) las guardaparques reciben a quienes llegan al parque. Se reconoce la conexión del camino de lastre a Providencia con la Interamericana. |
+| Senderos | La red de senderos queda al lado del puesto, hacia el robledal. Las personas observan desde el camino, dejan espacio y mantienen libre la salida de la danta. Si alguien intenta darle comida, lo hace desde el sendero. |
+| Robledal | Fuera de los senderos no hay visitantes. Un roble cubierto de musgo y el quetzal posado junto al aguacatillo ayudan a reconocer el lugar desde ambos sentidos. |
+| Turbera | No hay visitantes ni rutas públicas junto a las cinco charcas alrededor de (930, 985). El suelo se oscurece y aparecen musgos, barro y reflejos. Dejar espacio para las huellas de animales. |
+| Páramo | La danta recorre la vegetación abierta. La visita al interior está prohibida. Las personas solo permanecen en las bahías junto a la Interamericana. Los rótulos señalan el límite para la gente. La torre de telecomunicaciones en (2046, 452) reemplaza al mirador como referencia lejana. Se suprime el ramal que antes llevaba hasta allí. |
+| Interamericana | Hay tránsito frecuente y movimiento de personas en las orillas. Al atravesar el páramo, las personas a pie se limitan a las bahías. Mantener las curvas y el campo visual de la danta. En la Ruta 2 no se agrega ningún paso de fauna. |
+| Poblado | En un entorno transitado conviven quienes viven allí y turistas que van de paso. Hay habitantes junto a sus casas y cultivos, y visitantes cerca del restaurante de (95, 313). La actitud hacia la danta depende de lo que hace cada persona. |
+
+### Por dónde camina cada personaje
+
+Las reglas del rediseño se aplican en Aventura y en Vida libre. La posición de la danta es independiente de las zonas de visita. Si entra al robledal, una persona que la estaba observando desde el sendero se queda en el camino. Si el encuadre muestra al mismo tiempo la turbera y el puesto, puede verse gente junto al puesto. El criterio son las coordenadas de los pies de cada persona.
+
+- **Dentro del parque**, las visitas solo aparecen en el entorno del puesto o sobre la red de senderos. El desplazamiento, la espera, el intento de alimentación y el retroceso deben respetar esa misma zona. No generar personas al azar al cambiar de ambiente.
+- **En el páramo**, el interior y la torre quedan libres de visitantes. Desde la bahía se puede observar el paisaje, detectar humo y dar aviso. No proponer caminatas a la torre, rutas para acercarse al fuego ni premios por ingresar. La señal representa la restricción para las personas y deja pasar a la danta.
+- **En la carretera**, mantener separadas la trayectoria de los carros y la ubicación de las personas a pie. Dar prioridad a la regla de las bahías en el tramo del páramo.
+- **En el poblado**, distinguir a los personajes por su actividad. Una familia puede cuidar su cultivo y una persona de paso puede tomar fotos desde lejos. Tanto habitantes como turistas pueden darle espacio a la danta o incomodarla. Al retirarse, ella responde al trato recibido con un corazón de bellota o con indiferencia.
+- **En los microjuegos**, las guardaparques pueden presentar la actividad desde la libreta. Así, por ejemplo, la presentación de Detectives del barro deja la turbera libre de visitantes.
+
+[La distribución del boceto](vida-libre.json) contiene las posiciones de las personas, sus roles, los trazados, las bahías y la torre. Las dos bahías dibujadas, la ubicación del poblado, el número de personajes y los edificios son decisiones de composición para esta muestra. No representan un inventario ni una ubicación de campo. Las coordenadas se refieren al terreno de la v9. Al integrarlas deben adaptarse al sistema de coordenadas de cada sector de Explora.
+
+### Piezas para integrar
+
+| Torre de telecomunicaciones | Límite de la bahía | Casa del poblado |
+| --- | --- | --- |
+| <img src="../../explora/arte/comun/torre-telecomunicaciones.webp" alt="Torre de celosía con antenas y dos platos" height="166"> | <img src="../../explora/arte/comun/acceso-restringido.webp" alt="Señal de prohibición de ingreso peatonal" height="88"> | <img src="../../explora/arte/comun/casa-poblado.webp" alt="Casa de techo rojo con jardineras" height="95"> |
+| `torreTelecomunicaciones` · 300 × 600 | `accesoRestringido` · 126 × 192 | `casaPoblado` · 360 × 246 |
+
+Las tres piezas son WebP transparentes, sin texto ni sombra pintada. El ancla es el centro de la base. Están registradas en [escenas.js](../../explora/escenas.js) con `capitulos: []`, fuera de la precarga hasta que se integren en sus respectivos sectores. Son estáticas, se leen con «Reducir el movimiento» y no tienen sonido. Las figuras y vehículos en la lámina indican ubicaciones de ejemplo. La casa de techo azul es una variante de composición para el boceto.
 
 ### Cómo compartir el paisaje entre los modos
 
@@ -24,7 +46,7 @@ El plano se dibujó con el terreno del propio juego a partir del [mundo de la v9
 3. El minimapa y el plano completo sirven para consultar la posición. Al cerrarlos, la danta permanece donde estaba. El nombre del lugar puede cambiar sin una pausa, un menú o un reinicio. El progreso de Aventura debe conservarse al salir de Vida libre.
 4. Preparar y guardar en caché los tramos estáticos que entren en el encuadre y anticipar los vecinos. Compartir las texturas, las piezas de vegetación y las poses originales. Ordenar la danta y los objetos por la base de cada figura. Mantener la sombra en el lugar donde tocan las patas. Con «Reducir el movimiento», conservar el control directo y prescindir de gestos, balanceos y efectos de cámara.
 
-**Estado de integración.** En la base de desarrollo `b227146`, [mapaLibre](../../explora/paneles.js) presenta los lugares en un selector. Al llamar a [iniciar](../../explora/juego.js) se reinicia el tiempo de Vida libre. Queda pendiente integrar la cámara y las coordenadas compartidas en el motor. La transición entre dos ambientes durante una caminata debe conservar la posición, la dirección, la hora y los hallazgos.
+**Estado de integración.** En la base de desarrollo `b227146`, [mapaLibre](../../explora/paneles.js) presenta los lugares en un selector. Al llamar a [iniciar](../../explora/juego.js) se reinicia el tiempo de Vida libre. El desarrollo posterior [18812d4](https://github.com/psforestal-rgb/BTMM_DantaGame1/commit/18812d41fbafe0fa818326d5ccae80e6d40a84cf) ya incorpora una cámara y visitantes para el sector del puesto. Queda pendiente la continuidad entre sectores y la adaptación del capítulo provisional de la cumbre, incluido el objetivo y el texto educativo del antiguo mirador. La transición entre dos ambientes durante una caminata debe conservar la posición, la dirección, la hora y los hallazgos.
 
 **Prueba de aceptación propuesta.** Salir del puesto, tomar el sendero y bordear la turbera. Abrir el mapa y cerrarlo, volver al robledal por el mismo sendero y girar el teléfono. Comprobar que la charca conserva su orilla, que el camino sigue unido y que los objetos cercanos al cambio de ambiente aparecen una sola vez. Repetir en sentido inverso, con la palanca en el otro lado y con «Reducir el movimiento». Al retomar Aventura, comprobar la partida guardada.
 

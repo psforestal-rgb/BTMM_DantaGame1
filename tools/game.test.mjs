@@ -45,6 +45,47 @@ function game(seed = {}) {
   return { run, db };
 }
 
+test('el plano de Vida libre ubica a las personas según el terreno y las bahías de la Interamericana', () => {
+  const plano = JSON.parse(readFileSync(new URL('../docs/identidad-visual/vida-libre.json', import.meta.url), 'utf8'));
+  const {biomeAt, roadNear} = game().run('({biomeAt, roadNear})');
+  const {torre, personas, senderos, bahias, lugares} = plano;
+  assert.equal(torre.recurso, 'torreTelecomunicaciones');
+  assert.equal(biomeAt(torre.x, torre.y), 'paramo');
+  // El boceto fija a cada visitante de sendero en un extremo de una curva.
+  // La red pública se queda en el sector del puesto, lejos del páramo y el humedal.
+  for (const trazo of senderos) {
+    for (const tramo of trazo) {
+      const [x,y] = tramo.slice(-2);
+      assert.ok(!['turba','paramo'].includes(biomeAt(x,y)));
+      assert.ok(y > roadNear(x).y);
+    }
+  }
+  for (const p of personas) {
+    const {x,y,lugar,rol} = p, bioma = biomeAt(x,y), via = roadNear(x);
+    assert.ok(lugares[lugar].presencia.includes(rol), lugar);
+    assert.notEqual(bioma, 'turba');
+    assert.ok(Math.abs(y-via.y)*via.c > via.w*.56, 'Persona en la calzada');
+    if (bioma === 'roble') assert.equal(lugar, 'senderos');
+    if (lugar === 'senderos') {
+      assert.ok(senderos[p.sendero].some(t => t.at(-2) === x && t.at(-1) === y));
+    }
+    if (bioma === 'paramo') assert.equal(lugar, 'bahias');
+    if (lugar === 'bahias') {
+      const b = bahias.find(b => b.id === p.bahia);
+      assert.equal(bioma, 'paramo');
+      assert.ok(b && Math.abs(x-b.x) < b.ancho/2-42, 'Fuera del centro de la bahía');
+      assert.ok(via.y-y > 30 && via.y-y < 30+b.fondo, 'Fuera de la bahía');
+    }
+    if (lugar === 'poblado') assert.ok(y < via.y && x > 33 && x < 505);
+    if (lugar === 'puesto') assert.ok(Math.hypot(x-445,y-648) < 275);
+    if (lugar === 'interamericana') assert.ok(Math.abs(y-via.y)*via.c < via.w*.56+42);
+  }
+  for (const b of bahias) assert.ok(personas.some(p => p.bahia === b.id));
+  for (const rol of ['habitante','turista']) {
+    assert.ok(personas.some(p => p.lugar === 'poblado' && p.rol === rol));
+  }
+});
+
 test('las curvas cúbicas de las ilustraciones tienen tres pares de coordenadas por tramo', () => {
   const art = game().run('CHAR_ART');
   for (const [name, sprite] of Object.entries(art)) {

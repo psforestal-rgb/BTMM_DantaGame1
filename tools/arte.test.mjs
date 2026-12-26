@@ -136,6 +136,18 @@ test('La insignia Explorador del bosque conserva la transparencia y queda fuera 
  const tipo=bytes.toString('ascii',12,16);
  assert.ok((tipo==='VP8X' && bytes[20]&0x10) || (tipo==='VP8L' && bytes[24]&0x10),'El parche conserva el canal alfa');
 });
+test('Las piezas de Vida libre tienen base, transparencia y carga independiente',()=>{
+ const {run}=cargar();
+ for(const clave of ['torreTelecomunicaciones','accesoRestringido','casaPoblado']){
+  const e=run(`recursos.entrada('${clave}')`);
+  assert.ok(e,clave);
+  assert.deepEqual([...e.ancla],[.5,1]);
+  assert.ok(e.alto>=96&&e.alto<=600);
+  const bytes=readFileSync(join(dir,e.src)),tipo=bytes.toString('ascii',12,16);
+  assert.ok((tipo==='VP8X' && bytes[20]&0x10) || (tipo==='VP8L' && bytes[24]&0x10),clave);
+  assert.equal(run(`Object.keys(escenas).some(id=>recursos.clavesDe(id).has('${clave}'))`),false);
+ }
+});
 test('La danta y las guardaparques no se pueden reemplazar ni desde el registro',()=>{
  const env=cargar();
  env.run(`recursosArte.danta={src:'arte/comun/x.webp',ancho:4,alto:4};recursosArte.gp_2_rubia={src:'arte/comun/x.webp',ancho:4,alto:4}`);

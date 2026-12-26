@@ -1,0 +1,36 @@
+{
+  "referencia": "Boceto de Vida libre sobre coordenadas internas de la v9. Las posiciones son propuestas gráficas, sin escala geográfica.",
+  "torre": {"x":2046,"y":452,"alto":200,"recurso":"torreTelecomunicaciones"},
+  "bahias": [
+    {"id":"bahia-oeste","x":1740,"ancho":238,"fondo":88},
+    {"id":"bahia-este","x":2135,"ancho":216,"fondo":88}
+  ],
+  "senderos": [
+    [[565,680],["C",390,718,300,575,142,629],["C",53,664,-61,635,-132,738]],
+    [[529,901],["C",373,917,333,1007,160,941],["C",55,901,-132,985,-132,738]],
+    [[160,941],["C",168,1028,301,1031,273,1126]]
+  ],
+  "caminoProvidencia": [[601,466],["C",643,630,541,720,517,931],["C",483,1070,525,1323,602,1557]],
+  "lugares": {
+    "puesto":{"zona":"claro","presencia":["guardaparque","visitante"]},
+    "senderos":{"zona":"trazado","presencia":["visitante"]},
+    "robledal":{"zona":"fuera de los senderos","presencia":[]},
+    "turbera":{"zona":"todo el humedal","presencia":[]},
+    "paramo":{"zona":"interior y torre","presencia":[]},
+    "bahias":{"zona":"solo en las bahías junto a la vía","presencia":["visitante"]},
+    "interamericana":{"zona":"márgenes transitadas fuera del páramo","presencia":["transeunte"]},
+    "poblado":{"zona":"casas, restaurante y cultivos","presencia":["habitante","turista"]}
+  },
+  "personas":[
+    {"lugar":"puesto","rol":"guardaparque","x":402,"y":676,"figura":"gp_1_visera"},
+    {"lugar":"puesto","rol":"visitante","x":703,"y":612,"figura":"tour_wave","alto":78},
+    {"lugar":"senderos","rol":"visitante","sendero":0,"x":142,"y":629,"figura":"tour_cam","alto":79},
+    {"lugar":"senderos","rol":"visitante","sendero":1,"x":160,"y":941,"figura":"tour_bino","alto":88,"reflejar":true},
+    {"lugar":"interamericana","rol":"transeunte","x":867,"y":497,"figura":"vecina","alto":68,"reflejar":true},
+    {"lugar":"bahias","rol":"visitante","bahia":"bahia-oeste","x":1758,"y":933,"figura":"tour_bino","alto":82,"reflejar":true},
+    {"lugar":"bahias","rol":"visitante","bahia":"bahia-este","x":2118,"y":912,"figura":"tour_cam","alto":81},
+    {"lugar":"poblado","rol":"turista","x":226,"y":352,"figura":"tour_cam","alto":61},
+    {"lugar":"poblado","rol":"habitante","x":322,"y":369,"figura":"habitante","alto":65,"reflejar":true},
+    {"lugar":"poblado","rol":"habitante","x":458,"y":382,"figura":"vecina","alto":64}
+  ]
+}

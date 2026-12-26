@@ -19,7 +19,15 @@ const recursosArte={
  // La libreta puede solicitarla con recursos.cargar al mostrar el premio.
  // Sin precarga por capítulo mientras la recompensa esté en revisión.
  insigniaExploradorBosque:{src:'arte/insignias/explorador-del-bosque.webp',
-  ancho:256,alto:256,ancla:[.5,.5],version:1,capitulos:[]}
+  ancho:256,alto:256,ancla:[.5,.5],version:1,capitulos:[]},
+ // Piezas de la matriz de Vida libre. Las posiciones del boceto están en
+ // docs/identidad-visual/vida-libre.json. Se cargarán al integrar cada sector.
+ torreTelecomunicaciones:{src:'arte/comun/torre-telecomunicaciones.webp',
+  ancho:300,alto:600,ancla:[.5,1],version:1,capitulos:[]},
+ accesoRestringido:{src:'arte/comun/acceso-restringido.webp',
+  ancho:126,alto:192,ancla:[.5,1],version:1,capitulos:[]},
+ casaPoblado:{src:'arte/comun/casa-poblado.webp',
+  ancho:360,alto:246,ancla:[.5,1],version:1,capitulos:[]}
 };
 
 /* escenas: la portada y cada capítulo, con el mismo id que su ruta en senderos.js.
