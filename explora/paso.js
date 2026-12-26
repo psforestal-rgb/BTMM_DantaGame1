@@ -1,12 +1,12 @@
 // Huellas de Danta v9 · gestos, paso y accesorios del personaje original.
-const dantaFace={clock:0,seed:319871,blinkAt:0,blinkStart:-10,blinkLength:.25,doublePending:false,gestureAt:0,gestureStart:-10,gestureLength:1,kind:'ears',sign:1,biteKind:"rush",chewStart:-10,chewLength:2.1};
+const dantaFace={clock:0,seed:319871,blinkAt:0,blinkStart:-10,blinkLength:.25,doublePending:false,gestureAt:0,gestureStart:-10,gestureLength:1,kind:'ears',sign:1,ear:0,biteKind:"rush",chewStart:-10,chewLength:2.1,yawnAt:-99,shakeStart:-10,shakeLength:.95};
 const faceFrames=new Map();
 let faceSource=null;
 function faceRandom(){let n=dantaFace.seed|0;n^=n<<13;n^=n>>>17;n^=n<<5;dantaFace.seed=n>>>0;return dantaFace.seed/4294967296;}
 function faceBetween(a,b){return a+(b-a)*faceRandom();}
 function resetDantaExpressions(){
  const f=dantaFace;dantaGait.phase=0;dantaGait.weight=0;
- f.clock=0;f.blinkStart=-10;f.gestureStart=-10;f.chewStart=-10;f.doublePending=false;
+ f.clock=0;f.blinkStart=-10;f.gestureStart=-10;f.chewStart=-10;f.doublePending=false;f.yawnAt=-99;f.shakeStart=-10;
  f.blinkAt=faceBetween(1.3,3.3);f.gestureAt=faceBetween(2.4,5.5);
 }
 function updateDantaExpressions(dt){
@@ -19,33 +19,67 @@ function updateDantaExpressions(dt){
   else f.blinkAt=f.clock+faceBetween(2.8,6.6);
  }
  if(f.clock>=f.gestureAt){
-  let kind=['ears','trunk','tail'][Math.floor(faceRandom()*3)];
-  if(kind==='trunk'&&Math.hypot(player.vx,player.vy)>25)kind='tail';
-  f.kind=kind;f.sign=faceRandom()<.5?-1:1;f.gestureStart=f.clock;
-  f.gestureLength=kind==='ears'?faceBetween(.85,1.15):kind==='tail'?faceBetween(1.05,1.45):faceBetween(1.25,1.8);
+  // Gestos de reposo, cada 3 a 7 segundos: las dos orejas, una sola oreja que se sacude, la trompa que se
+  // estira, la trompa que olfatea y la cola. El bostezo solo sale con la danta quieta, sin estar comiendo,
+  // y como mucho una vez cada 28 segundos.
+  const rapidez=Math.hypot(player.vx,player.vy);
+  let kind;
+  if(rapidez<8&&f.clock-f.yawnAt>28&&f.clock-f.chewStart>.44+f.chewLength+1.5&&faceRandom()<.22)kind='bostezo';
+  else{const r=faceRandom();kind=r<.18?'ears':r<.42?'oreja':r<.56?'trunk':r<.78?'olfatear':'tail'}
+  if((kind==='trunk'||kind==='olfatear')&&rapidez>25)kind='tail';
+  if(kind==='bostezo')f.yawnAt=f.clock;
+  f.kind=kind;f.sign=faceRandom()<.5?-1:1;f.ear=faceRandom()<.5?0:1;f.gestureStart=f.clock;
+  f.gestureLength=kind==='ears'?faceBetween(.85,1.15):kind==='oreja'?faceBetween(.5,.68):kind==='tail'?faceBetween(1.05,1.45):kind==='olfatear'?faceBetween(1.15,1.5):kind==='bostezo'?faceBetween(2.2,2.7):faceBetween(1.25,1.8);
   f.gestureAt=f.clock+f.gestureLength+faceBetween(3.0,7.0);
  }
+}
+// Al salir de la charca la danta se sacude el agua, como hacen las dantas después del baño.
+function sacudirDanta(){
+ if(!player.alive||!dantaMotionEnabled())return false;
+ dantaFace.shakeStart=dantaFace.clock;return true;
+}
+// Giro de la sacudida en radianes, alrededor de las patas; null fuera de la sacudida.
+function sacudidaDanta(){
+ const f=dantaFace,q=(f.clock-f.shakeStart)/f.shakeLength;
+ if(!(q>=0&&q<1)||!dantaMotionEnabled()||!player.alive)return null;
+ return {giro:Math.sin(q*Math.PI*8)*(1-q)*.065,q};
 }
 function expressionAmounts(){
  if(!dantaMotionEnabled()||!player.alive)return {blink:0,move:0,chew:0,bite:0,intake:0,kind:'ears'};
  const f=dantaFace,b=(f.clock-f.blinkStart)/f.blinkLength,p=(f.clock-f.gestureStart)/f.gestureLength;
- let blink=0,move=0;
+ let blink=0,move=0,kind=f.kind,yawn=0;
  if(b>=0&&b<1){if(b<.37)blink=Math.sin(b/.37*Math.PI/2);else if(b<.53)blink=1;else blink=Math.cos((b-.53)/.47*Math.PI/2);}
- if(p>=0&&p<1){const envelope=Math.sin(Math.PI*p);move=f.sign*(f.kind==='trunk'?envelope*envelope:envelope*Math.sin(Math.PI*(f.kind==='ears'?3:2)*p));}
+ if(p>=0&&p<1){
+  const envelope=Math.sin(Math.PI*p);
+  if(f.kind==='oreja'){
+   // Una sola oreja se sacude dos veces, rápido, como espantando una mosca.
+   kind='oreja'+f.ear;move=Math.sin(4*Math.PI*p)*Math.min(1,(1-p)*1.6);
+  }else if(f.kind==='olfatear'){
+   // La trompa se adelanta un poco y olfatea con cinco tirones cortos.
+   kind='trompa';move=-envelope*(.42+.3*Math.sin(10*Math.PI*p));
+  }else if(f.kind==='bostezo'){
+   // Bostezo: la trompa se levanta, la boca se abre despacio y los ojos se cierran.
+   yawn=p<.32?smoothstep(0,.32,p):p<.7?1:1-smoothstep(.7,1,p);
+   kind='trompa';move=-.8*yawn;
+  }else move=f.sign*(f.kind==='trunk'?envelope*envelope:envelope*Math.sin(Math.PI*(f.kind==='ears'?3:2)*p));
+ }
+ const s=sacudidaDanta();
+ if(s){kind='ears';move=Math.sin(s.q*Math.PI*8)*(1-s.q*.6)}
  const elapsed=f.clock-f.chewStart;
  const intake=elapsed>=0&&elapsed<.44?elapsed/.44:-1;
- const bite=intake>=0?Math.sin(Math.PI*intake):0;
+ const bite=intake>=0?Math.sin(Math.PI*intake):yawn?Math.round(yawn*.95*24)/24:0;
+ if(yawn)blink=Math.max(blink,smoothstep(.35,1,yawn));
  const chewPhase=(elapsed-.44)/f.chewLength;
  let chew=0;
  if(chewPhase>=0&&chewPhase<1){const envelope=Math.min(1,chewPhase/.12,(1-chewPhase)/.2);chew=envelope*(.70+.30*Math.sin(chewPhase*Math.PI*8));}
- return {blink,move,chew,bite,intake,kind:f.kind};
+ return {blink,move,chew,bite,intake,kind};
 }
 // Deformación local del sprite en canvas. El cuerpo y el pañuelo permanecen estables.
 // Cada posición de gesto, parpadeo o paso se calcula una sola vez y se guarda como recorte: solo el
 // rectángulo donde los píxeles difieren de la ilustración. Fuera de ese rectángulo el fotograma completo
 // equivale a la base (la ilustración tal cual en el parpadeo, o reescrita con putImageData en los demás),
 // así que al componer se obtiene el mismo resultado píxel por píxel que con el fotograma entero.
-// Caben todas las posiciones (72 de gestos, 12 de masticar, 12 de parpadeo y 96 de paso) y no se descarta
+// Caben todas las posiciones (144 de gestos, 12 de masticar, 12 de parpadeo y 96 de paso) y no se descarta
 // ninguna; antes se guardaban 48 gestos, 14 parpadeos y 26 pasos, y al caminar se recalculaban sin parar.
 const MAX_FOTOGRAMAS=256;
 let faceBase=null;
@@ -86,6 +120,11 @@ function copiarZona(g,f,x,y,w,h){
  g.clearRect(ix,iy,fx-ix,fy-iy);
  g.drawImage(f.parche,ix-f.x,iy-f.y,fx-ix,fy-iy,ix,iy,fx-ix,fy-iy);
 }
+const earRegions=[
+ {x0:630,y0:55,x1:925,y1:373,cx:773,cy:219,rx:141,ry:154,px:824,py:333,angle:.24},
+ {x0:996,y0:44,x1:1215,y1:302,cx:1100,cy:174,rx:109,ry:128,px:1064,py:269,angle:-.19}
+];
+const trunkRegion={x0:1084,y0:532,x1:1365,y1:883,cx:1230,cy:710,rx:132,ry:170,px:1168,py:570,angle:.19};
 const eyeAreas=[{cx:951,cy:452,rx:93,ry:88,outer:133},{cx:1150,cy:438,rx:47,ry:72,outer:106}];
 function getFaceFrame(kind,amount){
  const keyAmount=Math.round(amount*12);if(!keyAmount)return dantaSprite.canvas;
@@ -119,11 +158,11 @@ function getFaceFrame(kind,amount){
  const pixels=src.getContext('2d').createImageData(w,h);pixels.data.set(faceSource.data);
  let regions;
  if(kind==='blink')regions=eyeAreas.map(e=>({x0:e.cx-e.rx*1.35,y0:e.cy-e.outer,x1:e.cx+e.rx*1.35,y1:e.cy+e.outer,eye:e}));
- else if(kind==='ears')regions=[
-  {x0:630,y0:55,x1:925,y1:373,cx:773,cy:219,rx:141,ry:154,px:824,py:333,angle:.24},
-  {x0:996,y0:44,x1:1215,y1:302,cx:1100,cy:174,rx:109,ry:128,px:1064,py:269,angle:-.19}
- ];
- else if(kind==='trunk')regions=[{x0:1084,y0:532,x1:1365,y1:883,cx:1230,cy:710,rx:132,ry:170,px:1168,py:570,angle:.19}];
+ else if(kind==='ears')regions=earRegions;
+ else if(kind==='oreja0'||kind==='oreja1'){const e=earRegions[kind==='oreja0'?0:1];regions=[{...e,angle:e.angle*1.9}]}
+ else if(kind==='trunk')regions=[trunkRegion];
+ // «trompa» es la misma zona con casi el doble de giro, para olfatear y para el bostezo.
+ else if(kind==='trompa')regions=[{...trunkRegion,angle:trunkRegion.angle*1.9}];
  else if(kind==='chew')regions=[{x0:750,y0:520,x1:1135,y1:758,cx:940,cy:638,rx:180,ry:116,cheek:true}];
  else regions=[{x0:83,y0:474,x1:286,y1:716,cx:178,cy:607,rx:98,ry:108,px:230,py:538,angle:.32}];
  function samplePixel(x,y,index){
@@ -288,7 +327,7 @@ function precalentarDanta(){
  precalentarDanta.activo=true;
  const tareas=[];
  for(let s=1;s<=4;s++)for(let f=0;f<24;f++)tareas.push(()=>gaitFrameFor(f,s));
- for(const k of ['ears','trunk','tail'])for(let n=-12;n<=12;n++)if(n)tareas.push(()=>getFaceFrame(k,n/12));
+ for(const k of ['ears','trunk','tail','oreja0','oreja1','trompa'])for(let n=-12;n<=12;n++)if(n)tareas.push(()=>getFaceFrame(k,n/12));
  for(let n=1;n<=12;n++){tareas.push(()=>getFaceFrame('blink',n/12));tareas.push(()=>getFaceFrame('chew',n/12))}
  const libre=()=>!juega||panel.open;
  const turno=plazo=>{

@@ -52,7 +52,7 @@ function actual(){
  let ficha=fichas[o[5]],nombre=({casa:'la cabaña',flor:'la dalia',otra:'la flor del colibrí',ave:'el quetzal',avecita:'el quetzal',pizote:'el pizote',hoja:'la hoja del roble',fruto:'la bellota',arbol:'el roble',cojin:'el musgo',poza:'la charca',puya:'la puya',tunel:'el paso de fauna',canas:'la chusquea',par:'la otra danta',animal:'el perezoso',viaje:'las semillas',retoño:'el brote',fruta:'los frutos',mirador:'el mirador'})[o[0]]||ficha?.[0]||'el paisaje';
  return [o[0],'Buscá '+nombre.toLowerCase(),'Encontrá '+nombre.toLowerCase(),ficha?.[2]||'Observá el paisaje.',ficha?.[2]||'¡Bien!']
 }
-let audio=null;
+let audio=null,enAguaAntes=false;
 function prepararSonido(){
  if(!datos.sonido)return;
  try{
@@ -100,7 +100,7 @@ function dejarControl(){centrarPalanca();pararPaso()}
 function restablecer(){
  dejarControl();huellas=[];enfocar=false;$('observar').classList.remove('activo');
  pistaT=premioT=bocado=espera=florecer=cruzando=inactivo=finLibre=tiempoLibre=0;
- ultimoObjeto=null;avisado=false;libreId=null;aviso();resetDantaExpressions();gestureMode=datos.reducir?'off':'auto'
+ ultimoObjeto=null;avisado=false;libreId=null;enAguaAntes=false;aviso();resetDantaExpressions();gestureMode=datos.reducir?'off':'auto'
 }
 function iniciar(n=0,modoLibre=false,continuar=false){
  prepararSonido();cerrar();if(juega&&!libre)guardar();
@@ -251,6 +251,10 @@ function caminar(dt){
  dx=X(estado.x)-x;dy=Y(estado.y)-y;
  if(Math.abs(dx)>.1)estado.dir=Math.sign(dx);
  player.vx=dx/dt;player.vy=dy/dt;updateDantaGait(dt,dx/S,dy/S);
+ // Misma charca que dibuja paisaje.js: al salir del agua, la danta se sacude y suena el agua.
+ const mojada=estado.ruta===2&&Math.hypot((estado.x-79)*.75,estado.y-84)<12;
+ if(enAguaAntes&&!mojada&&sacudirDanta())efecto('agua');
+ enAguaAntes=mojada;
  const mov=Math.hypot(dx,dy);
  if(mov>.1){
   inactivo=0;distPie+=mov;if(distPie>18*S){

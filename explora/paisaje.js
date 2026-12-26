@@ -196,14 +196,30 @@ function carretera(g){
  const x=X(40);trazo(g,'M'+(x-29*S)+' '+a+' l'+9*S+' '+(-10*S)+' h'+40*S+' l'+9*S+' '+10*S+'Z','#37473d','#e9dcaa',3*S)
 }
 function danta(x,y,k,dir,comiendo=0){
+ let sacudida=null;
  sombra(ctx,x,y-1,k*37);
  ctx.save();ctx.translate(x,y);ctx.scale(dir*k,k);ctx.translate(0,-16);
  if(!datos.reducir){
   // Quieta, la danta queda apoyada sobre su sombra; solo al caminar sube y baja con cada paso.
   ctx.translate(0,Math.sin(dantaGait.phase*2)*.75*dantaGait.weight);
+  sacudida=sacudidaDanta();
+  // La sacudida gira el dibujo entero alrededor de las patas, así los pies siguen sobre la sombra.
+  if(sacudida){ctx.translate(0,20);ctx.rotate(sacudida.giro);ctx.translate(0,-20)}
   ctx.rotate(comiendo>0?Math.sin(comiendo*10)*.055:0);
  }
- drawExpressiveSprite(dantaSprite);drawAccessory(datos.acc);ctx.restore()
+ drawExpressiveSprite(dantaSprite);drawAccessory(datos.acc);
+ if(sacudida)gotitas(sacudida.q);
+ ctx.restore()
+}
+// Gotas de agua que salen del lomo durante la sacudida; se dibujan encima, sin tocar la ilustración.
+function gotitas(q){
+ ctx.save();ctx.lineWidth=.6;ctx.strokeStyle=ART.ink;ctx.fillStyle='#a9dcf0';ctx.globalAlpha*=1-smoothstep(.55,1,q);
+ for(let i=0;i<7;i++){
+  const a=-Math.PI*(.12+.76*i/6),d=20+q*30+(i%2)*4,r=1.8*(1-q*.35);
+  const x=Math.cos(a)*d*1.35,y=-26+Math.sin(a)*d*.8+q*q*14;
+  ctx.beginPath();ctx.ellipse(x,y,r*.8,r,a+Math.PI/2,0,Math.PI*2);ctx.fill();ctx.stroke();
+ }
+ ctx.restore()
 }
 function frente(g){
  let home=!juega,h=home?H*.25:H*.082;
