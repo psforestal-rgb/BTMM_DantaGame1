@@ -3,7 +3,8 @@ function update(dt){
   if(gameOver)return;
   if(cine.active){tickCine(dt);return;} // durante la escena de capítulo el mundo queda detenido
   if(preview.active){tickPreview(dt);refreshTransientUi();return;} // y también mientras la cámara muestra el objetivo
-  playTime+=dt;tickHealth(dt);
+  if(tickIdle(dt))return; // nadie juega: se pausa y se guarda antes de que pase el tiempo de este cuadro
+ playTime+=dt;tickHealth(dt);
   if(gameOver)return;
   tickSceneLife(dt);
   updateDantaExpressions(dt);

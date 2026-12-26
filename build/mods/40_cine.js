@@ -42,7 +42,7 @@ function endCine(){
  particles.length=0;
  friendly.people=[];friendly.bus=null;friendly.car=null;friendly.danto=null;friendly.sloth=null;friendly.phase='idle';
  document.body.classList.remove('cine');cineUi.hidden=true;
- updateCamera(0,true);cacheUiRects();lastTime=0;needsRedraw=true;
+ updateCamera(0,true);cacheUiRects();lastTime=0;needsRedraw=true;idleT=0; // tras mirar la escena se vuelve a contar desde cero
  if(done)done();
 }
 // Corta la escena sin pasar de capítulo (por ejemplo, al reiniciar la partida desde el menú).

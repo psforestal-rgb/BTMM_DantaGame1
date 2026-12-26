@@ -30,6 +30,8 @@ También están en **Ajustes y ayuda → Versiones anteriores**.
 4. Muévete con la palanca táctil, arrastrando el paisaje, o con las flechas / WASD.
 5. Busca alimento, cruza la carretera con cuidado y avanza por los capítulos del Cerro.
 
+Si nadie toca la pantalla, el ratón ni el teclado durante 30 segundos de juego, la partida se pausa y se guarda sola; basta tocar **Continuar** para seguir. Mantener el dedo en la palanca o una flecha pulsada cuenta como juego activo.
+
 Para retomar la aventura, usa **Pausa → Guardar y salir** y luego **Continuar partida** en el mismo navegador y dispositivo. Si aparece un aviso de que la partida solo está en la pestaña, mantenla abierta hasta poder guardarla.
 
 ## Historial de versiones

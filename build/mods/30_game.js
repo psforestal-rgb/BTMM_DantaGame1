@@ -293,7 +293,7 @@ function resetRound(clearScore=false,fromChapter=1){
  runStats={crossings:0,seedsPlanted:0,acorns:0,banks:0,cleanEscapes:0,nearMisses:0,baths:0};damageInEncounter=false;
  comboCount=0;comboTimer=0;shake=0;hurtFlash=0;particles.length=0;banners.length=0;
  screenConfetti.length=0;bannerRect=null;toastPlaceT=scorePopUntil=0;document.querySelector('#scorePop').hidden=true;
- plantSeed.sfxT=-9;saveT=3;
+ plantSeed.sfxT=-9;saveT=3;idleT=0;
  lastBank=safelyOnSide(player.x,player.y,1)?1:(safelyOnSide(player.x,player.y,-1)?-1:0);
  mascotEl.classList.remove('dance');
  resetDantaExpressions();resetTraffic();resetEncounter();resetExtras();updateCamera(0,true);cacheUiRects();
@@ -419,3 +419,23 @@ function restoreRun(){
 }
 function tickAutosave(dt){saveT-=dt;if(saveT<=0){saveT=4;saveRun();}}
 window.addEventListener('pagehide',saveRun);
+
+// ===== Pausa por inactividad =====
+// Antes, con la pantalla encendida y sin que nadie tocara nada, la danta moría de hambre en unos
+// dos minutos y medio y la partida guardada se borraba. Ahora, si pasan IDLE_PAUSE_S segundos de juego sin
+// tocar la pantalla, el ratón ni el teclado, la partida se pausa y se guarda. Mantener el dedo en la palanca
+// o una flecha pulsada cuenta como juego activo. El reloj solo corre durante el juego: no cuenta la escena de
+// capítulo, la vista previa del objetivo, el mapa abierto ni la pausa.
+const IDLE_PAUSE_S=30;
+let idleT=0;
+function markActive(){idleT=0;}
+for(const type of ['pointerdown','pointermove','keydown','wheel','touchstart'])window.addEventListener(type,markActive,{capture:true,passive:true});
+// Devuelve true si acaba de pausar la partida.
+function tickIdle(dt){
+ if(stick.active||input.up||input.down||input.left||input.right){idleT=0;return false;}
+ idleT+=dt;
+ if(idleT<IDLE_PAUSE_S)return false;
+ idleT=0;pauseKind='idle';setPaused(true);
+ announce('Partida en pausa porque nadie jugó en un rato. Tu avance quedó guardado. Toca «Continuar» para seguir.');
+ return true;
+}

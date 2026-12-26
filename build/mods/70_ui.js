@@ -193,7 +193,7 @@ mapOverlay.addEventListener('click',ev=>{if(ev.target===mapOverlay)closeMap();})
 function setPaused(value){
  if(gameOver)return;
  if(value&&!mapOverlay.hidden)mapOverlay.hidden=true; // el menú de pausa reemplaza al mapa
- paused=value;lastTime=0;
+ paused=value;lastTime=0;idleT=0;
  motionButton.setAttribute('aria-pressed',String(paused));
  if(paused){bankRun();saveRun();refreshModal(intro?'intro':pauseKind);}else{intro=false;pauseKind='pause';closeModal();}
  if(gameReady)updateMission();
@@ -338,7 +338,7 @@ function refreshModal(kind){
   continueButton.textContent=bestChapter>CHAPTERS.length?'Seguir en vida libre':`Seguir en el capítulo ${bestChapter}`;
  }else{
   overlayTitle.textContent='Partida en pausa';
-  overlayText.textContent=gx(`${freeRoam?'Vida libre':`Capítulo ${chapter} · ${CHAPTERS[chapter-1].name}, paso ${chapStep+1} de ${CHAPTERS[chapter-1].steps.length}`}. Misión: ${currentMission()?currentMission().text:''}. ${saveFailed?'Toca «Guardar y salir» para intentarlo de nuevo.':'La partida se guarda sola. Para terminar por hoy, toca «Guardar y salir».'}`);
+  overlayText.textContent=gx(`${kind==='idle'?`Pausamos porque nadie jugó en ${IDLE_PAUSE_S} segundos. `:''}${freeRoam?'Vida libre':`Capítulo ${chapter} · ${CHAPTERS[chapter-1].name}, paso ${chapStep+1} de ${CHAPTERS[chapter-1].steps.length}`}. Misión: ${currentMission()?currentMission().text:''}. ${saveFailed?'Toca «Guardar y salir» para intentarlo de nuevo.':'La partida se guarda sola. Para terminar por hoy, toca «Guardar y salir».'}`);
   resumeButton.textContent='Continuar';
  }
  factCard.textContent='¿Sabías que…? '+FACTS[factIdx%FACTS.length];

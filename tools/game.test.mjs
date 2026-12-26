@@ -205,3 +205,53 @@ test('en Peques se respetan la protección entre golpes, el fin y el reinicio de
   run('restartGameButton.click(); refreshTransientUi()');
   assert.ok(run("chapter===3&&!gameOver&&healthState.value===5&&document.querySelector('#scorePop').hidden"));
 });
+
+test('sin tocar nada la partida se pausa y se guarda antes de que la danta muera de hambre', () => {
+  for (const kids of [false,true]) {
+    const {run, db} = game();
+    run(`kidsMode=${kids}; startFrom(1); healthState.sinceMeal=99`); // ya con hambre: el peor caso
+    const r = run(`(()=>{
+      let frames=0;
+      for(;frames<60*200&&!paused&&!gameOver;frames++)update(1/60); // como el bucle real: en pausa no se simula
+      return [frames,paused,gameOver,pauseKind,healthState.value>0,overlayText.textContent];
+    })()`);
+    const [frames, paused, over, kind, alive, text] = r;
+    assert.equal(over, false);
+    assert.equal(paused, true);
+    assert.equal(kind, 'idle');
+    assert.ok(alive);
+    // 30 s de juego más los segundos de la vista previa del objetivo, que no cuentan
+    assert.ok(frames >= 60*30 && frames < 60*45, String(frames));
+    assert.match(text, /nadie jugó en 30 segundos/);
+    const saved = JSON.parse(db.get('danta.run.v1'));
+    assert.equal(saved.chapter, 1);
+    assert.ok(saved.health > 0);
+    // al continuar se vuelve a la pausa normal y el reloj empieza de cero
+    run('setPaused(false)');
+    assert.equal(run('pauseKind'), 'pause');
+    assert.equal(run('idleT'), 0);
+  }
+});
+
+test('la palanca sostenida, una flecha o un toque cuentan como juego activo', () => {
+  const {run} = game();
+  run('startFrom(1); preview.active=false');
+  // palanca apoyada aunque el dedo no se mueva
+  run('stick.active=true; stick.ax=stick.ay=0; for(let i=0;i<60*40;i++)update(1/60)');
+  assert.equal(run('paused'), false);
+  run('stick.active=false; setSource(keyHeld,"right",true); for(let i=0;i<60*40;i++)update(1/60)');
+  assert.equal(run('paused'), false);
+  run('setSource(keyHeld,"right",false); for(let i=0;i<60*25;i++)update(1/60); markActive(); for(let i=0;i<60*25;i++)update(1/60)');
+  assert.equal(run('paused'), false);
+  run('for(let i=0;i<60*6;i++)update(1/60)');
+  assert.equal(run('paused'), true);
+  assert.equal(run('gameOver'), false);
+});
+
+test('mirar la escena de capítulo no cuenta como inactividad', () => {
+  const {run} = game();
+  run('startFrom(1); preview.active=false; for(let i=0;i<60*25;i++)update(1/60)');
+  run(`startCine('turistas',()=>{}); for(let i=0;i<60*20&&cine.active;i++)update(1/60)`);
+  assert.equal(run('paused'), false);
+  assert.ok(run('idleT<1'));
+});
