@@ -126,6 +126,16 @@ test('El arte registrado cumple el contrato y respeta los límites de peso y mem
  assert.deepEqual(r.errores,[]);
  assert.ok(r.inicial>0&&r.total>r.inicial)
 });
+test('La insignia Explorador del bosque conserva la transparencia y queda fuera de la precarga',()=>{
+ const {run}=cargar(),k='insigniaExploradorBosque';
+ const e=run(`recursos.entrada('${k}')`);
+ assert.ok(e);
+ assert.deepEqual([e.ancho,e.alto,...e.ancla],[256,256,.5,.5]);
+ assert.equal(run(`Object.keys(escenas).some(id=>recursos.clavesDe(id).has('${k}'))`),false);
+ const bytes=readFileSync(join(dir,e.src));
+ const tipo=bytes.toString('ascii',12,16);
+ assert.ok((tipo==='VP8X' && bytes[20]&0x10) || (tipo==='VP8L' && bytes[24]&0x10),'El parche conserva el canal alfa');
+});
 test('La danta y las guardaparques no se pueden reemplazar ni desde el registro',()=>{
  const env=cargar();
  env.run(`recursosArte.danta={src:'arte/comun/x.webp',ancho:4,alto:4};recursosArte.gp_2_rubia={src:'arte/comun/x.webp',ancho:4,alto:4}`);

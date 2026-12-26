@@ -15,7 +15,12 @@
      colibri:{src:'arte/cap1-despertar/colibri.webp',ancho:512,alto:256,ancla:[.5,.6],version:1,capitulos:['despertar'],
       fotogramas:{n:2,columnas:2,fps:15,bucle:true,reposo:0},sonido:'zumbido suave al acercarse'}
    Estas claves nunca se reemplazan: danta, gp_1_visera, gp_2_rubia, gp_3_rizada y gp_4_gorro. */
-const recursosArte={};
+const recursosArte={
+ // La libreta puede solicitarla con recursos.cargar al mostrar el premio.
+ // Sin precarga por capítulo mientras la recompensa esté en revisión.
+ insigniaExploradorBosque:{src:'arte/insignias/explorador-del-bosque.webp',
+  ancho:256,alto:256,ancla:[.5,.5],version:1,capitulos:[]}
+};
 
 /* escenas: la portada y cada capítulo, con el mismo id que su ruta en senderos.js.
      horizonte  fracción del alto de pantalla donde está la línea del horizonte
