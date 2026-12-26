@@ -195,29 +195,54 @@ function carretera(g){
  }
  const x=X(40);trazo(g,'M'+(x-29*S)+' '+a+' l'+9*S+' '+(-10*S)+' h'+40*S+' l'+9*S+' '+10*S+'Z','#37473d','#e9dcaa',3*S)
 }
+// El desnivel de la orilla depende de la posición, nunca del tiempo. Al parar se fija también la sombra.
+function nivelCharca(){
+ if(estado.ruta!==2)return 0;
+ return smoothstep(0,8,12-Math.hypot((estado.x-79)*.75,estado.y-84));
+}
 function danta(x,y,k,dir,comiendo=0){
- let sacudida=null;
+ const sacudida=sacudidaDanta(),imagen=spriteExpresivo(sacudida);
+ const {width:w,height:h}=dantaSprite;
  sombra(ctx,x,y-1,k*37);
  ctx.save();ctx.translate(x,y);ctx.scale(dir*k,k);ctx.translate(0,-16);
  if(!datos.reducir){
   // Quieta, la danta queda apoyada sobre su sombra; solo al caminar sube y baja con cada paso.
   ctx.translate(0,Math.sin(dantaGait.phase*2)*.75*dantaGait.weight);
-  sacudida=sacudidaDanta();
-  // La sacudida gira el dibujo entero alrededor de las patas, así los pies siguen sobre la sombra.
-  if(sacudida){ctx.translate(0,20);ctx.rotate(sacudida.giro);ctx.translate(0,-20)}
-  ctx.rotate(comiendo>0?Math.sin(comiendo*10)*.055:0);
+  if(comiendo>0&&!sacudida)ctx.rotate(Math.sin(comiendo*10)*.055);
  }
- drawExpressiveSprite(dantaSprite);drawAccessory(datos.acc);
- if(sacudida)gotitas(sacudida.q);
+ // El corte atraviesa las patas justo bajo el pañuelo. Solo gira la parte superior.
+ // Se usa la misma pose para ambos recortes, incluida la marcha si se sigue caminando.
+ const union=7;
+ if(sacudida){
+  ctx.save();ctx.beginPath();ctx.rect(-w,-h,2*w,h+union+1);ctx.clip();
+  ctx.translate(0,union);ctx.rotate(sacudida.giro);ctx.translate(0,-union);
+ }
+ ctx.drawImage(imagen,-w/2,-57,w,h);drawAccessory(datos.acc);
+ if(sacudida){
+  ctx.restore();
+  // La misma escala y el mismo origen evitan redondeos distintos en pantallas fraccionarias.
+  ctx.save();ctx.beginPath();ctx.rect(-w,union,2*w,h);ctx.clip();
+  ctx.drawImage(imagen,-w/2,-57,w,h);ctx.restore();
+  gotitas(sacudida.q);
+ }
  ctx.restore()
 }
-// Gotas de agua que salen del lomo durante la sacudida; se dibujan encima, sin tocar la ilustración.
+// Dos tandas de gotas. Cada una sale del lomo o de las orejas y sigue su propio arco.
+// Los valores son el instante de salida, el origen (x, y) y el impulso (x, y).
+const gotasDanta=[
+ [.08,-25,-31,-29,-51],[.10,-12,-36,-16,-67],[.13,4,-43,10,-59],[.16,25,-41,28,-46],
+ [.27,-29,-27,-32,-38],[.30,-6,-35,-6,-50],[.33,18,-39,39,-41]
+];
 function gotitas(q){
- ctx.save();ctx.lineWidth=.6;ctx.strokeStyle=ART.ink;ctx.fillStyle='#a9dcf0';ctx.globalAlpha*=1-smoothstep(.55,1,q);
- for(let i=0;i<7;i++){
-  const a=-Math.PI*(.12+.76*i/6),d=20+q*30+(i%2)*4,r=1.8*(1-q*.35);
-  const x=Math.cos(a)*d*1.35,y=-26+Math.sin(a)*d*.8+q*q*14;
-  ctx.beginPath();ctx.ellipse(x,y,r*.8,r,a+Math.PI/2,0,Math.PI*2);ctx.fill();ctx.stroke();
+ const alfa=ctx.globalAlpha;
+ ctx.save();ctx.lineWidth=.6;ctx.strokeStyle=ART.ink;ctx.fillStyle='#a9dcf0';
+ for(const [salida,x,y,vx,vy] of gotasDanta){
+  const u=(q-salida)/.63;
+  if(u<=0||u>=1)continue;
+  const r=1.8-.48*u;
+  ctx.globalAlpha=alfa*smoothstep(0,.09,u)*(1-smoothstep(.58,1,u));
+  ctx.beginPath();ctx.ellipse(x+vx*u,y+vy*u+58*u*u,r,r*.78,Math.atan2(vy+116*u,vx),0,Math.PI*2);
+  ctx.fill();ctx.stroke();
  }
  ctx.restore()
 }
@@ -364,10 +389,11 @@ function partida(){
  let tapir=()=>{
   let x=anim?X(40):px,y=anim?Y(68-39*fin):py,k=S*(ancho?1.01:.955)*(.94+estado.y*.0019);
   if(anim)ctx.globalAlpha=1-smoothstep(.02,.24,fin)+smoothstep(.78,.98,fin);
-  const enAgua=r===2&&Math.hypot((estado.x-79)*.75,estado.y-84)<12;
-  if(enAgua)y-=S*19;
+  const agua=nivelCharca();
+  y-=S*19*agua;
   danta(x,y,k,estado.dir,bocado);
-  if(enAgua){
+  if(agua){
+   ctx.globalAlpha*=agua;
    oval(ctx,x,y-3*S,37*S,6*S,'#67c8d0bc');anillo(x,y-4*S,S*43,S*7,'#c7f5ec',2*S)
   }
   ctx.globalAlpha=1

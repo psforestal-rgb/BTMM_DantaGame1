@@ -1,77 +1,134 @@
 // Huellas de Danta v9 · gestos, paso y accesorios del personaje original.
-const dantaFace={clock:0,seed:319871,blinkAt:0,blinkStart:-10,blinkLength:.25,doublePending:false,gestureAt:0,gestureStart:-10,gestureLength:1,kind:'ears',sign:1,ear:0,biteKind:"rush",chewStart:-10,chewLength:2.1,yawnAt:-99,shakeStart:-10,shakeLength:.95};
+const dantaFace={
+ clock:0,seed:(Math.random()*4294967296>>>0)||319871,
+ blinkAt:0,blinkStart:-10,blinkLength:.25,doublePending:false,
+ gestureAt:0,gestureStart:-10,gestureLength:1,kind:'',sign:1,ear:0,
+ chewStart:-10,chewLength:2.1,quietaDesde:0,yawnAt:-99,shakeStart:-10,shakeLength:.95
+};
 const faceFrames=new Map();
 let faceSource=null;
 function faceRandom(){let n=dantaFace.seed|0;n^=n<<13;n^=n>>>17;n^=n<<5;dantaFace.seed=n>>>0;return dantaFace.seed/4294967296;}
 function faceBetween(a,b){return a+(b-a)*faceRandom();}
 function resetDantaExpressions(){
  const f=dantaFace;dantaGait.phase=0;dantaGait.weight=0;
- f.clock=0;f.blinkStart=-10;f.gestureStart=-10;f.chewStart=-10;f.doublePending=false;f.yawnAt=-99;f.shakeStart=-10;
- f.blinkAt=faceBetween(1.3,3.3);f.gestureAt=faceBetween(2.4,5.5);
+ // El reloj y el último bostezo se conservan entre la portada, los ajustes y las rutas.
+ f.quietaDesde=f.clock;f.blinkStart=f.gestureStart=f.chewStart=f.shakeStart=-10;f.doublePending=false;
+ f.blinkAt=f.clock+faceBetween(1.3,2.6);f.gestureAt=f.clock+faceBetween(3,7);
+}
+const duracionesDanta={
+ ears:[.86,1.18],trunk:[1.18,1.65],tail:[.72,1.04],oreja:[.52,.65],
+ olfatear:[1.36,1.64],bostezo:[2.35,2.75]
+};
+const gestosEnMarcha=['ears','oreja','tail'];
+const gestosEnReposo=[...gestosEnMarcha,'trunk','olfatear'];
+function comiendoDanta(f){return bocado>0||f.clock<f.chewStart+.44+f.chewLength}
+function iniciarGestoDanta(kind){
+ const f=dantaFace;
+ if(!dantaMotionEnabled()||!player.alive||comiendoDanta(f)||f.clock<f.shakeStart+f.shakeLength||
+    f.clock<f.gestureStart+f.gestureLength||f.clock<f.blinkStart+f.blinkLength)return;
+ if(kind==='bostezo')f.yawnAt=f.clock;
+ f.kind=kind;f.sign=faceRandom()<.5?-1:1;f.ear=faceRandom()<.5?0:1;
+ f.gestureStart=f.clock;f.gestureLength=faceBetween(...duracionesDanta[kind]);
+ // Al menos tres segundos de descanso y como máximo siete entre inicios espontáneos.
+ f.gestureAt=f.clock+faceBetween(f.gestureLength+3,7);
+ f.blinkAt=Math.max(f.blinkAt,f.clock+f.gestureLength+faceBetween(.45,1.2));f.doublePending=false;
 }
 function updateDantaExpressions(dt){
- if(!player.alive)return;
+ if(!player.alive||!dantaMotionEnabled())return;
  const f=dantaFace;f.clock+=dt;
- if(f.clock>=f.blinkAt){
+ const caminando=player.vx!==0||player.vy!==0||dantaGait.weight>0;
+ const ocupada=comiendoDanta(f)||cruzando>0;
+ if(caminando||ocupada)f.quietaDesde=f.clock;
+ if(f.clock<f.shakeStart+f.shakeLength)return;
+ if(ocupada){
+  f.gestureStart=f.blinkStart=-10;f.doublePending=false;
+  f.gestureAt=Math.max(f.gestureAt,f.clock+3);f.blinkAt=Math.max(f.blinkAt,f.clock+.5);
+  return;
+ }
+ if(caminando&&f.kind==='bostezo')f.gestureStart=-10;
+ if(f.clock<f.gestureStart+f.gestureLength)return;
+ if(f.clock>=f.gestureAt){
+  if(f.clock-f.quietaDesde>=2&&f.clock-f.yawnAt>28&&faceRandom()<.18)iniciarGestoDanta('bostezo');
+  else{
+   // Sortear solo entre los posibles evita que caminar convierta muchos gestos en coletazos.
+   const opciones=(caminando?gestosEnMarcha:gestosEnReposo).filter(k=>k!==f.kind);
+   iniciarGestoDanta(opciones[Math.floor(faceRandom()*opciones.length)]);
+  }
+ }else if(f.clock>=f.blinkAt&&f.clock+.4<f.gestureAt){
   f.blinkStart=f.clock;f.blinkLength=faceBetween(.29,.36);
   const double=f.doublePending;f.doublePending=false;
   if(!double&&faceRandom()<.16){f.doublePending=true;f.blinkAt=f.clock+f.blinkLength+.15;}
   else f.blinkAt=f.clock+faceBetween(2.8,6.6);
  }
- if(f.clock>=f.gestureAt){
-  // Gestos de reposo, cada 3 a 7 segundos: las dos orejas, una sola oreja que se sacude, la trompa que se
-  // estira, la trompa que olfatea y la cola. El bostezo solo sale con la danta quieta, sin estar comiendo,
-  // y como mucho una vez cada 28 segundos.
-  const rapidez=Math.hypot(player.vx,player.vy);
-  let kind;
-  if(rapidez<8&&f.clock-f.yawnAt>28&&f.clock-f.chewStart>.44+f.chewLength+1.5&&faceRandom()<.22)kind='bostezo';
-  else{const r=faceRandom();kind=r<.18?'ears':r<.42?'oreja':r<.56?'trunk':r<.78?'olfatear':'tail'}
-  if((kind==='trunk'||kind==='olfatear')&&rapidez>25)kind='tail';
-  if(kind==='bostezo')f.yawnAt=f.clock;
-  f.kind=kind;f.sign=faceRandom()<.5?-1:1;f.ear=faceRandom()<.5?0:1;f.gestureStart=f.clock;
-  f.gestureLength=kind==='ears'?faceBetween(.85,1.15):kind==='oreja'?faceBetween(.5,.68):kind==='tail'?faceBetween(1.05,1.45):kind==='olfatear'?faceBetween(1.15,1.5):kind==='bostezo'?faceBetween(2.2,2.7):faceBetween(1.25,1.8);
-  f.gestureAt=f.clock+f.gestureLength+faceBetween(3.0,7.0);
- }
 }
-// Al salir de la charca la danta se sacude el agua, como hacen las dantas después del baño.
+// Una sola sacudida aunque se cruce el borde varias veces seguidas.
 function sacudirDanta(){
- if(!player.alive||!dantaMotionEnabled())return false;
- dantaFace.shakeStart=dantaFace.clock;return true;
+ const f=dantaFace;
+ if(!player.alive||!dantaMotionEnabled()||f.clock-f.shakeStart<1.6)return false;
+ f.gestureStart=f.blinkStart=-10;f.doublePending=false;f.shakeStart=f.clock;
+ f.shakeLength=faceBetween(.88,.98);
+ f.gestureAt=f.clock+f.shakeLength+faceBetween(3,6);f.blinkAt=f.clock+f.shakeLength+faceBetween(.4,1.4);
+ return true;
 }
-// Giro de la sacudida en radianes, alrededor de las patas; null fuera de la sacudida.
 function sacudidaDanta(){
  const f=dantaFace,q=(f.clock-f.shakeStart)/f.shakeLength;
  if(!(q>=0&&q<1)||!dantaMotionEnabled()||!player.alive)return null;
- return {giro:Math.sin(q*Math.PI*8)*(1-q)*.065,q};
+ // Arranque breve, oscilaciones cada vez más lentas y orejas que siguen al lomo con retraso.
+ const fase=2*Math.PI*(4.8*q-1.05*q*q),fuerza=smoothstep(0,.12,q)*(1-smoothstep(.18,.96,q));
+ return {giro:.038*fuerza*Math.sin(fase),orejas:.9*fuerza*Math.sin(fase-.85),q};
 }
-function expressionAmounts(){
- if(!dantaMotionEnabled()||!player.alive)return {blink:0,move:0,chew:0,bite:0,intake:0,kind:'ears'};
+// Cada impulso sale y llega con velocidad cero. La subida y la vuelta pueden durar distinto.
+function impulso(p,inicio,pico,fin){
+ if(p<=inicio||p>=fin)return 0;
+ return p<pico?smoothstep(inicio,pico,p):1-smoothstep(pico,fin,p);
+}
+function expressionAmounts(sacudida=sacudidaDanta()){
+ if(!dantaMotionEnabled()||!player.alive)return {blink:0,move:0,chew:0,bite:0,intake:-1,kind:'ears'};
  const f=dantaFace,b=(f.clock-f.blinkStart)/f.blinkLength,p=(f.clock-f.gestureStart)/f.gestureLength;
- let blink=0,move=0,kind=f.kind,yawn=0;
- if(b>=0&&b<1){if(b<.37)blink=Math.sin(b/.37*Math.PI/2);else if(b<.53)blink=1;else blink=Math.cos((b-.53)/.47*Math.PI/2);}
- if(p>=0&&p<1){
-  const envelope=Math.sin(Math.PI*p);
-  if(f.kind==='oreja'){
-   // Una sola oreja se sacude dos veces, rápido, como espantando una mosca.
-   kind='oreja'+f.ear;move=Math.sin(4*Math.PI*p)*Math.min(1,(1-p)*1.6);
-  }else if(f.kind==='olfatear'){
-   // La trompa se adelanta un poco y olfatea con cinco tirones cortos.
-   kind='trompa';move=-envelope*(.42+.3*Math.sin(10*Math.PI*p));
-  }else if(f.kind==='bostezo'){
-   // Bostezo: la trompa se levanta, la boca se abre despacio y los ojos se cierran.
-   yawn=p<.32?smoothstep(0,.32,p):p<.7?1:1-smoothstep(.7,1,p);
-   kind='trompa';move=-.8*yawn;
-  }else move=f.sign*(f.kind==='trunk'?envelope*envelope:envelope*Math.sin(Math.PI*(f.kind==='ears'?3:2)*p));
- }
- const s=sacudidaDanta();
- if(s){kind='ears';move=Math.sin(s.q*Math.PI*8)*(1-s.q*.6)}
+ let blink=0,move=0,kind=f.kind,bite=0;
+ if(sacudida)return {blink,move:sacudida.orejas,chew:0,bite,intake:-1,kind:'ears'};
  const elapsed=f.clock-f.chewStart;
  const intake=elapsed>=0&&elapsed<.44?elapsed/.44:-1;
- const bite=intake>=0?Math.sin(Math.PI*intake):yawn?Math.round(yawn*.95*24)/24:0;
- if(yawn)blink=Math.max(blink,smoothstep(.35,1,yawn));
  const chewPhase=(elapsed-.44)/f.chewLength;
  let chew=0;
- if(chewPhase>=0&&chewPhase<1){const envelope=Math.min(1,chewPhase/.12,(1-chewPhase)/.2);chew=envelope*(.70+.30*Math.sin(chewPhase*Math.PI*8));}
+ if(intake>=0)bite=Math.sin(Math.PI*intake);
+ else if(chewPhase>=0&&chewPhase<1){
+  const envelope=Math.min(1,chewPhase/.12,(1-chewPhase)/.2);
+  chew=envelope*(.70+.30*Math.sin(chewPhase*Math.PI*8));
+ }else if(p>=0&&p<1){
+  switch(kind){
+   case 'ears':
+    // Orientar, escuchar un instante y soltar.
+    move=f.sign*(.8*(smoothstep(0,.26,p)-smoothstep(.38,.79,p))-.13*impulso(p,.79,.87,1));
+    break;
+   case 'trunk':
+    move=f.sign*.92*(smoothstep(0,.43,p)-smoothstep(.52,1,p));
+    break;
+   case 'tail':
+    move=f.sign*(.68*impulso(p,0,.22,.5)-.32*impulso(p,.5,.67,1));
+    break;
+   case 'oreja':
+    kind='oreja'+f.ear;
+    move=f.sign*(.69*impulso(p,0,.13,.41)+.5*impulso(p,.46,.56,1));
+    break;
+   case 'olfatear':
+    // Cinco tirones irregulares sobre la trompa ya adelantada, sin retraerla entre ellos.
+    kind='trompa';
+    move=-.31*(smoothstep(0,.14,p)-smoothstep(.84,1,p))
+         -.44*impulso(p,.14,.19,.27)-.33*impulso(p,.27,.32,.39)-.51*impulso(p,.39,.45,.55)
+         -.4*impulso(p,.56,.61,.69)-.31*impulso(p,.69,.75,.84);
+    break;
+   case 'bostezo':
+    // Primero sube la trompa, luego se abre la boca y al final se cierran los ojos.
+    kind='trompa';
+    move=-.84*(smoothstep(0,.38,p)-smoothstep(.59,1,p));
+    bite=Math.round(23*(smoothstep(.09,.49,p)-smoothstep(.6,.91,p)))/24;
+    blink=smoothstep(.18,.39,p)-smoothstep(.7,.92,p);
+    break;
+  }
+ }else if(b>=0&&b<1){
+  if(b<.37)blink=Math.sin(b/.37*Math.PI/2);else if(b<.53)blink=1;else blink=Math.cos((b-.53)/.47*Math.PI/2);
+ }
  return {blink,move,chew,bite,intake,kind};
 }
 // Deformación local del sprite en canvas. El cuerpo y el pañuelo permanecen estables.
@@ -282,15 +339,15 @@ function clavePose(pose){
  const paso=gestureMode==='off'||!player.alive?'-':Math.round(dantaGait.weight*4)?Math.round(dantaGait.phase/(Math.PI*2)*24)%24+':'+Math.round(dantaGait.weight*4):'0';
  return [cara,paso,pose.chew>0?nivel(pose.chew):'-',pose.bite>0?pose.bite:'-',pose.blink>0?nivel(pose.blink):'-'].join('|');
 }
-function drawExpressiveSprite(im){
- const pose=expressionAmounts(),source=dantaSprite.canvas;
+function spriteExpresivo(sacudida){
+ const pose=expressionAmounts(sacudida),source=dantaSprite.canvas;
  if(!dantaComposite){dantaComposite=document.createElement('canvas');dantaComposite.width=source.width;dantaComposite.height=source.height;claveCompuesta='';}
  const clave=clavePose(pose);
  if(clave!==claveCompuesta){
   claveCompuesta=clave;
   componerDanta(dantaComposite.getContext('2d'),pose,source);
  }
- ctx.drawImage(dantaComposite,-im.width/2,-57,im.width,im.height);
+ return dantaComposite;
 }
 function componerDanta(g,pose,source){
  copiarZona(g,getFaceFrame(pose.kind,pose.move),0,0,source.width,source.height);
@@ -302,8 +359,9 @@ function componerDanta(g,pose,source){
   copiarZona(g,frame,x,y,w,h);
  }
  if(pose.bite>0){
-  // Local mouth opening over the existing smile; the original sprite is untouched.
+  // Al bostezar, centrar la misma boca sobre la sonrisa y bajarla un poco al abrir.
   g.save();g.scale(source.width/1450,source.height/1085);
+  if(pose.intake<0)g.translate(-42,-22+7*pose.bite);
   g.beginPath();g.ellipse(1080,663,47,12+35*pose.bite,-.18,0,Math.PI*2);
   g.fillStyle='#503d50';g.fill();g.strokeStyle='#4d4055';g.lineWidth=7;g.stroke();
   g.beginPath();g.ellipse(1080,678,27,8*pose.bite,-.18,0,Math.PI*2);

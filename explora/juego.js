@@ -124,7 +124,8 @@ function nivel(peques){datos.peques=peques;guardar();menuInicio();if(juega)actua
 function olfato(){
  if(!actual()||cruzando||espera>0)return;
  prepararSonido();efecto('pista');pistaT=datos.peques?8:5;inactivo=0;avisado=true;
- dantaFace.kind='trunk';dantaFace.sign=1;dantaFace.gestureLength=1.5;dantaFace.gestureStart=dantaFace.clock;
+ // La pista siempre se entrega. Solo se anima si no interrumpe otro gesto.
+ iniciarGestoDanta('olfatear');
  aviso(actual()[3],pistaT,true)
 }
 function cerca(o){
@@ -252,8 +253,8 @@ function caminar(dt){
  if(Math.abs(dx)>.1)estado.dir=Math.sign(dx);
  player.vx=dx/dt;player.vy=dy/dt;updateDantaGait(dt,dx/S,dy/S);
  // Misma charca que dibuja paisaje.js: al salir del agua, la danta se sacude y suena el agua.
- const mojada=estado.ruta===2&&Math.hypot((estado.x-79)*.75,estado.y-84)<12;
- if(enAguaAntes&&!mojada&&sacudirDanta())efecto('agua');
+ const mojada=nivelCharca()>0;
+ if(enAguaAntes&&!mojada&&sacudirDanta()){bocado=0;efecto('agua')}
  enAguaAntes=mojada;
  const mov=Math.hypot(dx,dy);
  if(mov>.1){
@@ -273,8 +274,12 @@ function caminar(dt){
 }
 function avanzar(dt){
  if(panel.open)return;
- tiempo+=dt;updateDantaExpressions(dt);
- if(!juega)return;
+ tiempo+=dt;
+ if(juega)avanzarPartida(dt);
+ // Usar la velocidad y el bocado de este mismo paso, incluso al arrancar con la palanca.
+ updateDantaExpressions(dt);
+}
+function avanzarPartida(dt){
  if(libre)tiempoLibre+=dt;
  for(let h of huellas)h.vida-=dt*.7;
  huellas=huellas.filter(h=>h.vida>0);bocado=Math.max(0,bocado-dt);
