@@ -11,13 +11,13 @@ function leer(){
   if(Number.isSafeInteger(raw.libres)&&raw.libres>0)datos.libres=raw.libres;
   if(typeof raw.acc==='string'&&Object.hasOwn(ACC_PLACE,raw.acc))datos.acc=raw.acc;
   for(let key of ['album','hechas','recuerdo']){
-   if(Array.isArray(raw[key]))datos[key]=Array.from(new Set(raw[key].filter(k=>key==='hechas'?Number.isInteger(k)&&k>=0&&k<6:typeof k==='string'&&Object.hasOwn(fichas,k))))
+   if(Array.isArray(raw[key]))datos[key]=Array.from(new Set(raw[key].filter(k=>key==='hechas'?Number.isInteger(k)&&k>=0&&k<rutas.length:typeof k==='string'&&Object.hasOwn(fichas,k))))
   }
   if(Array.isArray(raw.sellos))datos.sellos=[...new Set(raw.sellos.filter(id=>typeof id==='string'&&esGuarda(id)))];
   let p=raw.partida;
   if(p&&Number.isInteger(p.ruta)&&p.ruta>=0&&p.ruta<rutas.length&&Number.isInteger(p.paso)&&p.paso>=0&&p.paso<=3&&Number.isFinite(p.x)&&Number.isFinite(p.y)){
-   datos.partida={ruta:p.ruta,paso:p.paso,dir:p.dir===-1?-1:1,x:clamp(p.x,2,98),y:clamp(p.y,0,98),cruzo:p.ruta===3&&p.paso>=2};
-   if(p.ruta===3)datos.partida.y=p.paso>=2?Math.min(32,p.y):Math.max(63,p.y)
+   datos.partida={ruta:p.ruta,paso:p.paso,dir:p.dir===-1?-1:1,x:clamp(p.x,2,98),y:clamp(p.y,0,98),cruzo:rasgo('via',p.ruta)&&p.paso>=2};
+   if(rasgo('via',p.ruta))datos.partida.y=p.paso>=2?Math.min(32,p.y):Math.max(63,p.y)
   }
  }catch{sinGuardar=true}
 }
@@ -27,7 +27,7 @@ let tiempoLibre=0,pendiente=0,espera=0,inactivo=0,avisado=false,libreId=null,fin
 let huellas=[],distPie=0,pie=1,enfocar=false,arrastre=null,pausaAuto=false;
 const teclas=new Set(),panel=$('panel');
 const fase=()=>rutas[estado.ruta];
-const enRiesgo=()=>juega&&!libre&&estado.ruta===1&&estado.paso===2&&datos.encuentro&&!datos.peques;
+const enRiesgo=()=>juega&&!libre&&rasgo('cazador')&&estado.paso===2&&datos.encuentro&&!datos.peques;
 function guardar(){
  if(juega&&!libre)datos.partida={...estado};
  try{localStorage.setItem(KEY,JSON.stringify(datos));sinGuardar=false}catch{sinGuardar=true}
@@ -37,10 +37,10 @@ function ganar(id){
  datos.album.push(id);guardar();premioT=1.2;return true
 }
 function opcionesLibres(excluir){
- return objetos().filter(o=>o.id!==excluir&&o.base[5]&&o.id!=='tunel'&&o.id!=='par'&&(estado.ruta!==3||(estado.cruzo?o.base[3]<36:o.base[3]>59)))
+ return objetos().filter(o=>o.id!==excluir&&o.base[5]&&o.id!=='tunel'&&o.id!=='par'&&(!rasgo('via')||(estado.cruzo?o.base[3]<36:o.base[3]>59)))
 }
 function retoLibre(){
- if(estado.ruta===3){libreId=estado.cruzo?'canas':'tunel';return}
+ if(rasgo('via')){libreId=estado.cruzo?'canas':'tunel';return}
  const lista=opcionesLibres(libreId);
  libreId=lista[Math.floor(Math.random()*lista.length)]?.id||fase().objetos[0][0]
 }
@@ -169,7 +169,7 @@ function ir(px,py,tocar){
  }
  let x=clamp((px-rect.x)/rect.w*100,3,97),y=clamp((py-rect.y)/rect.h*100,1,98);
  if(o){x=o.base[2];y=o.base[3]}
- if(estado.ruta===3){
+ if(rasgo('via')){
   if(o?.id==='tunel'&&libre&&estado.cruzo){regresarPorPaso();return}
   if((!estado.cruzo&&y<61)||(estado.cruzo&&y>34)){
    if(tocar)aviso(estado.cruzo?'Ya estás del lado del páramo.':'La calle es peligrosa. Quedate en el bosque y buscá el paso.',4.2);
@@ -180,7 +180,7 @@ function ir(px,py,tocar){
  if(estado.ruta===0&&!estado.paso&&pendiente>0&&!pistaT)aviso()
 }
 function evitarVía(y){
- if(estado.ruta!==3)return clamp(y,0,99);
+ if(!rasgo('via'))return clamp(y,0,99);
  return estado.cruzo?clamp(y,0,33):clamp(y,62,99)
 }
 function llegada(o){
@@ -199,7 +199,7 @@ function llegada(o){
    ganar(o.base[5]);aviso(fichas[o.base[5]][0]+' · '+fichas[o.base[5]][2],5.3);return
   }
   const alternativa={arbusto:'Este arbusto tiene ramas y hojas pequeñas.',hojas:'Mirá las hojas divididas. A esta dalia le faltan las flores.',bayas:'Son frutos, pero no tienen cúpula.',roseta:'Las hojas de la puya salen de un mismo centro.',bambu:'Son cañas con nudos. Buscá otra forma.',dalia2:'¡Esta tiene un botón cerrado! Buscá la de tres flores.',paso:'Primero esperá en un lugar alejado del tráfico.'};
-  if(estado.ruta===0&&p[0]==='otra'&&id==='flor'){aviso('¡Esa ya la viste! Buscá su compañera.');return}
+  if(rasgo('colibri')&&p[0]==='otra'&&id==='flor'){aviso('¡Esa ya la viste! Buscá su compañera.');return}
   aviso(alternativa[o.k]||'Mirá bien la pista. Podés tocar la nariz para olfatear.',3.5);return
  }
  acertar(o)
@@ -207,15 +207,14 @@ function llegada(o){
 function acertar(o){
  const paso=actual();
  if(!paso)return;
- const r=estado.ruta;
  let obtenido=ganar(o.base[5]);premioT=1.2;efecto(o.id==='poza'?'agua':o.id==='otra'?'ave':'acierto');
- if(r===3&&o.id==='canas'){bocado=1.2;dantaFace.chewStart=dantaFace.clock;ganar('danta')}
- if(r===4&&o.id==='viaje')florecer=datos.reducir?0:1.4;
+ if(rasgo('via')&&o.id==='canas'){bocado=1.2;dantaFace.chewStart=dantaFace.clock;ganar('danta')}
+ if(rasgo('germinar')&&o.id==='viaje')florecer=datos.reducir?0:1.4;
  if(o.id==='poza')bocado=1.2;
  pistaT=0;avisado=false;inactivo=0;
  if(libre){
   datos.libres++;finLibre=1.5;
-  if(r===3&&o.id==='canas')libreId='par';else if(r===3&&o.id==='par')libreId='canas';else retoLibre();
+  if(rasgo('via')&&o.id==='canas')libreId='par';else if(rasgo('via')&&o.id==='par')libreId='canas';else retoLibre();
   if(o.id==='tunel')ganar('danta');
   espera=.4;aviso((obtenido?'¡Lámina nueva! ':'')+fichas[o.base[5]][0],2.6);actualizarMeta()
  }else{
@@ -235,7 +234,7 @@ function caminar(dt){
  let vy=Number(teclas.has('ArrowDown')||teclas.has('s'))-Number(teclas.has('ArrowUp')||teclas.has('w'));
  if(mando.dedo!==null){
   destino=null;dx=mando.x*paso;dy=mando.y*paso;
-  if(estado.ruta===3&&libre&&estado.cruzo&&estado.y>=32&&Math.abs(estado.x-40)<5&&mando.y>.45){
+  if(rasgo('via')&&libre&&estado.cruzo&&estado.y>=32&&Math.abs(estado.x-40)<5&&mando.y>.45){
    regresarPorPaso();return
   }
  }else if(vx||vy){destino=null;const d=Math.hypot(vx,vy);dx=vx/d*paso;dy=vy/d*paso}

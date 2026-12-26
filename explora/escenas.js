@@ -1,0 +1,86 @@
+/* Escenas de Explora el Cerro: registro de arte y capas de cada capítulo.
+   Este archivo es el punto de entrada del arte. Las reglas completas están en docs/contrato-arte.md.
+
+   recursosArte: cada clave es un recurso gráfico. Una clave igual a la de un dibujo provisional
+   (por ejemplo 'oak1' o 'puya') lo reemplaza en todo el juego. Campos:
+     src        ruta del archivo relativa a explora/, en WebP
+     ancho,alto tamaño real del archivo en píxeles (la prueba tools/arte.test.mjs lo comprueba)
+     ancla      [fracción del ancho, fracción del alto] del punto que se apoya en el suelo; por defecto [.5,1]
+     version    número que se sube cada vez que cambia el archivo
+     capitulos  ids de los capítulos que lo usan (sin este campo se considera común)
+     fotogramas {n,columnas,fps,bucle,reposo} si es una hoja de fotogramas de celdas iguales
+     sonido     nota breve si el recurso necesita un sonido nuevo
+   Ejemplo, sin activar:
+     oak1:{src:'arte/comun/roble-1.webp',ancho:576,alto:540,ancla:[.5,.98],version:1}
+     colibri:{src:'arte/cap1-despertar/colibri.webp',ancho:512,alto:256,ancla:[.5,.6],version:1,capitulos:['despertar'],
+      fotogramas:{n:2,columnas:2,fps:15,bucle:true,reposo:0},sonido:'zumbido suave al acercarse'}
+   Estas claves nunca se reemplazan: danta, gp_1_visera, gp_2_rubia, gp_3_rizada y gp_4_gorro. */
+const recursosArte={};
+
+/* escenas: la portada y cada capítulo, con el mismo id que su ruta en senderos.js.
+     horizonte  fracción del alto de pantalla donde está la línea del horizonte
+     semilla    número fijo para que lo disperso quede siempre en el mismo lugar
+     paleta     seis colores de la escena provisional: cielo alto, cielo bajo y cuatro verdes del suelo
+     capas      de atrás hacia adelante según z. z<100 detrás de los objetos y la danta, z>=200 delante.
+   Cada capa tiene id, z y tipo (cielo, banda, textura, dispersos, zona o pantalla), y además src (clave de
+   recursosArte), provisional (nombre de una capa dibujada por código en paisaje.js) o ambos: el recurso se usa
+   cuando está cargado y lo provisional mientras tanto. dinamica:true la dibuja en cada cuadro (máximo tres).
+   Ejemplos por tipo, sin activar:
+     {id:'cielo',z:0,tipo:'cielo',src:'cielo-turbera',foco:[.5,1]}
+     {id:'lejania',z:30,tipo:'banda',src:'montanas-turbera',alto:.16,altoMinS:70,lineaHorizonte:500,dy:.06,repetir:true}
+     {id:'suelo',z:60,tipo:'textura',src:'pasto-512',franja:[.245,1],opacidad:.35,degradado:['#b4d983','#7ab875','#438766']}
+     {id:'flores',z:80,tipo:'dispersos',claves:['flor-a','flor-b'],cantidad:40,franja:[.3,1],altoS:[6,14],reflejar:true,semilla:11}
+     {id:'charca',z:90,tipo:'zona',src:'charca',x:17,y:10,ancla:[.5,.5],altoS:90}
+     {id:'sol',z:10,tipo:'pantalla',src:'sol',x:.74,y:.19,ancla:[.5,.5],alto:.15,vertical:{x:.7,y:.17}}
+     {id:'niebla',z:200,tipo:'banda',src:'niebla',alto:.1,dy:.08,repetir:true,dinamica:true,deriva:6,opacidad:.3} */
+const capasComunes=[
+ {id:'cielo',z:0,tipo:'cielo',provisional:'cielo'},
+ {id:'astro',z:10,tipo:'pantalla',provisional:'astro'},
+ {id:'nubes',z:20,tipo:'banda',provisional:'nubes'},
+ {id:'lejania',z:30,tipo:'banda',provisional:'lejania'},
+ {id:'cerros',z:40,tipo:'banda',provisional:'cerros'}
+];
+// Capas provisionales de un capítulo. Las opciones reproducen la escena publicada sin cambiar un píxel.
+function escenaProvisional({arboleda='robles',marco='helechos',marcoAncho=true,camino={},extra=[],niebla=null}={}){
+ const capas=[...capasComunes,
+  {id:'arboleda',z:50,tipo:'dispersos',provisional:'arboleda',especie:arboleda},
+  {id:'bruma',z:55,tipo:'pantalla',provisional:'bruma'},
+  {id:'camino',z:70,tipo:'pantalla',provisional:'camino',...camino},
+  {id:'pradera',z:80,tipo:'dispersos',provisional:'pradera'},
+  ...extra,
+  {id:'marco',z:95,tipo:'dispersos',provisional:'marco',especie:marco,omitir:camino.via?[.31,.66]:null}];
+ if(marcoAncho)capas.push({id:'marcoAncho',z:96,tipo:'pantalla',provisional:'marcoAncho'});
+ if(niebla)capas.push({id:'niebla',z:200,tipo:'banda',provisional:'niebla',dinamica:true,...niebla});
+ capas.push({id:'motas',z:210,tipo:'pantalla',provisional:'motas',dinamica:true});
+ capas.push({id:'primerPlano',z:220,tipo:'pantalla',provisional:'primerPlano'});
+ return capas
+}
+const escenas={
+ portada:{horizonte:.5,semilla:97,paleta:['#8acfdc','#fff6c7','#b4d983','#7ab875','#438766','#42866b'],capas:[
+  ...capasComunes,
+  {id:'arboleda',z:50,tipo:'dispersos',provisional:'arboleda',especie:'robles'},
+  {id:'bruma',z:55,tipo:'pantalla',provisional:'bruma'},
+  {id:'camino',z:70,tipo:'pantalla',provisional:'camino',fase:0},
+  {id:'pradera',z:80,tipo:'dispersos',provisional:'pradera'},
+  {id:'bosque',z:90,tipo:'pantalla',provisional:'portadaBosque'},
+  {id:'flora',z:91,tipo:'pantalla',provisional:'portadaFlora'},
+  {id:'motas',z:210,tipo:'pantalla',provisional:'motas',dinamica:true},
+  {id:'primerPlano',z:220,tipo:'pantalla',provisional:'primerPlano'}]},
+ despertar:{horizonte:.245,semilla:97,paleta:['#8acfdc','#fff6c7','#b4d983','#7ab875','#438766','#42866b'],
+  capas:escenaProvisional({camino:{fase:0}})},
+ robledal:{horizonte:.245,semilla:98,paleta:['#79bebb','#f9f1be','#a0c779','#5d9e75','#2a6c59','#306855'],
+  capas:escenaProvisional({marco:'robles',camino:{fase:1}})},
+ turbera:{horizonte:.245,semilla:99,paleta:['#97c6d8','#ffedc5','#c0d185','#81ab80','#578271','#3e7963'],
+  capas:escenaProvisional({camino:{fase:2},niebla:{opacidad:.22},
+   extra:[{id:'charca',z:90,tipo:'zona',provisional:'charca',x:17,y:10,rx:.236,ry:.2}]})},
+ paramo:{horizonte:.245,semilla:100,paleta:['#8fc2dc','#fce5bb','#c6d975','#93b86b','#668e74','#45745d'],
+  capas:escenaProvisional({arboleda:'bambu',marco:'bambu',marcoAncho:false,camino:{fase:3,via:true},
+   extra:[{id:'carretera',z:90,tipo:'zona',provisional:'carretera'}]})},
+ jardinera:{horizonte:.245,semilla:101,paleta:['#a29ccc','#ffe2ba','#bac877','#759e73','#597967','#346555'],
+  capas:escenaProvisional({marco:'robles',camino:{fase:4}})},
+ cumbre:{horizonte:.245,semilla:102,paleta:['#aeabd8','#ffdfad','#d2d882','#8aba76','#65856e','#447763'],
+  capas:escenaProvisional({arboleda:'bambu',marco:'bambu',marcoAncho:false,camino:{fase:5},niebla:{opacidad:.32,opacidadFinal:.09}})},
+ // Capítulo 7 provisional: tema por definir. Atardecer entre robles al volver a la cabaña.
+ regreso:{horizonte:.245,semilla:103,paleta:['#9fb6d6','#ffe4b0','#c3d27e','#86b173','#5f8a6f','#3f725b'],
+  capas:escenaProvisional({marco:'robles',camino:{fase:6}})}
+};

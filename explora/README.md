@@ -9,7 +9,7 @@ Explora es la edición principal de Huellas de Danta. La portada usa los recurso
 - Elegí Peques (5 a 7 años) o Grandes (8 en adelante) y tocá Jugar. Continuar recupera el punto de la aventura que guardó este navegador.
 - Arrastrá la palanca en cualquier dirección y soltala para parar. Cuanto más la alejás del centro, más rápido camina la danta. En Ajustes y ayuda, elegí Izquierda, Derecha o Tocar. Esta última opción permite tocar o arrastrar el paisaje para caminar. La elección se guarda en el navegador. También podés usar las flechas o WASD. Con H obtenés una pista. Con espacio observás el elemento cercano. B abre el álbum y P abre la pausa.
 - Usá el hocico para olfatear o los binoculares para observar de cerca. Podés descubrir animales opcionales y obtener las 21 láminas en ambos niveles.
-- Los seis capítulos tienen tres objetivos de observación o exploración y una decisión final con explicación y reintento. Rutas permite saltar a otro capítulo. Vida libre conserva el punto de la aventura.
+- Los siete capítulos tienen tres objetivos de observación o exploración y una decisión final con explicación y reintento. El séptimo, De regreso, es provisional: repasa plantas ya vistas mientras se define su tema. Rutas permite saltar a otro capítulo. Vida libre conserva el punto de la aventura.
 - Jugá con fotografías reales desde el álbum, incluso si todavía no has completado las láminas.
 - Las guardaparques tienen cuatro retos opcionales. Sus sellos se guardan aparte de las 21 láminas. Tocá a cada una para repetir su gesto o activá Reducir el movimiento para ver las poses fijas.
 - Ajustes permite cambiar los efectos de sonido, activar la lectura de pistas si el navegador la admite, reducir el movimiento, personalizar la danta y en Grandes activar el encuentro opcional con el cazador y el perro.
@@ -31,6 +31,10 @@ Al salir de la charca de La turbera se sacude el agua. El cuerpo gira sobre las 
 
 El módulo plantas.js contiene los dibujos botánicos de esta edición. Las ocho fotografías incluyen autor, enlace de origen y licencia en senderos.js. Los créditos están visibles en Ajustes y ayuda, en las fichas y en los retos. La figura 1A se extrajo del artículo de Cruz-Laufer, Mardones y Piepenbring con su flecha original. Las fotografías conservan sus propias licencias. El texto de la licencia de Fredoka está en fredoka-OFL.txt.
 
+## Escenas y arte intercambiable
+
+Cada capítulo y la portada se dibujan por capas definidas en escenas.js. Mientras no haya arte definitivo, cada capa usa su versión provisional dibujada por código en paisaje.js, que reproduce píxel por píxel la escena publicada. Un recurso registrado en recursosArte reemplaza al provisional con la misma clave, y recursos.js lo descarga una vez, lo guarda en la caché del navegador con su versión y lo libera al cambiar de capítulo. La danta y las guardaparques no se pueden reemplazar. Los detalles están en docs/contrato-arte.md y docs/arquitectura-capitulos.md.
+
 ## Ejecución y pruebas
 
 Es una aplicación web estática sin compilación. Desde la raíz del repositorio, para probar esta edición en un servidor local, ejecutá lo siguiente.
@@ -45,4 +49,4 @@ Abrí http://localhost:8080/. Los archivos se sirven juntos y las fotos se carga
 node --test tools/explora.test.mjs
 ```
 
-Las pruebas automatizadas de lógica usan Node sin paquetes adicionales. Simulan desplazamiento y selección en ambos niveles, cuatro tamaños de pantalla, los 18 objetivos, fin de capítulos, el álbum completo, Vida libre, guardado y restauración, almacenamiento bloqueado, paso de fauna y archivos fotográficos. No sustituyen pruebas con familias. Las comprobaciones de la palanca incluyen la orientación, la cancelación, el cambio de lado y los 18 objetivos. La publicación principal es la raíz de GitHub Pages.
+Las pruebas automatizadas de lógica usan Node sin paquetes adicionales. Simulan desplazamiento y selección en ambos niveles, cuatro tamaños de pantalla, los 21 objetivos, fin de capítulos, el álbum completo, Vida libre, guardado y restauración, almacenamiento bloqueado, paso de fauna y archivos fotográficos. No sustituyen pruebas con familias. Las comprobaciones de la palanca incluyen la orientación, la cancelación, el cambio de lado y los 21 objetivos. tools/arte.test.mjs revisa que el arte registrado en escenas.js cumpla docs/contrato-arte.md. La publicación principal es la raíz de GitHub Pages.

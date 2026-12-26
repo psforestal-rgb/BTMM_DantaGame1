@@ -69,11 +69,11 @@ function pausar(){
 }
 function mapa(volver=cerrar){
  abrir('Rutas del Cerro',volver,'mapa');
- parrafo(datos.hechas.length+' de 6 capítulos completados. Elegí el lugar que querés recorrer.','meta');
+ parrafo(datos.hechas.length+' de '+rutas.length+' capítulos completados. Elegí el lugar que querés recorrer.','meta');
  const lista=nodo('div','lista dos');
  rutas.forEach((r,i)=>{
   let b=boton('',()=>elegirRuta(i,()=>mapa(volver)),'ficha',lista);galeria(r.arte,'',b);
-  nodo('span','',r.nombre,b);nodo('small','',datos.hechas.includes(i)?'Completado':datos.partida?.ruta===i?'En marcha':'Capítulo '+(i+1),b)
+  nodo('span','',r.nombre,b);nodo('small','',datos.hechas.includes(i)?'Completado':datos.partida?.ruta===i?'En marcha':'Capítulo '+(i+1)+(r.provisional?' · provisional':''),b)
  });
  boton('Vida libre',()=>mapaLibre(()=>mapa(volver)),'principal');
  parrafo('Explorá sin una secuencia fija. Cambiar de sitio en Vida libre conserva tu partida.','meta');
@@ -279,20 +279,23 @@ function pregunta(){
  boton('Guardar y salir',casa)
 }
 function completar(){
- const n=estado.ruta,r=fase(),nuevo=!datos.hechas.includes(n),hizoTodo=()=>datos.hechas.length===6;
+ const n=estado.ruta,r=fase(),nuevo=!datos.hechas.includes(n),hizoTodo=()=>datos.hechas.length===rutas.length;
  const antes=datos.hechas.length;ganar(r.final[0]);
  if(nuevo)datos.hechas.push(n);
- const done=hizoTodo(),next=done?null:([1,2,3,4,5].map(k=>(n+k)%6).find(j=>!datos.hechas.includes(j))??0);
+ const done=hizoTodo(),next=done?null:(rutas.map((_,k)=>(n+k+1)%rutas.length).find(j=>!datos.hechas.includes(j))??0);
  guardar();juega=false;datos.partida=done?null:{ruta:next,paso:0,x:rutas[next].inicio[0],y:rutas[next].inicio[1],dir:1,cruzo:false};guardar();
  efecto('acierto');
  abrir(done?'¡Guardiana del Cerro!':'¡Tramo completo!',null,'fin');
  galeria(done?'danta':r.arte);parrafo(r.final[6],'leccion');
- parrafo(datos.hechas.length+' de 6 capítulos · '+datos.album.length+' láminas'+(antes!==datos.hechas.length?' · Nuevo accesorio':'')+'.','meta');
+ // Seis accesorios se ganan con capítulos (ver vestir); los capítulos siguientes no dan otro.
+ parrafo(datos.hechas.length+' de '+rutas.length+' capítulos · '+datos.album.length+' láminas'+(antes!==datos.hechas.length&&datos.hechas.length<=6?' · Nuevo accesorio':'')+'.','meta');
  if(done)boton('Explorar en Vida libre',()=>mapaLibre(casa),'principal');else boton('Seguir · '+rutas[next].nombre,()=>iniciar(next),'principal');
  const f=nodo('div','fila');boton('Álbum',()=>mostrarAlbum(casa),'',f,'book');boton('Mi danta',()=>vestir(casa),'',f,'hat');boton('Inicio',casa,'',f,'home')
 }
 for(const b of document.querySelectorAll('[data-ico]'))b.insertAdjacentHTML('afterbegin',svg(b.dataset.ico));
-accion($('jugar'),()=>iniciar(0,false,!!datos.partida));
+// Sin partida en curso, Jugar empieza por el primer capítulo que falta (por ejemplo, el séptimo en una partida anterior).
+const primeraPendiente=()=>Math.max(0,rutas.findIndex((_,i)=>!datos.hechas.includes(i)));
+accion($('jugar'),()=>datos.partida?iniciar(0,false,true):iniciar(primeraPendiente()));
 accion($('peques'),()=>nivel(true));accion($('grandes'),()=>nivel(false));
 accion($('rutas'),()=>mapa());accion($('album'),()=>mostrarAlbum());
 accion($('ajustes'),()=>ajustes());accion($('pausa'),pausar);

@@ -8,7 +8,7 @@
     "build-v9": "python3 build/build.py",
     "publish-game": "node tools/publicar-explora.mjs",
     "publish-v9": "python3 build/build.py --publish",
-    "test": "node --test tools/explora.test.mjs tools/game.test.mjs tools/workers.test.mjs",
+    "test": "node --test tools/explora.test.mjs tools/arte.test.mjs tools/game.test.mjs tools/workers.test.mjs",
     "smoke": "node tools/smoke.mjs versions/v9-huellas-de-danta/index.html"
   },
   "devDependencies": {

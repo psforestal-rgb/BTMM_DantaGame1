@@ -1,0 +1,111 @@
+/* Registro y caché del arte intercambiable. Sin entradas en recursosArte el juego usa solo el arte provisional.
+   Cada archivo se descarga una vez, se decodifica fuera del dibujo y se guarda en la caché del navegador con su
+   versión. En memoria quedan el arte común, el del capítulo actual y, a lo sumo, el del siguiente. */
+const recursos=(()=>{
+ const PROTEGIDAS=new Set(['danta','gp_1_visera','gp_2_rubia','gp_3_rizada','gp_4_gorro']);
+ const CACHE='explora-arte-1';
+ const cargas=new Map(),avisos=new Set();
+ let alCambiar=null,pendienteAviso=false;
+ function entrada(k){
+  if(PROTEGIDAS.has(k)||!Object.hasOwn(recursosArte,k))return null;
+  return recursosArte[k]
+ }
+ const direccion=e=>e.src+(e.version?'?v='+e.version:'');
+ // Imagen lista para dibujar o null mientras carga, si falló o si la clave no está registrada.
+ function imagen(k){
+  const c=cargas.get(k);
+  return c&&c.estado==='lista'&&entrada(k)?c.img:null
+ }
+ function avisar(){
+  if(pendienteAviso||!alCambiar)return;
+  pendienteAviso=true;
+  // Un solo redibujo aunque terminen varias descargas seguidas.
+  const fn=()=>{pendienteAviso=false;alCambiar?.()};
+  if(typeof requestAnimationFrame==='function')requestAnimationFrame(fn);else Promise.resolve().then(fn)
+ }
+ async function desdeCache(url){
+  if(typeof caches==='undefined'||typeof fetch!=='function')return null;
+  try{
+   const cache=await caches.open(CACHE);
+   let r=await cache.match(url);
+   if(!r){
+    r=await fetch(url);
+    if(!r.ok)throw Error(url+' '+r.status);
+    // La versión forma parte de la dirección: una versión nueva nunca reutiliza la copia vieja.
+    try{await cache.put(url,r.clone())}catch{}
+   }
+   const blob=await r.blob();
+   if(typeof createImageBitmap==='function')return await createImageBitmap(blob);
+   return await new Promise((ok,mal)=>{
+    const im=new Image(),u=URL.createObjectURL(blob);
+    im.onload=()=>{URL.revokeObjectURL(u);ok(im)};im.onerror=()=>{URL.revokeObjectURL(u);mal(Error(url))};im.src=u
+   })
+  }catch{return null}
+ }
+ function directa(url){
+  return new Promise((ok,mal)=>{
+   const im=new Image();im.decoding='async';
+   im.onload=()=>{(im.decode?im.decode().catch(()=>{}):Promise.resolve()).then(()=>ok(im))};
+   im.onerror=()=>mal(Error(url));im.src=url
+  })
+ }
+ function cargar(k){
+  const e=entrada(k);
+  if(!e)return Promise.resolve(null);
+  const url=direccion(e),previa=cargas.get(k);
+  if(previa&&previa.url===url)return previa.promesa;
+  const c={url,estado:'cargando',img:null};
+  c.promesa=desdeCache(url).then(img=>img||directa(url)).then(img=>{
+   if(cargas.get(k)!==c)return null;
+   c.img=img;c.estado='lista';avisar();return img
+  },()=>{
+   c.estado='error';
+   if(!avisos.has(k)){avisos.add(k);console.warn('Arte no disponible, se usa el provisional: '+k)}
+   return null
+  });
+  cargas.set(k,c);return c.promesa
+ }
+ const usaCapitulo=(e,id)=>!e.capitulos||e.capitulos.includes(id);
+ // Claves que necesita un capítulo: las suyas, las comunes y las que nombran sus capas.
+ function clavesDe(id){
+  const set=new Set();
+  for(const k of Object.keys(recursosArte))if(entrada(k)&&usaCapitulo(recursosArte[k],id))set.add(k);
+  for(const c of escenas[id]?.capas||[]){
+   if(c.src&&entrada(c.src))set.add(c.src);
+   for(const k of c.claves||[])if(entrada(k))set.add(k)
+  }
+  return set
+ }
+ function preparar(id,siguiente){
+  const usar=new Set([...clavesDe(id),...(siguiente?clavesDe(siguiente):[])]);
+  for(const k of [...cargas.keys()])if(!usar.has(k)){
+   const img=cargas.get(k).img;img?.close?.();cargas.delete(k)
+  }
+  return Promise.all([...usar].map(cargar))
+ }
+ // Celda de una hoja de fotogramas según el tiempo. Con Reducir el movimiento siempre el fotograma de reposo.
+ function celda(e,t,quieto){
+  const f=e.fotogramas;
+  if(!f)return [0,0,e.ancho,e.alto];
+  const n=Math.max(1,f.n|0),col=Math.max(1,f.columnas|0),w=e.ancho/col,h=e.alto/Math.ceil(n/col);
+  let i=quieto?(f.reposo|0):Math.floor(t*(f.fps||8));
+  i=f.bucle===false?Math.min(i,n-1):((i%n)+n)%n;
+  return [(i%col)*w,Math.floor(i/col)*h,w,h]
+ }
+ function proporcion(k){
+  const e=imagen(k)&&entrada(k);
+  if(!e)return null;
+  const [, ,w,h]=celda(e,0,true);return w/h
+ }
+ // Dibuja un recurso con su ancla en (0,0) y alto h. Devuelve false si no está listo.
+ function dibujar(g,k,h,t,quieto){
+  const img=imagen(k);
+  if(!img)return false;
+  const e=entrada(k),[sx,sy,sw,sh]=celda(e,t,quieto),w=h*sw/sh,[ax,ay]=e.ancla||[.5,1];
+  g.drawImage(img,sx,sy,sw,sh,-w*ax,-h*ay,w,h);return true
+ }
+ return {
+  entrada,imagen,cargar,preparar,clavesDe,celda,proporcion,dibujar,protegida:k=>PROTEGIDAS.has(k),
+  alCambiar(fn){alCambiar=fn}
+ }
+})();

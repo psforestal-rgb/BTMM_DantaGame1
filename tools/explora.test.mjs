@@ -7,6 +7,7 @@ import {join} from 'node:path';
 import vm from 'node:vm';
 import {portada} from './publicar-explora.mjs';
 const dir=process.env.EXPLORA_DIR||fileURLToPath(new URL('../explora/',import.meta.url));
+const guiones=[...readFileSync(join(dir,'index.html'),'utf8').matchAll(/<script defer src="([^"?]+)\.js/g)].map(m=>m[1]);
 function mundo(W,H,datos={}){
  const listeners={},nodemap={};
  function el(id){
@@ -19,9 +20,10 @@ function mundo(W,H,datos={}){
   window:{addEventListener(k,v){listeners[k]=v},matchMedia:()=>({matches:false})},localStorage:{getItem:key=>datos[key],setItem:(k,v)=>{datos[k]=v}},
   performance:{now:()=>0},Image:class{},devicePixelRatio:1,console,assert});
  const run=s=>vm.runInContext(s,ctx);
- for(const n of ['atlas','paso','plantas','senderos','quetzal','paisaje','equipo','guardaparques','juego','palanca','paneles']) {
+ // Mismo orden de carga que la página.
+ for(const n of guiones) {
   let codigo=readFileSync(join(dir,n+'.js'),'utf8');
-  if(n==='paneles')codigo=codigo.split('for(const b of document.querySelectorAll')[0];
+  if(n==='paneles')codigo=codigo.split('for(const b of document.querySelectorAll')[0]+codigo.match(/const primeraPendiente=.*\n/)[0];
   vm.runInContext(codigo,ctx,{filename:n+'.js'})
  }
  run(`
@@ -47,12 +49,13 @@ function mundo(W,H,datos={}){
  return {run,listeners,datos}
 }
 for(const [w,h] of [[320,568],[390,844],[844,390],[1363,936]])for(const peq of [true,false]){
- test((peq?'Peques':'Grandes')+' '+w+' × '+h+' · 18 pasos, 6 decisiones, 21 láminas',()=>{
+ test((peq?'Peques':'Grandes')+' '+w+' × '+h+' · 21 pasos, 7 decisiones, 21 láminas',()=>{
  const env=mundo(w,h);
  env.run(`datos.mando='tocar';datos.peques=${peq};datos.encuentro=true;
- for(let i=0;i<6;i++){
+ assert.equal(rutas.length,7);
+ for(let i=0;i<7;i++){
   iniciar(i);
-  for(const id of [['pizote'],['ave'],[],[],['animal'],[]][i])visita(id);
+  for(const id of [['pizote'],['ave'],[],[],['animal'],[],[]][i])visita(id);
   for(let j=0;j<3;j++){
    assert.equal(estado.paso,j);
    if(i===3&&j===0){ir(X(78),Y(12),false);sim(3);assert.ok(estado.y>=62);assert.equal(estado.cruzo,false)}
@@ -228,9 +231,9 @@ test('Cambio de mano, toque tradicional y recuperación de entradas interrumpida
  mundo(390,844,datos).run("assert.equal(datos.mando,'derecha')")
 });
 for(const [w,h] of [[320,568],[390,844],[568,320],[844,390],[1363,936]])for(const lado of ['izquierda','derecha']){
- test('18 objetivos con la palanca a la '+lado+' · '+w+' × '+h,()=>{
+ test('21 objetivos con la palanca a la '+lado+' · '+w+' × '+h,()=>{
   mundo(w,h).run(`elegirMando('${lado}');
-   for(let i=0;i<6;i++){
+   for(let i=0;i<7;i++){
     iniciar(i);
     for(let j=0;j<3;j++){
      const meta=objetos().find(o=>o.id===actual()[0]);
@@ -244,7 +247,7 @@ for(const [w,h] of [[320,568],[390,844],[568,320],[844,390],[1363,936]])for(cons
     }
     completar()
    }
-   assert.equal(datos.hechas.length,6);assert.equal(preguntas,6)`)
+   assert.equal(datos.hechas.length,7);assert.equal(preguntas,7)`)
  })
 }
 
@@ -549,3 +552,90 @@ test('Todas las poses siguen en la caché precalentada y una pose estable se com
   f.clock=1;assert.equal(spriteExpresivo(),pose);assert.equal(veces,4);
  })()`)
 })
+
+test('Siete capítulos con id, escena y rasgos; el séptimo es provisional y las partidas anteriores siguen valiendo',()=>{
+ const previo={hechas:[0,1,2,3,4,5],album:['roble'],partida:{ruta:5,paso:2,x:50,y:40,dir:1}};
+ const env=mundo(390,844,{'huellas.explora.1':JSON.stringify(previo)});
+ env.run(`const conocidos=['colibri','cazador','charca','via','germinar','amanecer'];
+  assert.equal(rutas.length,7);assert.equal(new Set(rutas.map(r=>r.id)).size,7);
+  for(const r of rutas){assert.ok(escenas[r.id],r.id);assert.ok(r.rasgos.every(x=>conocidos.includes(x)),r.id)}
+  assert.deepEqual(rutas.map(r=>r.id).slice(0,6),['despertar','robledal','turbera','paramo','jardinera','cumbre']);
+  assert.equal(rutas[6].provisional,true);assert.ok(rutas.slice(0,6).every(r=>!r.provisional));
+  // Las mecánicas dependen del rasgo, no del número de capítulo.
+  assert.ok(rasgo('via',3)&&!rasgo('via',6)&&rasgo('charca',2)&&rasgo('cazador',1));
+  assert.equal(datos.hechas.length,6);assert.equal(datos.partida.ruta,5);assert.equal(datos.partida.paso,2);
+  for(const id of Object.keys(escenas))for(const c of escenas[id].capas)if(c.provisional)assert.ok(capasProvisionales[c.provisional],id+' '+c.id);
+  // Completar el sexto ya no termina la aventura: falta el séptimo.
+  iniciar(5,false,true);completar();assert.equal(datos.partida.ruta,6)`);
+ // Una partida que terminó los seis capítulos publicados sigue por el séptimo al tocar Jugar.
+ const terminada=mundo(390,844,{'huellas.explora.1':JSON.stringify({hechas:[0,1,2,3,4,5],partida:null})});
+ terminada.run(`assert.equal(datos.partida,null);assert.equal(primeraPendiente(),6);datos.hechas.length=0;assert.equal(primeraPendiente(),0);
+  datos.hechas.push(0,1,2,3,4,5,6);assert.equal(primeraPendiente(),0)`);
+ const nuevo=mundo(390,844,{'huellas.explora.1':JSON.stringify({hechas:[6,7,-1,'2',3]})});
+ nuevo.run(`assert.equal(datos.hechas.join(','),'6,3')`)
+});
+function grabadora(){
+ return `(()=>{const llamadas=[];const g=new Proxy({},{get(t,k){
+   if(k==='llamadas')return llamadas;
+   if(k in t)return t[k];
+   return (...a)=>{llamadas.push([k,...a]);if(k==='createLinearGradient'||k==='createRadialGradient')return {addColorStop(){}}}
+  },set(t,k,v){t[k]=v;llamadas.push(['='+k,v]);return true}});return g})()`
+}
+test('Una capa con arte reemplaza a la provisional sin mover las demás y respeta Reducir el movimiento',()=>{
+ for(const [w,h] of [[390,844],[844,390]])mundo(w,h).run(`
+  globalThis.Path2D=class{};iniciar(6);const lienzo=()=>${grabadora()},img={nombre:'banda'};
+  const registro={bandaP:{src:'arte/cap7-regreso/b.webp',ancho:2048,alto:512},solP:{src:'arte/comun/sol.webp',ancho:200,alto:200,ancla:[.5,.5]},
+   pasto:{src:'arte/comun/p.webp',ancho:100,alto:200},charcaP:{src:'arte/cap3-turbera/c.webp',ancho:400,alto:200,ancla:[.5,.5]}};
+  recursos.imagen=k=>registro[k]?img:null;recursos.entrada=k=>registro[k]||null;
+  const esc=escenas.regreso,e0=()=>({home:false,i:6,tema:esc.paleta,rng:semillaAzar(esc.semilla),horizonte:.245,y:H*.245,inicio:H*.245+.049*H});
+  function componer(capas){const g=lienzo(),e=e0(),marcas={};for(const c of capas){const n=g.llamadas.length;pintarCapa(g,c,e,0);marcas[c.id]=JSON.stringify(g.llamadas.slice(n))}return marcas}
+  const base=componer(esc.capas.filter(c=>!c.dinamica));
+  const cambiada=esc.capas.filter(c=>!c.dinamica).map(c=>c.id==='nubes'||c.id==='lejania'?{...c,src:'bandaP',alto:.2,lineaHorizonte:480,dy:.03}:c);
+  const otra=componer(cambiada);
+  for(const id of Object.keys(base))if(id!=='nubes'&&id!=='lejania')assert.equal(otra[id],base[id],'La capa '+id+' cambió');
+  assert.notEqual(otra.nubes,base.nubes);
+  // La banda cubre todo el ancho, con la fila del horizonte sobre la línea indicada.
+  const g=lienzo();colocarCapa(g,{id:'b',z:30,tipo:'banda',src:'bandaP',alto:.2,lineaHorizonte:480,dy:.03},e0(),0);
+  const tiras=g.llamadas.filter(l=>l[0]==='drawImage');
+  assert.ok(tiras[0][6]<=0&&tiras.at(-1)[6]+tiras.at(-1)[8]>=W,'cubre el ancho');
+  const alto=Math.max(H*.2,0),k=alto/512;assert.ok(Math.abs(tiras[0][7]+480*k-H*.275)<1e-6,'horizonte');
+  // Deriva en movimiento; quieta con Reducir el movimiento.
+  const capa={id:'n',z:200,tipo:'banda',src:'bandaP',alto:.1,deriva:30,dinamica:true};
+  const xs=r=>{datos.reducir=r;const g=lienzo();colocarCapa(g,capa,e0(),2);return g.llamadas.find(l=>l[0]==='drawImage')[6]};
+  assert.notEqual(xs(false),xs(true));assert.equal(xs(true),(()=>{const g=lienzo();colocarCapa(g,capa,e0(),0);return g.llamadas.find(l=>l[0]==='drawImage')[6]})());
+  datos.reducir=false;
+  // Pantalla con posición propia en vertical y zona en coordenadas del sendero.
+  const p=lienzo();colocarCapa(p,{id:'s',z:10,tipo:'pantalla',src:'solP',x:.2,y:.15,alto:.12,vertical:{x:.8,y:.1}},e0(),0);
+  const tr=p.llamadas.find(l=>l[0]==='translate');
+  assert.deepEqual(tr.slice(1),ancho?[W*.2,H*.15]:[W*.8,H*.1]);
+  const z=lienzo();colocarCapa(z,{id:'c',z:90,tipo:'zona',src:'charcaP',x:60,y:80,altoS:40},e0(),0);
+  assert.deepEqual(z.llamadas.find(l=>l[0]==='translate').slice(1),[X(60),Y(80)]);
+  // Los dispersos se repiten igual con la misma semilla y se ordenan por profundidad.
+  const d=()=>{const g=lienzo();colocarCapa(g,{id:'d',z:80,tipo:'dispersos',claves:['pasto'],cantidad:9,franja:[.4,.9],altoS:[10,20],semilla:4},e0(),0);return g.llamadas.filter(l=>l[0]==='translate').map(l=>l[2])};
+  const ys=d();assert.deepEqual(d(),ys);assert.ok(ys.length>=5);assert.deepEqual([...ys].sort((a,b)=>a-b),ys)`)
+});
+test('El arte se descarga una vez, se guarda con su versión y vuelve a lo provisional si falla',async()=>{
+ const env=mundo(390,844);
+ env.run(`globalThis.setTimeout=fn=>Promise.resolve().then(fn);globalThis.registroCache=[];globalThis.pedidos=[];globalThis.cerradas=0;
+  const guardado=new Map();
+  globalThis.caches={open:async()=>({match:async u=>guardado.get(u),put:async(u,r)=>{registroCache.push(u);guardado.set(u,r)}})};
+  globalThis.fetch=async u=>{pedidos.push(u);if(u.includes('roto'))return {ok:false,status:404};return {ok:true,clone(){return this},blob:async()=>({u})}};
+  globalThis.createImageBitmap=async b=>({desde:b.u,close(){cerradas++}});
+  // Sin caché ni red, la imagen directa también falla.
+  globalThis.Image=class{set src(v){setTimeout(()=>this.onerror?.(),0)}};
+  globalThis.avisos=[];console.warn=m=>avisos.push(m);
+  Object.assign(recursosArte,{
+   pinoA:{src:'arte/comun/pino.webp',ancho:10,alto:10,version:2},
+   solo7:{src:'arte/cap7-regreso/s.webp',ancho:10,alto:10,capitulos:['regreso']},
+   roto:{src:'arte/comun/roto.webp',ancho:10,alto:10}});`);
+ await env.run(`recursos.preparar('despertar')`);
+ env.run(`assert.equal(recursos.imagen('pinoA').desde,'arte/comun/pino.webp?v=2');
+  assert.equal(recursos.imagen('solo7'),null);assert.equal(recursos.imagen('roto'),null);
+  assert.equal(avisos.length,1);assert.ok(registroCache.includes('arte/comun/pino.webp?v=2'))`);
+ await env.run(`recursos.preparar('despertar','regreso')`);
+ env.run(`assert.ok(recursos.imagen('solo7'));assert.equal(pedidos.filter(u=>u.includes('pino')).length,1)`);
+ // Una versión nueva se vuelve a pedir; lo que ya no hace falta se libera.
+ await env.run(`recursosArte.pinoA.version=3;recursos.preparar('despertar')`);
+ env.run(`assert.equal(recursos.imagen('pinoA').desde,'arte/comun/pino.webp?v=3');assert.equal(recursos.imagen('solo7'),null);
+  assert.ok(cerradas>=1);assert.equal(avisos.length,1)`)
+});
