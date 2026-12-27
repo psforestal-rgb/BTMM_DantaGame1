@@ -95,16 +95,18 @@ const rutas=[
  ['puya','Buscá la puya con flores azules','Buscá una roseta con la floración en alto','Sus hojas salen juntas de un centro y en medio hay una vara alta.','¡Es una puya! Las hojas forman una roseta.'],
  ['poza','Llevá la danta a su charca','Encontrá el baño fuera de la turbera','Buscá un charco azul redondeado, separado del humedal.','La danta se refrescó en su charca.']],
  final:['limpieza','Una página de la libreta','Imaginá que visitás un humedal y terminás tu merienda. ¿Dónde dejarías la envoltura?','La guardo y me la llevo.','La escondo bajo el musgo.','Aunque quede escondida, la basura seguiría en el humedal.','Así la turbera queda limpia para quienes viven aquí.']},
- // Capítulo 5 provisional: el páramo al amanecer (antes «La cumbre»). La torre reemplaza al mirador y no es una meta:
- // no tiene sendero público. Microjuego pendiente: Vigilantes del páramo, con las bahías de la Interamericana.
- {id:'paramo',aventura:5,provisional:true,rasgos:['amanecer'],nombre:'El páramo',arte:'torreTelecomunicaciones',luz:'alba',inicio:[46,87],objetos:[
+ // Capítulo 5: el páramo al amanecer (antes «La cumbre»). La gente mira desde las dos bahías de la Interamericana, que
+ // quedan en una franja del fondo, fuera del área por la que camina la danta. El interior es de ingreso restringido: no hay
+ // caminos, senderos públicos ni visitantes adentro. La torre es una referencia lejana, sin premio ni toque. En la Ruta 2
+ // no hay pasos de fauna y la danta no cruza la carretera. Microjuego: Vigilantes del páramo (explora/vigilantes.js).
+ {id:'paramo',aventura:5,rasgos:['amanecer'],microjuego:'vigilantes',nombre:'El páramo',arte:'torreTelecomunicaciones',luz:'alba',inicio:[46,87],objetos:[
  ['pasado','hojas',21,69,93],['arbusto','arbusto',76,84,85],['altura','bambu',81,44,93],
  ['otra','puya',38,43,84,'puya'],['torre','torreTelecomunicaciones',58,3,128],['avecita','quetzal',15,17,41,'quetzal']],
  pasos:[
  ['pasado','Buscá la dalia sin flores','Reconocé la dalia por sus hojas divididas','Recordá las hojas con muchas partes, como las del claro.','¡La reconociste sin flores!'],
  ['altura','Buscá la chusquea en la neblina','¿Qué bambú crece en el páramo?','Los tallos delgados tienen nudos y un manojo de hojas al final.','Ya conocés la vegetación del páramo.'],
  ['otra','Buscá la puya entre la neblina','Encontrá la roseta de hojas con espinas','Sus hojas salen juntas de un mismo centro.','Una puya del páramo. La danta sigue su camino entre la chusquea.']],
- final:['mirador','Amaneció en el páramo','¿Desde dónde observan el páramo las personas que lo visitan?','Desde la bahía, junto a la carretera.','Caminan hasta la torre para ver mejor.','El interior del páramo y la torre no tienen sendero público.','La danta siguió entre la chusquea. Desde la bahía la vieron sin acercarse.']},
+ final:['mirador','Una página de la libreta','Imaginá que tu familia quiere ver el amanecer desde la torre. ¿Qué les proponés?','Verlo juntos desde la bahía.','Caminar por el páramo hasta la torre.','La torre no tiene sendero público y en el páramo no se entra.','Vieron el amanecer desde la bahía. La danta siguió tranquila entre la chusquea.']},
  // Capítulo 6 provisional: la carretera (antes «Rumbo al páramo»). La danta se queda del lado del bosque: ningún objetivo
  // la lleva al asfalto. En la Ruta 2 no hay pasos de fauna. Microjuego pendiente: ¡Ahora conducís vos!
  {id:'carretera',aventura:6,provisional:true,rasgos:['carretera'],nombre:'La carretera',arte:'veh_suv',luz:'tarde',inicio:[52,90],objetos:[
@@ -218,8 +220,47 @@ const detectivesBarro={
  ],
  insignia:'detectiveFauna'
 };
+/* Vigilantes del páramo, microjuego del capítulo 5. Visera, la guardaparque de los binoculares, propone tres momentos
+   cortos desde la libreta. Cada opción es un dibujo que se toca; el texto se puede leer o no. Peques elige entre dos y el
+   modo general entre tres. Un error marca el dibujo, muestra una pista visual en la lámina y deja probar otra vez, sin
+   cronómetro, sin sustos y sin perder puntos. La gente nunca aparece dentro del páramo, tampoco en las opciones
+   equivocadas. El humo del último momento es un ejemplo: se muestra solo en esa lámina y la actividad termina con el
+   aviso, sin decir que el fuego se apagó.
+   momentos   id, pregunta (globo de Visera), antes (lo que Visera dice antes de la pregunta, si hace falta), opciones
+              (la primera es la correcta; Peques ve la correcta y una de las dos siguientes), pista (después de un error),
+              bien (al acertar) y adulto (nota para la persona adulta, solo en el aviso).
+   Fuentes: fuentesParamo. Bomberos se cita solo por el número y el aviso inmediato; el Museo Nacional, por la presencia
+   de Chusquea y de Puya dasylirioides en los páramos de Talamanca. Que la caña de la chusquea tenga nudos y hojas
+   angostas es una descripción general del bambú, sin fuente leída propia. */
+const fuentesParamo={
+ bomberos:['Bomberos de Costa Rica. Incendio en vegetación. «Si ve una quema o incendio […] debe avisar de inmediato al número de emergencias 9-1-1».','https://www.bomberos.go.cr/incendio-en-vegetacion/','leída'],
+ mncrPlantas:['Museo Nacional de Costa Rica. Biodiversidad en Páramos de Talamanca: Plantas. Cita los bambúes enanos del género Chusquea, en especial C. subtessellata, y las rosetas de Puya dasylirioides.','https://www.museocostarica.go.cr/nuestro-trabajo/investigaciones/historia-natural/paramos-de-talamanca/plantas/','leída']
+};
+const vigilantesParamo={
+ guarda:'turistas',
+ invitacion:'¡Hola! Soy Visera. Te invito a cuidar el páramo conmigo en tres momentos cortos.',
+ reintento:'Mirá la pista y probá otra vez.',
+ cierre:'¡Lo lograste! Miramos desde la bahía, reconocimos la chusquea y supimos avisar.',
+ momentos:[
+  {id:'observar',pregunta:'¿Desde dónde podemos mirar a la danta?',
+   opciones:[['bahia','Desde la bahía, con binoculares'],['calzada','Desde la calzada'],['flash','Desde la bahía, con flash']],
+   pista:'La bahía es el lugar seguro para detenerse. Los binoculares acercan a la danta sin molestarla.',
+   bien:'¡Así es! Desde la bahía, con binoculares. La danta sigue comiendo tranquila.'},
+  {id:'descubrir',pregunta:'Buscá la chusquea entre la neblina.',
+   opciones:[['chusquea','Chusquea'],['puya','Puya'],['roca','Roca con líquenes']],
+   pista:'La chusquea es un bambú: tiene tallos delgados con nudos y hojas angostas.',
+   bien:'¡Es la chusquea! Un bambú del páramo, con tallos delgados y hojas angostas.'},
+  {id:'avisar',antes:'Vamos a imaginar algo. Es solo un ejemplo.',pregunta:'Vemos humo a lo lejos. ¿Qué hacemos?',
+   opciones:[['avisar','Aviso a una persona adulta y a la guardaparque'],['jugar','Sigo jugando sin decir nada'],['esperar','Espero a ver si crece']],
+   pista:'Avisar enseguida ayuda. Buscá a una persona adulta.',
+   bien:'¡Eso es! Avisaste enseguida y desde un lugar seguro.',
+   adulto:'Para la persona adulta: si ven humo o fuego en la vegetación, avisen de inmediato al 9-1-1 desde un lugar seguro, como indica Bomberos de Costa Rica.'}
+ ],
+ fuentes:['bomberos','mncrPlantas'],
+ insignia:'vigilanteParamo'
+};
 // Insignias que se pueden ganar. Cada una se otorga una sola vez.
-const insignias={guardianRobles:'Guardián de los robles',detectiveFauna:'Detective de fauna'};
+const insignias={guardianRobles:'Guardián de los robles',detectiveFauna:'Detective de fauna',vigilanteParamo:'Vigilante del páramo'};
 const ensayos=[
  ['dalia','dah1.png','puy2.jpg','¿Dónde están las dalias?','Buscá flores lilas agrupadas al final de tallos altos.'],
  ['puya','puy1.jpg','blue2.jpg','¿Cuál planta forma una roseta?','En la puya las hojas largas parten de la base.'],

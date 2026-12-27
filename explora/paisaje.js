@@ -250,7 +250,117 @@ function frenteTurbera(g){
  planta(g,'helecho',W*.04,H+10*S,121*S);planta(g,'helecho',W*.96,H+21*S,127*S,true);
 }
 // Capas dibujadas por código. Reproducen la escena publicada hasta que llegue el arte definitivo.
+// El páramo. El asfalto y las dos bahías quedan por encima de rect.y incluso en horizontal.
+// La vía, el rótulo, las personas y el vehículo se componen una vez en el fondo.
+function viaParamo(){
+ const u=Math.min(S,H/562),a=8.5*u,base=rect.y-48*u;
+ const y=x=>base+u*(3.7*Math.cos(2*TAU*x/W-.34)+1.9*Math.sin(TAU*x/W));
+ const bahias=[.306,.814].map(f=>{
+  const x=W*f,medio=Math.min(.157*W,80*u);
+  return {x,medio,orilla:y(x)+a,fondo:y(x)+a+30*u}
+ });
+ const b=bahias[0];
+ const familia=[['tour_bino',b.x-14*u,b.fondo-5*u,42*u],['tour_cam',b.x+12*u,b.fondo-6*u,33*u]];
+ return {u,a,y,bahias,familia}
+}
+function bahiasParamo(g){
+ const {u,a,y,bahias,familia}=viaParamo();
+ g.save();
+ const curva=(color,ancho,dy=0,rayas=[])=>{
+  g.strokeStyle=color;g.lineWidth=ancho;g.setLineDash(rayas);g.beginPath();
+  for(let j=-1;j<=81;j++){const x=j*W/80;g.lineTo(x,y(x)+dy)}
+  g.stroke()
+ };
+ for(const b of bahias){
+  const {x,medio:m,fondo:v}=b;
+  g.beginPath();g.moveTo(x-m-u*8,y(x-m));g.lineTo(x-m+7*u,v-5*u);
+  g.quadraticCurveTo(x-m+11*u,v,x-m+20*u,v);
+  g.lineTo(x+m-20*u,v);g.quadraticCurveTo(x+m-11*u,v,x+m-7*u,v-5*u);
+  g.lineTo(x+m+8*u,y(x+m));g.closePath();
+  g.fillStyle=degradado(g,v-36*u,v,'#a49980','#d5c099');g.strokeStyle='#938060';g.lineWidth=u*2;g.fill();g.stroke()
+ }
+ curva('#bfa881',2*a+6*u);curva('#767576',2*a+2*u);curva('#88888b',2*a-2*u);
+ curva('#fff8d1',1.05*u,-a+1.4*u);curva('#fff8d1',1.05*u,a-1.4*u);
+ curva('#ffdc83',1.4*u,0,[13*u,11*u]);g.setLineDash([]);
+ for(let i=0;i<16;i++){
+  const x=(i+.46)*W/16;
+  if(bahias.some(b=>Math.abs(x-b.x)<b.medio+8*u))continue;
+  const v=y(x)+a+4*u;
+  linea(g,x,v,x,v-8*u,'#f8edda',3.2*u);linea(g,x,v-5*u,x,v-7*u,'#514038',3.2*u)
+ }
+ for(const b of bahias){
+  const x=b.x+b.medio*.65,v=b.fondo-u;
+  sombra(g,x,v,6*u,.8);
+  if(recursos.imagen('accesoRestringido'))arte(g,'accesoRestringido',x,v,29*u);
+  else{
+   linea(g,x,v,x,v-21*u,'#614f3f',3*u);oval(g,x,v-21*u,8*u,8*u,'#fff4dc','#b6452b',2*u);
+   linea(g,x-5*u,v-26*u,x+5*u,v-16*u,'#b6452b',2*u)
+  }
+ }
+ const este=bahias[1];sombra(g,este.x-8*u,este.fondo-4*u,33*u,.95);arte(g,'veh_suv',este.x-8*u,este.fondo-4*u,22*u);
+ for(const [k,x,v,h] of familia){
+  sombra(g,x,v,h*.29,.95);arte(g,k,x,v,h)
+ }
+ g.restore()
+}
+function mataParamo(g,k,x,y,h,espejo){
+ const img=k+'Paramo',alternativa={arbusto:'shrub1',pajonal:'grass2',roca:'rock1',chusquea:'bambu',puya:'puya',hojas:'hojas'}[k];
+ arte(g,recursos.imagen(img)?img:alternativa,x,y,h,espejo)
+}
+function pajonalParamo(g){
+ const rng=semillaAzar(480),u=Math.min(S,H/562);
+ // Una hilera baja entre las bahías y la zona jugable. Las matas de los costados enmarcan los tres hallazgos.
+ const via=viaParamo(),{bahias}=via;
+ for(let x=-10*u;x<W+24*u&&u>0;x+=(10+17*rng())*u){
+  const cerca=bahias.some(b=>Math.abs(x-b.x)<b.medio*.98);
+  const h=(cerca?6+7*rng():17+19*rng())*u;
+  if(!cerca)mataParamo(g,rng()<.57?'pajonal':'arbusto',x,via.y(x)+via.a+(13+10*rng())*u,h*.5,rng()<.5);
+  mataParamo(g,rng()<.53?'pajonal':'arbusto',x,rect.y+7*u*rng(),h,rng()<.5)
+ }
+ for(let i=0;i<68;i++){
+  const lado=i%2?1:-1;
+  const yy=Y(17+90*rng()),x=(lado<0?rect.x:rect.x+rect.w)+lado*S*(23*rng()-8);
+  const h=S*(14+45*rng());
+  mataParamo(g,i%7===0?'roca':i%3?'pajonal':'arbusto',x,yy,h,rng()<.5)
+ }
+ const muestra=(k,x,y,h,espejo=false)=>mataParamo(g,k,X(x),Y(y),S*h,espejo);
+ for(let j=0;j<175;j++){
+  const x=rng()*W,y=rect.y+rng()*(H-rect.y);
+  const h=S*(19+rng()*48);
+  if(Math.abs(x-W*.5)>rect.w*.49||y-h>Y(102))mataParamo(g,j%3?'pajonal':'arbusto',x,y,h,rng()<.5)
+ }
+ for(const a of [['roca',55,9,17],['pajonal',58,10,25],['pajonal',64,17,25,1],['arbusto',97,23,38],
+  ['roca',95,28,23],['pajonal',4,43,38],['roca',3,47,24],['pajonal',95,66,35,1],['roca',94,69,28],
+  ['arbusto',2,87,32],['pajonal',3,92,31],['pajonal',25,98,15,1],['pajonal',94,99,41]])muestra(...a);
+ for(let j=0;j<5;j++){
+  const x=X([10,61,95,7,90][j]),y=Y([97,67,28,49,93][j]);
+  for(let i=0;i<8;i++)mataParamo(g,i===2?'roca':'pajonal',x+(rng()-.5)*S*50,y+(rng()-.5)*S*14,S*(7+14*rng()),rng()<.5)
+ }
+ for(let i=0;i<36;i++){
+  const x=rng()*W,y=Y(3+rng()*98),h=S*(3+rng()*7);
+  mataParamo(g,'pajonal',x,y,h,rng()<.5)
+ }
+}
+function frenteParamo(g){
+ const rng=semillaAzar(849),u=S;
+ g.fillStyle=degradado(g,.832*H,H,'#17393200','#143e327d');g.fillRect(0,H*.832,W,.17*H);
+ for(let j=0;j<2;j++)for(let x=-25*u;x<W+65*u&&u>0;){
+  const h=(36+54*rng()+75*Math.abs(2*x/W-1))*u*(j?.72:1);
+  const z=H+h*(j?.41:.28),k=j?(rng()<.6?'pajonal':'roca'):(rng()<.5?'arbusto':'chusquea');
+  mataParamo(g,k,x,z,h,rng()<.5);x+=h*(.45+.29*rng())
+ }
+}
 const capasProvisionales={
+ bahiasParamo,pajonalParamo,frenteParamo,
+ solParamo(g,e){
+  g.save();g.translate(-.45*W,-.059*H);g.globalAlpha=.925;capasProvisionales.astro(g,e);g.restore()
+ },
+ cumbreParamo(g,e){
+  const x=W*.592,y=H*.207,h=Math.min(H*.156,110*S);
+  arte(g,'torreTelecomunicaciones',x,y,h);
+  mataParamo(g,'pajonal',x-h*.123,y+.01*H,h*.17,true);
+  mataParamo(g,'arbusto',x+h*.12,y+.01*H,h*.14,false)
+ },
  solTurbera(g,e){
   g.save();g.translate(-W*.12,-H*.027);g.globalAlpha=.7;capasProvisionales.astro(g,e);g.restore()
  },
@@ -411,11 +521,11 @@ function colocarCapa(g,c,e,t){
  }
  g.globalAlpha*=alfa;
  if(c.tipo==='cielo'){
-  const img=recursos.imagen(c.src),r=recursos.entrada(c.src),k=Math.max(W/r.ancho,H/r.alto),w=r.ancho*k,h=r.alto*k,[fx,fy]=c.foco||[.5,.5];
-  g.drawImage(img,(W-w)*fx,(H-h)*fy,w,h)
+  const img=recursos.imagen(c.src),r=recursos.entrada(c.src),alto=H*(c.altoCielo??1),k=Math.max(W/r.ancho,alto/r.alto),w=r.ancho*k,h=r.alto*k,[fx,fy]=c.foco||[.5,.5];
+  g.drawImage(img,(W-w)*fx,(alto-h)*fy,w,h)
  }else if(c.tipo==='banda'){
   const r=recursos.entrada(c.src),img=recursos.imagen(c.src),[sx,sy,sw,sh]=recursos.celda(r,t,quieto);
-  // En un teléfono apaisado se evita que se repita varias veces la misma cumbre (escalaAncha, solo en la turbera).
+  // En un teléfono apaisado se evita que se repita varias veces la misma cumbre (escalaAncha, en la turbera y el páramo).
   const panoramica=ancho&&c.escalaAncha;
   const h=Math.max(H*(c.alto??.15),S*(c.altoMinS??0))*(panoramica||1),k=h/sh;
   const anchoBanda=panoramica?Math.min(Math.max(sw*k,W),sw*k*1.49):sw*k;
@@ -821,11 +931,20 @@ function aguacatillo(x,y,hq){
 // La charca y el barro están en el suelo: la danta siempre pasa por encima y no los vuelve transparentes.
 const esPlano=k=>k==='agua'||k==='barro';
 function objetoVisible(o){
+ if(idEscena()==='paramo'&&o[0]==='torre')return false;
  if(rasgo('germinar')&&o[0]==='retoño'&&!libre&&estado.paso<2)return false;
  return true
 }
 function lienzoObjeto(o){
  let [id,k,u,v,tam]=o,x=X(u),y=Y(v),h=S*tam;
+ if(idEscena()==='paramo'){
+  const p=plantasParamo[id];
+  if(p&&recursos.imagen(p[0])){
+   const imagen=p[0],ax=recursos.entrada(imagen).ancla?.[0]??.5;
+   h=S*p[1];const w=h*recursos.proporcion(imagen);
+   return {id,k,x,y,cx:x+(.5-ax)*w,w,h,imagen,base:o}
+  }
+ }
  if(idEscena()==='turbera'){
   // Se conserva k para el cuaderno y las reglas. Solo cambian el dibujo y su zona de toque. La charca y el barro ya
   // están en el fondo: el objeto es su zona, con el centro visible en cx, cy.
@@ -935,7 +1054,7 @@ function partida(){
  if(rasgo('carretera'))trafico(t);
  if(rasgo('interamericana'))traficoSector(t);
  if(rasgo('amanecer')&&estado.paso===3){
-  const sol=ctx.createRadialGradient(W*.74,H*.19,0,W*.74,H*.19,H*.59);
+  const sol=ctx.createRadialGradient(W*.29,H*.131,0,W*.29,H*.131,H*.59);
   sol.addColorStop(0,'#fff4a897');sol.addColorStop(1,'#ffd73100');
   ctx.fillStyle=sol;ctx.fillRect(0,0,W,H)
  }

@@ -43,8 +43,8 @@ function cerrar(){
 function abrir(titulo,volver=cerrar,tipo=''){
  dejarControl();if(datos.voz)window.speechSynthesis?.cancel();
  atras=volver;vista=tipo;
- // Los microjuegos de los capítulos 3 y 4 usan un panel más ancho para sus láminas.
- panel.classList.toggle('amplio',tipo==='bosque'||tipo==='barro');
+ // Los microjuegos de los capítulos 3, 4 y 5 usan un panel más ancho para sus láminas.
+ panel.classList.toggle('amplio',tipo==='bosque'||tipo==='barro'||tipo==='vigia');
  const c=$('contenido');c.replaceChildren();
  const cab=nodo('div','cab');let t=nodo('h2','',titulo,cab);t.id='encabezado';
  if(volver){
@@ -66,6 +66,8 @@ function pausar(){
  boton('Seguir jugando',cerrar,'principal',undefined,'play');
  if(mundoGrande())boton('Ver el mapa',()=>plano(pausar),'',undefined,'map');
  const f=nodo('div','fila');boton('Rutas',()=>mapa(pausar),'',f,'map');boton('Álbum',()=>mostrarAlbum(pausar),'',f,'book');boton('Mi danta',()=>vestir(pausar),'',f,'hat');
+ // En el páramo, Vigilantes del páramo también se abre desde aquí, sin mover a la danta hacia la carretera.
+ if(libre&&idEscena()==='paramo')boton('Vigilantes del páramo',()=>vigilantes.abrir('libre'),'',undefined,'bino');
  if(libre)boton('Cambiar la búsqueda',()=>{retoLibre();actualizarMeta();aviso('¡Una pista nueva!');cerrar()});
  boton('Ajustes y ayuda',()=>ajustes(pausar),'texto',undefined,'settings');
  boton('Volver al inicio',casa,'texto',undefined,'home')
@@ -268,7 +270,7 @@ function mostrarAlbum(volver=cerrar){
  if(datos.insignias.length){
   nodo('h3','titulo-guardas','Insignias');
   const l=nodo('div','lista insignias');
-  for(const id of datos.insignias){const d=nodo('div','','',l),c=nodo('canvas','','',d);c.setAttribute('aria-hidden','true');(id===detectivesBarro.insignia?barro:bosque).pintarInsignia(c,id,44);nodo('span','',insignias[id],d)}
+  for(const id of datos.insignias){const d=nodo('div','','',l),c=nodo('canvas','','',d);c.setAttribute('aria-hidden','true');(id===detectivesBarro.insignia?barro:id===vigilantesParamo.insignia?vigilantes:bosque).pintarInsignia(c,id,44);nodo('span','',insignias[id],d)}
  }
  boton('Jugar con fotos reales',()=>retoFoto(0,retornar),'principal');
  const l=nodo('div','lista');

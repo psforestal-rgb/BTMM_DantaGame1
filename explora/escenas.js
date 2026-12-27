@@ -93,6 +93,13 @@ function escenaProvisional({arboleda='robles',marco='helechos',marcoAncho=true,c
  capas.push({id:'primerPlano',z:220,tipo:'pantalla',provisional:'primerPlano'});
  return capas
 }
+// El páramo usa el matorral como franja baja. Las macollas tienen su propia imagen en este capítulo.
+const plantasParamo={pasado:['hojasParamo',77],altura:['chusqueaParamo',87],otra:['puyaParamo',96],arbusto:['arbustoParamo',56]};
+function planoParamo(id,z,tipo,provisional,ajustes={}){
+ const k=(id==='arboleda'?'matorral':id)+'Paramo',r=Object.hasOwn(recursosArte,k)?recursosArte[k]:null;
+ return {id,z,tipo,provisional,anticipar:false,...ajustes,...(r?{src:k}:{}),
+  ...(r?.lineaHorizonte!=null?{lineaHorizonte:r.lineaHorizonte}:{}),...(r?.foco?{foco:[...r.foco]}:{})}
+}
 const escenas={
  portada:{horizonte:.5,semilla:97,paleta:['#8acfdc','#fff6c7','#b4d983','#7ab875','#438766','#42866b'],capas:[
   ...capasComunes,
@@ -140,9 +147,25 @@ const escenas={
    extra:[{id:'carretera',z:90,tipo:'zona',provisional:'carretera'}]})},
  jardinera:{horizonte:.245,semilla:101,paleta:['#a29ccc','#ffe2ba','#bac877','#759e73','#597967','#346555'],
   capas:escenaProvisional({marco:'robles',camino:{fase:4}})},
- // Capítulo 5: el páramo al amanecer (escena de «La cumbre»).
- paramo:{horizonte:.245,semilla:102,paleta:['#aeabd8','#ffdfad','#d2d882','#8aba76','#65856e','#447763'],
-  capas:escenaProvisional({arboleda:'bambu',marco:'bambu',marcoAncho:false,camino:{fase:5},niebla:{opacidad:.32,opacidadFinal:.09}})},
+ // El páramo. La torre se dibuja en el horizonte, fuera de la superficie de juego.
+ paramo:{horizonte:.22,semilla:102,paleta:['#aeabd8','#ffdfad','#d2d882','#8aba76','#65856e','#447763'],
+  colores:{sombra:'#143e32',bosque:'#347b7a',bruma:'#d4e4ea',acento:'#eaa449',lejos:'#799ead'},
+  piezas:['torreTelecomunicaciones','accesoRestringido','pajonalParamo','rocaParamo',...Object.values(plantasParamo).map(p=>p[0])],
+  bajoDemanda:['humoParamo','insigniaVigilanteParamo'],
+  capas:[
+   planoParamo('cielo',0,'cielo','cielo',{altoCielo:.259}),
+   {id:'astro',z:10,tipo:'pantalla',provisional:'solParamo'},
+   planoParamo('lejania',30,'banda','lejania',{alto:.126,altoMinS:62,dy:0,escalaAncha:1.06}),
+   planoParamo('cerros',40,'banda','cerros',{alto:.114,altoMinS:46,dy:.03,escalaAncha:1.01,extender:true}),
+   {id:'cumbre',z:43,tipo:'pantalla',provisional:'cumbreParamo'},
+   planoParamo('suelo',48,'textura','pisoTurbera',{franja:[.258,1],degradado:['#ceaf64','#c8b76f','#93a456','#346b58'],opacidad:.47}),
+   planoParamo('arboleda',50,'banda','arboleda',{alto:.071,altoMinS:38,dy:.051,escalaAncha:1.07,especie:'bambu'}),
+   {id:'bruma',z:55,tipo:'pantalla',provisional:'bruma'},
+   {id:'bahias',z:70,tipo:'zona',provisional:'bahiasParamo'},
+   {id:'pajonal',z:84,tipo:'dispersos',provisional:'pajonalParamo'},
+   {id:'niebla',z:200,tipo:'banda',provisional:'niebla',dinamica:true,opacidad:.18,opacidadFinal:.065},
+   {id:'motas',z:210,tipo:'pantalla',provisional:'motas',dinamica:true},
+   {id:'primerPlano',z:220,tipo:'pantalla',provisional:'frenteParamo'}]},
  // Capítulo 7 provisional: el poblado.
  poblado:{horizonte:.245,semilla:104,paleta:['#b3b0da','#ffe0b0','#c9d983','#86b878','#5f8a6c','#3f725c'],
   capas:escenaProvisional({camino:{fase:6}})},

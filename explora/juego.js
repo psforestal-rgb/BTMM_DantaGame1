@@ -5,7 +5,7 @@ const KEY='huellas.explora.2',KEY_ANTERIOR='huellas.explora.1';
 const RUTAS_ANTERIORES=['despertar','robledal','turbera','carretera','jardinera','paramo','senderos'];
 // Capítulos cuyos objetivos cambiaron: una partida que venía en curso empieza ese capítulo desde el inicio.
 const OBJETIVOS_NUEVOS=new Set(['carretera','senderos']);
-const nuevosDatos=()=>({peques:true,mando:'derecha',sonido:true,voz:false,reducir:!!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches,encuentro:false,ciclo:true,acc:'none',album:[],hechas:[],recuerdo:[],sellos:[],insignias:[],jardinLibre:[],barroLibre:null,partida:null,paseo:null,libres:0,puntos:0,migrada:false});
+const nuevosDatos=()=>({peques:true,mando:'derecha',sonido:true,voz:false,reducir:!!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches,encuentro:false,ciclo:true,acc:'none',album:[],hechas:[],recuerdo:[],sellos:[],insignias:[],jardinLibre:[],barroLibre:null,vigiaLibre:null,partida:null,paseo:null,libres:0,puntos:0,migrada:false});
 let sinGuardar=false;
 const datos=nuevosDatos();
 // Una ruta jugable en Aventura o como extra (no la de Vida libre).
@@ -29,6 +29,8 @@ function leer(){
   datos.jardinLibre=plantasValidas(raw.jardinLibre);
   // Ronda de Detectives del barro en Vida libre: aparte de la partida y sin premios.
   datos.barroLibre=microBarro(raw.barroLibre);
+  // Vigilantes del páramo en Vida libre: también aparte de la partida y sin premios.
+  datos.vigiaLibre=microVigia(raw.vigiaLibre);
   const p=raw.partida,ruta=p?id(p.ruta):null,i=rutaDePartida(ruta);
   if(i>=0&&Number.isInteger(p.paso)&&p.paso>=0&&p.paso<=3&&Number.isFinite(p.x)&&Number.isFinite(p.y)){
    if(anterior&&OBJETIVOS_NUEVOS.has(ruta))datos.partida={ruta,paso:0,dir:1,x:rutas[i].inicio[0],y:rutas[i].inicio[1]};
@@ -39,6 +41,7 @@ function leer(){
     if(tipo==='bosque'&&['robles','jardin','hecho'].includes(m.fase))
      datos.partida.micro={fase:m.fase,intentos:Number.isSafeInteger(m.intentos)?clamp(m.intentos,0,99):0,hallados:m.fase==='robles'?[]:plantasValidas(m.hallados)};
     else if(tipo==='barro'){const b=microBarro(m);if(b)datos.partida.micro=b}
+    else if(tipo==='vigilantes'){const v=microVigia(m);if(v)datos.partida.micro=v}
    }
    if(rasgo('carretera',i))datos.partida.y=Math.max(62,datos.partida.y)
   }
@@ -60,6 +63,17 @@ function microBarro(m){
  return {fase:m.fase,resueltas,huella:abierta?m.huella:null,opciones:abierta?opciones:[],
   intentos:Number.isSafeInteger(m.intentos)?clamp(m.intentos,0,99):0,ultima:Number.isSafeInteger(m.ultima)?clamp(m.ultima,-1,2):-1,
   evitar:ids.includes(m.evitar)?m.evitar:null}
+}
+/* Avance de Vigilantes del páramo con datos reconocibles, o null. paso es el momento (0 a 3; 3 es el final), resuelto
+   dice si el momento ya se acertó, opciones son las de ese momento (con la correcta) y ultima, el lugar de la anterior. */
+function microVigia(m){
+ const N=vigilantesParamo.momentos.length;
+ if(!m||typeof m!=='object'||!['momentos','hecho'].includes(m.fase)||!Number.isSafeInteger(m.paso))return null;
+ const paso=clamp(m.paso,0,N),mo=vigilantesParamo.momentos[paso],ids=mo?mo.opciones.map(o=>o[0]):[];
+ const opciones=Array.isArray(m.opciones)?[...new Set(m.opciones.filter(k=>ids.includes(k)))]:[];
+ const valida=!!mo&&opciones.length>=2&&opciones.length<=3&&opciones.includes(ids[0]);
+ return {fase:m.fase,paso,resuelto:valida&&m.resuelto===true,opciones:valida?opciones:[],
+  intentos:Number.isSafeInteger(m.intentos)?clamp(m.intentos,0,99):0,ultima:Number.isSafeInteger(m.ultima)?clamp(m.ultima,-1,2):-1}
 }
 // Claves conocidas de las epífitas, sin repetir y en el orden en que se vieron.
 function plantasValidas(lista){
@@ -96,7 +110,7 @@ function actual(){
  if(!libre)return fase().pasos[estado.paso]||null;
  let o=fase().objetos.find(o=>o[0]===libreId);
  if(!o)return null;
- let ficha=fichas[o[5]],nombre=({casa:'la cabaña',flor:'la dalia',otra:'la flor del colibrí',ave:'el quetzal',avecita:'el quetzal',pizote:'el pizote',hoja:'la hoja del roble',fruto:'la bellota',arbol:'el roble',cojin:'el musgo',poza:'la charca',puya:'la puya',canas:'la chusquea',par:'la otra danta',macolla:'la chusquea',baya:'el arbusto con frutos',jardin:'la dalia del jardín',cerco:'el arbusto del cerco',animal:'el perezoso',viaje:'las semillas',retoño:'el brote',fruta:'los frutos',mirador:'el mirador'})[o[0]]||ficha?.[0]||'el paisaje';
+ let ficha=fichas[o[5]],nombre=({casa:'la cabaña',flor:'la dalia',otra:o[1]==='puya'?'la puya':'la flor del colibrí',ave:'el quetzal',avecita:'el quetzal',pizote:'el pizote',hoja:'la hoja del roble',fruto:'la bellota',arbol:'el roble',cojin:'el musgo',poza:'la charca',puya:'la puya',canas:'la chusquea',par:'la otra danta',macolla:'la chusquea',baya:'el arbusto con frutos',jardin:'la dalia del jardín',cerco:'el arbusto del cerco',animal:'el perezoso',viaje:'las semillas',retoño:'el brote',fruta:'los frutos',mirador:'el mirador'})[o[0]]||ficha?.[0]||'el paisaje';
  return [o[0],'Buscá '+nombre.toLowerCase(),'Encontrá '+nombre.toLowerCase(),ficha?.[2]||'Observá el paisaje.',ficha?.[2]||'¡Bien!']
 }
 let audio=null,enAguaAntes=false;
@@ -171,7 +185,8 @@ function iniciar(n=0,modoLibre=false,continuar=false){
  $('inicio').hidden=true;$('hud').hidden=false;
  reajustar();reiniciarSector();actualizarMeta(true);guardar();canvas.focus({preventScroll:true});
  if(estado.paso===3&&!libre){cierre();return}
- if(libre)aviso(datos.mando==='tocar'?'Tocá lo que querás explorar. Cambiá de lugar desde la pausa.':'Mové la palanca para explorar. Podés cambiar de lugar en la pausa.',5.8);
+ if(libre&&rutas[n].id==='paramo')aviso(datos.mando==='tocar'?'Tocá lo que querás explorar. Tocá una bahía para jugar con Visera.':'Mové la palanca para explorar. En la pausa está Vigilantes del páramo.',5.8);
+ else if(libre)aviso(datos.mando==='tocar'?'Tocá lo que querás explorar. Cambiá de lugar desde la pausa.':'Mové la palanca para explorar. Podés cambiar de lugar en la pausa.',5.8);
  else if(esTutorial())aviso(datos.mando==='tocar'?'Tocá el paisaje para caminar.':'Mové la palanca para caminar.',5.2);
  else if(sinGuardar)aviso('El avance queda solo en esta pestaña.',5.6);
  pintar()
@@ -180,6 +195,7 @@ function iniciar(n=0,modoLibre=false,continuar=false){
 function cierre(){
  if(fase().microjuego==='bosque'&&estado.micro?.fase!=='hecho'){bosque.abrir();return}
  if(fase().microjuego==='barro'&&estado.micro?.fase!=='hecho'){barro.abrir();return}
+ if(fase().microjuego==='vigilantes'&&estado.micro?.fase!=='hecho'){vigilantes.abrir();return}
  pregunta()
 }
 // El barro limpio de la turbera: en Vida libre abre Detectives del barro; en Aventura espera a los tres hallazgos.
@@ -233,6 +249,7 @@ function inspeccion(o){
 function ir(px,py,tocar){
  if(!juega||panel.open||espera>0)return;
  let o=tocar?encontrar(px,py):null;
+ if(!o&&idEscena()==='paramo'&&py<rect.y){dejarControl();if(tocar)bahiaTocada(px,py);return}
  if(enfocar){inspeccion(o);return}
  if(o&&['pizote','animal','ave','avecita','par'].includes(o.id)){
   dejarControl();
@@ -276,6 +293,14 @@ function llegada(o){
   aviso(alternativa[o.k]||'Mirá bien la pista. Podés tocar la nariz para olfatear.',3.5);return
  }
  acertar(o)
+}
+/* La franja de la Interamericana en el páramo queda sobre la zona de juego: la danta nunca camina hacia ella. Una bahía es
+   el punto seguro de observación: en Vida libre abre Vigilantes del páramo; en Aventura, Visera espera a los tres hallazgos. */
+function bahiaTocada(px,py){
+ const {bahias,u}=viaParamo(),b=bahias.find(b=>Math.abs(px-b.x)<b.medio+10*u&&py>b.orilla-24*u&&py<b.fondo+12*u);
+ if(!b){aviso('La danta se queda en el páramo, lejos de la carretera.',3.6);return}
+ if(libre){vigilantes.abrir('libre');return}
+ aviso(estado.paso<3?'Desde la bahía la familia mira con binoculares. Visera te espera después de los tres hallazgos.':'Desde la bahía la familia mira con binoculares.',4.6)
 }
 function barroTocado(){
  if(libre){dejarControl();barro.abrir('libre');return}
@@ -426,7 +451,7 @@ window.addEventListener('keyup',e=>teclas.delete(e.key.length===1?e.key.toLowerC
 window.addEventListener('blur',()=>{dejarControl();if(juega)guardar()});
 window.addEventListener('pagehide',()=>{dejarControl();guardar()});
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&juega){guardar();if(!panel.open)pausar()}});
-window.addEventListener('resize',()=>{dejarControl();reajustar();bosque.reajustar();barro.reajustar()});
+window.addEventListener('resize',()=>{dejarControl();reajustar();bosque.reajustar();barro.reajustar();vigilantes.reajustar()});
 let anterior=0,autoT=0;
 function cuadro(ms){
  const dt=Math.min(.35,(ms-anterior)/1000);

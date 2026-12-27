@@ -38,10 +38,13 @@ function mundo(W,H,datos={},{registro}={}){
   let vistasBosque=0;bosque.mostrar=()=>{vistasBosque++;panel.open=true};
   // Lo mismo con Detectives del barro (capítulo 4).
   let vistasBarro=0;barro.mostrar=()=>{vistasBarro++;panel.open=true};
+  // Y con Vigilantes del páramo (capítulo 5).
+  let vistasVigia=0;vigilantes.mostrar=()=>{vistasVigia++;panel.open=true};
   // Resuelve el microjuego del capítulo actual sin errores (o con los que ya se hayan hecho).
   function resolverMicro(){
    if(fase().microjuego==='bosque'){bosque.elegir('robleVeterano');for(const [k] of bosqueEscondido.plantas)bosque.hallar(k);return bosque.seguir()}
    if(fase().microjuego==='barro'){for(let i=0;i<9&&!barro.completo();i++){barro.elegir(barro.micro().huella);barro.siguiente()}if(barro.micro()?.huella)barro.siguiente();return barro.seguir()}
+   if(fase().microjuego==='vigilantes'){for(let i=0;i<9&&!vigilantes.completo();i++){if(!vigilantes.micro().resuelto)vigilantes.elegir(vigilantes.correcta);vigilantes.siguiente()}return vigilantes.seguir()}
    return false
   }
   function sim(seconds){for(let i=0;i<seconds*60;i++)avanzar(1/60)}
@@ -92,6 +95,14 @@ for(const [w,h] of [[320,568],[390,844],[844,390],[1363,936]])for(const peq of [
    const m=estado.micro;assert.equal(m.opciones.length,${peq}?2:3);
    assert.equal(barro.elegir(m.opciones.find(k=>k!==m.huella)),'pista');
    assert.ok(resolverMicro());panel.open=false
+  }
+  // En El páramo, antes de la decisión final: Vigilantes del páramo, con un error en el aviso y su pista.
+  if(r.microjuego==='vigilantes'){
+   sim(3);assert.equal(preguntas,n,'el microjuego va antes de la decisión final');assert.equal(estado.micro.fase,'momentos');
+   const m=estado.micro;assert.equal(m.opciones.length,${peq}?2:3);
+   vigilantes.elegir(vigilantes.correcta);vigilantes.siguiente();vigilantes.elegir(vigilantes.correcta);vigilantes.siguiente();
+   assert.equal(vigilantes.elegir(m.opciones.find(k=>k!==vigilantes.correcta)),'pista');assert.equal(m.paso,2);
+   assert.ok(resolverMicro());panel.open=false;assert.ok(datos.insignias.includes('vigilanteParamo'))
   }
   assert.equal(preguntas,n+1);
   completar();assert.equal(datos.hechas.length,n+1);assert.ok(datos.hechas.includes(r.id))
@@ -646,7 +657,7 @@ test('Aventura sigue el orden acordado con ids estables, escenas y rasgos; el t�
   assert.equal(new Set(rutas.map(r=>r.id)).size,rutas.length);
   for(const r of rutas){assert.ok(escenas[escenaDe(r)],r.id);assert.ok(r.rasgos.every(x=>conocidos.includes(x)),r.id)}
   for(const id of Object.keys(escenas))for(const c of escenas[id].capas)if(c.provisional)assert.ok(capasProvisionales[c.provisional],id+' '+c.id);
-  assert.deepEqual(rutas.filter(r=>r.provisional).map(r=>r.id),['senderos','paramo','carretera','poblado']);
+  assert.deepEqual(rutas.filter(r=>r.provisional).map(r=>r.id),['senderos','carretera','poblado']);
   assert.deepEqual(rutas.filter(r=>!r.aventura).map(r=>r.id),['jardinera','parque']);
   // El capítulo 2 y Vida libre comparten el mismo terreno y las mismas piezas.
   const s=rutas[R('senderos')],p=rutas[R('parque')];
@@ -1528,7 +1539,7 @@ test('Los fondos del parque usan su WebP solo si la clave está registrada y las
   assert.deepEqual(p.filter(c=>c.z<60).map(c=>[c.id,c.z]),[['cielo',0],['astro',10],['nubes',20],['lejania',30],['cerros',40],['arboleda',50],['bruma',55]]);
   // Las demás escenas no reciben ningún fondo ni ninguna clave nueva.
   for(const [id,e] of Object.entries(escenas))if(id!=='parque')for(const c of e.capas){
-   assert.ok(!claves.includes(c.src)&&!c.clave,id+' '+c.id);if(c.id==='arboleda')assert.equal(c.tipo,id==='turbera'?'banda':'dispersos')
+   assert.ok(!claves.includes(c.src)&&!c.clave,id+' '+c.id);if(c.id==='arboleda')assert.equal(c.tipo,['turbera','paramo'].includes(id)?'banda':'dispersos')
   }
   const piezas=escenas.parque.piezas;assert.equal(new Set(piezas).size,piezas.length,'sin claves repetidas en piezas');
   for(const k of claves)assert.ok(!piezas.includes(k)&&!(escenas.parque.bajoDemanda||[]).includes(k))`);
@@ -1689,7 +1700,7 @@ test('La turbera conserva su inicio, sus tres objetivos en orden y sus fichas, s
   assert.ok(ids.includes('orillas')&&ids.includes('primerPlano'));
   assert.ok(!escenas.turbera.trazados&&!escenas.turbera.visitantes);
   // El camino de los demás capítulos sigue igual.
-  assert.ok(escenas.despertar.capas.some(c=>c.id==='camino')&&escenas.paramo.capas.some(c=>c.id==='camino'));
+  assert.ok(escenas.despertar.capas.some(c=>c.id==='camino')&&!escenas.paramo.capas.some(c=>c.id==='camino'));
   // La decisión final es una situación imaginada en la libreta, con los mismos ids.
   assert.equal(r.final[0],'limpieza');assert.ok(/^Imaginá/.test(r.final[2]));assert.ok(!/visitante/i.test(r.final[1]));
   // Los tres objetivos se encuentran en orden.
@@ -1871,7 +1882,7 @@ test('Las trece claves de la turbera son opcionales: src solo registradas, plant
   assert.equal(c('lejania').src,'lejaniaTurbera');assert.equal(c('lejania').lineaHorizonte,156);
   assert.equal(c('cerros').src,'cerrosTurbera');assert.equal(c('arboleda').tipo,'banda');assert.equal(c('suelo').src,'sueloTurbera');
   // El parque y los demás capítulos no cambian.
-  assert.ok(escenas.paramo.capas.every(c=>!c.src));assert.ok(escenas.parque.capas.every(c=>!c.src||/Parque$/.test(c.src)));
+  assert.ok(escenas.paramo.capas.every(c=>!c.src||/Paramo$/.test(c.src)));assert.ok(escenas.parque.capas.every(c=>!c.src||/Parque$/.test(c.src)));
   // Lo que se precarga y lo que espera al microjuego.
   const pre=recursos.clavesDe('turbera'),anticipo=recursos.clavesDe('turbera',true);
   for(const k of ${JSON.stringify(CLAVES_TURBERA)})assert.ok(pre.has(k)&&!anticipo.has(k),k);
@@ -1951,5 +1962,195 @@ test('Los animales de Peques se dibujan dentro del ancho que deja la miniatura',
   recursos.dibujar=(ctx,k,alto)=>{dibujos++;assert.ok(alto*1.5<=62+1e-6);return true};
   for(const a of detectivesBarro.animales)assert.ok(barro.dibujarAnimal(g,a.id,32,60,70,62));
   assert.equal(dibujos,4)
+ })()`)
+});
+
+test('El páramo deja la torre, la carretera y ambas bahías fuera de la zona de juego',()=>{
+ for(const [w,h] of [[320,568],[360,740],[390,844],[568,320],[740,360],[844,390],[936,1363],[1363,936]]){
+  mundo(w,h).run(`(()=>{
+   iniciar(R('paramo'));espera=0;
+   const esc=escenas.paramo,{bahias,u,a,y,familia}=viaParamo();
+   assert.ok(!esc.capas.some(c=>c.id==='camino'));assert.equal(bahias.length,2);
+   assert.deepEqual(esc.capas.filter(c=>c.dinamica).map(c=>c.id),['niebla','motas']);
+   assert.ok(!objetos().some(o=>o.id==='torre'));
+   assert.equal(visitantes.length,0);assert.deepEqual(familia.map(v=>v[0]),['tour_bino','tour_cam']);
+   for(let i=0;i<=100;i++)assert.ok(y(W*i/100)+a+3*u<Y(0));
+   for(const b of bahias)assert.ok(b.fondo<Y(0)&&b.orilla<b.fondo);
+   for(const [,x,v,alto] of familia){
+    assert.ok(bahias.some(b=>Math.abs(x-b.x)<b.medio-12*u&&v>b.orilla&&v<b.fondo));
+    assert.ok(v>y(x)+a+3*u);assert.ok(v-alto>0)
+   }
+   ir(W*.592,H*.15,true);assert.equal(destino,null,'la torre no es un destino');
+   ir(bahias[0].x,bahias[0].fondo,true);assert.equal(destino,null,'la familia se observa a distancia');
+   const objetivos=rutas[R('paramo')].pasos.map(p=>p[0]);
+   assert.deepEqual(objetivos,['pasado','altura','otra']);
+   for(const id of objetivos){
+    const o=objetos().find(o=>o.id===id);
+    assert.equal(encontrar(o.cx,o.y-.465*o.h)?.id,id);
+    ir(o.cx,o.y-.465*o.h,true);assert.equal(destino?.id,id)
+   }
+   iniciar(R('paramo'),true);libreId='otra';assert.equal(actual()[1],'Buscá la puya')
+  })()`)
+ }
+});
+test('El páramo pide las plantas al entrar y deja la columna de humo y la insignia bajo demanda',()=>{
+ const registro={};
+ for(const k of ['cieloParamo','lejaniaParamo','cerrosParamo','matorralParamo','sueloParamo','chusqueaParamo',
+  'puyaParamo','hojasParamo','arbustoParamo','rocaParamo','pajonalParamo','humoParamo','insigniaVigilanteParamo',
+  'torreTelecomunicaciones','accesoRestringido'])registro[k]={src:'arte/cap5-paramo/p.webp',ancho:136,alto:135,capitulos:[],anticipar:false};
+ mundo(390,844,{},{registro}).run(`(()=>{
+  const actual=recursos.clavesDe('paramo'),anticipo=recursos.clavesDe('paramo',true),esc=escenas.paramo;
+  for(const k of ${JSON.stringify(Object.keys(registro))}){
+   assert.equal(actual.has(k),!esc.bajoDemanda.includes(k),k);assert.ok(!anticipo.has(k),k);
+   assert.ok(!recursos.clavesDe('turbera').has(k),k)
+  }
+  assert.deepEqual(esc.bajoDemanda,['humoParamo','insigniaVigilanteParamo']);
+  const capas=esc.capas.filter(c=>c.src);
+  assert.deepEqual(capas.map(c=>c.src),['cieloParamo','lejaniaParamo','cerrosParamo','sueloParamo','matorralParamo']);
+  for(const c of capas)assert.ok(capasProvisionales[c.provisional]);
+  iniciar(R('paramo'));const listas=new Set(['puyaParamo','hojasParamo']);
+  recursos.imagen=k=>listas.has(k)?{}:null;
+  const ob=id=>objetos().find(o=>o.id===id);
+  assert.equal(ob('otra').imagen,'puyaParamo');assert.equal(ob('otra').k,'puya');
+  assert.equal(ob('altura').imagen,undefined);assert.equal(ob('altura').k,'bambu');
+  listas.add('chusqueaParamo');assert.equal(ob('altura').imagen,'chusqueaParamo');
+  iniciar(R('turbera'));assert.ok(objetos().every(o=>!o.imagen?.endsWith('Paramo')))
+ })()`)
+});
+
+/* Capítulo 5: Vigilantes del páramo. */
+const fixturaVigia=`globalThis.Path2D=class{};`;
+test('Vigilantes del páramo: tres momentos tras los hallazgos, dos opciones en Peques y tres en general, errores sin castigo',()=>{
+ for(const peques of [true,false])for(const [w,h] of [[320,568],[844,390]])mundo(w,h).run(fixturaVigia+`(()=>{
+  datos.peques=${peques};datos.mando='tocar';datos.puntos=7;
+  const r=rutas[R('paramo')];assert.equal(r.microjuego,'vigilantes');assert.equal(r.aventura,5);assert.deepEqual(r.inicio,[46,87]);
+  assert.ok(!r.provisional);assert.deepEqual(r.pasos.map(p=>p[0]),['pasado','altura','otra']);
+  // La decisión final sigue siendo sobre el lugar de observación, con otra pregunta que el primer momento.
+  assert.equal(r.final[0],'mirador');assert.ok(/bahía/.test(r.final[3]));assert.notEqual(r.final[2],vigilantesParamo.momentos[0].pregunta);
+  iniciar(R('paramo'));vigilantes.azar=semillaAzar(11);
+  for(const id of ['pasado','altura','otra'])visita(id);
+  sim(3);assert.equal(estado.paso,3);assert.equal(preguntas,0,'el microjuego va antes de la decisión final');
+  assert.equal(vigilantes.modo,'aventura');const m=estado.micro;assert.equal(m.fase,'momentos');
+  let anterior=-1;
+  for(let paso=0;paso<3;paso++){
+   assert.equal(m.paso,paso);assert.equal(m.opciones.length,${peques}?2:3);
+   const mo=vigilantesParamo.momentos[paso],ids=mo.opciones.map(o=>o[0]);
+   assert.ok(m.opciones.includes(ids[0])&&m.opciones.every(k=>ids.includes(k)));
+   const lugar=m.opciones.indexOf(vigilantes.correcta);assert.notEqual(lugar,anterior,'la respuesta cambia de lugar');anterior=lugar;
+   // Un error: suma un intento, deja la pista y no quita puntos, láminas ni avance.
+   const album=datos.album.length;
+   assert.equal(vigilantes.elegir(m.opciones.find(k=>k!==vigilantes.correcta)),'pista');
+   assert.equal(m.intentos,1);assert.equal(m.paso,paso);assert.equal(datos.puntos,7);assert.equal(datos.album.length,album);
+   assert.equal(vigilantes.elegir('otra-cosa'),'');
+   assert.equal(vigilantes.elegir(vigilantes.correcta),'bien');assert.ok(m.resuelto);
+   assert.equal(vigilantes.elegir(vigilantes.correcta),'','un momento resuelto no se vuelve a elegir');
+   assert.equal(datos.insignias.includes('vigilanteParamo'),paso===2,'la insignia llega al terminar el tercero');
+   assert.ok(vigilantes.siguiente())
+  }
+  assert.ok(vigilantes.completo());assert.ok(vigilantes.seguir());assert.equal(estado.micro.fase,'hecho');assert.equal(preguntas,1);
+  completar();assert.ok(datos.hechas.includes('paramo'));
+  // Jugar otra vez el capítulo no repite la insignia.
+  iniciar(R('paramo'));for(const id of ['pasado','altura','otra'])visita(id);sim(3);resolverMicro();
+  assert.equal(datos.insignias.filter(k=>k==='vigilanteParamo').length,1)
+ })()`)
+});
+test('Vigilantes del páramo: el avance se guarda en la partida, se reanuda y descarta datos desconocidos',()=>{
+ const datos={};
+ mundo(390,844,datos).run(fixturaVigia+`(()=>{
+  datos.peques=false;iniciar(R('paramo'));for(const id of ['pasado','altura','otra'])visita(id);sim(3);
+  vigilantes.elegir(vigilantes.correcta);vigilantes.siguiente();vigilantes.elegir(estado.micro.opciones.find(k=>k!==vigilantes.correcta));guardar()
+ })()`);
+ const guardado=JSON.parse(datos['huellas.explora.2']).partida;
+ assert.equal(guardado.ruta,'paramo');assert.equal(guardado.micro.paso,1);assert.equal(guardado.micro.intentos,1);
+ mundo(844,390,datos).run(fixturaVigia+`(()=>{
+  assert.equal(datos.partida.micro.paso,1);assert.equal(datos.partida.micro.opciones.length,3);
+  iniciar(0,false,true);assert.equal(fase().id,'paramo');assert.equal(vigilantes.modo,'aventura');
+  assert.equal(estado.micro.paso,1);assert.equal(estado.micro.intentos,1,'la pista sigue visible');
+  assert.equal(vigilantes.elegir(vigilantes.correcta),'bien')
+ })()`);
+ for(const [micro,esperado] of [
+  [{fase:'momentos',paso:2,resuelto:true,opciones:['jugar','avisar'],intentos:3,ultima:1},{fase:'momentos',paso:2,resuelto:true,opciones:['jugar','avisar'],intentos:3,ultima:1}],
+  [{fase:'momentos',paso:1,opciones:['avisar','jugar']},{fase:'momentos',paso:1,resuelto:false,opciones:[],intentos:0,ultima:-1}],
+  [{fase:'momentos',paso:9,opciones:[]},{fase:'momentos',paso:3,resuelto:false,opciones:[],intentos:0,ultima:-1}],
+  [{fase:'otro',paso:0},undefined],['no',undefined]]){
+  mundo(390,844,{'huellas.explora.2':JSON.stringify({partida:{ruta:'paramo',paso:3,x:50,y:60,dir:1,micro}})})
+   .run(`assert.equal(datos.partida.ruta,'paramo');assert.deepEqual(datos.partida.micro,${JSON.stringify(esperado)})`)
+ }
+});
+test('En Vida libre una bahía o la pausa abren Vigilantes aparte, sin premios, sin mover a la danta, y al salir vuelve todo',()=>{
+ const datos={};
+ for(const [w,h] of [[390,844],[844,390]])mundo(w,h,datos).run(fixturaVigia+`(()=>{
+  datos.mando='tocar';iniciar(R('despertar'));visita('flor');guardar();
+  const partida=JSON.stringify(datos.partida),insignias=JSON.stringify(datos.insignias);
+  iniciar(R('paramo'),true);espera=0;estado.x=40;estado.y=60;estado.dir=-1;const camara=[cam.x,cam.y];
+  // La calzada lejos de las bahías solo da un aviso; la bahía es el punto seguro de observación.
+  const {bahias,y,a}=viaParamo();
+  ir(W*.56,y(W*.56),true);assert.equal(vigilantes.modo,'');assert.equal(destino,null);
+  ir(bahias[1].x,bahias[1].fondo-4,true);assert.equal(vigilantes.modo,'libre');assert.equal(destino,null,'la danta no camina hacia la vía');
+  assert.ok(datos.vigiaLibre);assert.equal(datos.vigiaLibre.opciones.length,datos.peques?2:3);
+  while(!vigilantes.completo()){if(!vigilantes.micro().resuelto)vigilantes.elegir(vigilantes.correcta);vigilantes.siguiente()}
+  assert.equal(JSON.stringify(datos.insignias),insignias,'Vida libre no da insignias');
+  vigilantes.seguir();
+  assert.equal(vigilantes.modo,'');assert.deepEqual([estado.x,estado.y,estado.dir],[40,60,-1]);assert.deepEqual([cam.x,cam.y],camara);
+  assert.equal(JSON.stringify(datos.partida),partida,'la partida de Aventura no cambia');
+  assert.equal(datos.vigiaLibre.paso,0,'la vuelta siguiente empieza de cero');
+  // Abrir y cerrar a mitad de camino conserva el avance de Vida libre.
+  vigilantes.abrir('libre');vigilantes.elegir(vigilantes.correcta);vigilantes.siguiente();vigilantes.cerrarLibre();
+  assert.equal(datos.vigiaLibre.paso,1);vigilantes.abrir('libre');assert.equal(vigilantes.micro().paso,1);vigilantes.cerrarLibre();
+  // En Aventura la bahía solo avisa que Visera espera a los tres hallazgos.
+  iniciar(R('paramo'));let texto='';aviso=t=>{if(t)texto=t};
+  ir(viaParamo().bahias[0].x,viaParamo().bahias[0].fondo-4,true);assert.equal(vigilantes.modo,'');assert.ok(/tres hallazgos/.test(texto));
+  datos.vigiaLibre=null
+ })()`)
+});
+test('Vigilantes del páramo: nadie entra al páramo en ningún dibujo y todo se dibuja sin WebP, quieto y en ambas orientaciones',()=>{
+ for(const [w,h] of [[320,568],[844,390]])mundo(w,h).run(fixturaVigia+`(()=>{
+  const lienzo=()=>${grabadora()};
+  // El documento simulado no crea los lienzos de los dibujos provisionales: arte solo anota qué se dibuja y dónde.
+  iniciar(R('paramo'));recursos.imagen=()=>null;arte=(g,k,x,y,h)=>g.drawImage(k,x,y,h);
+  for(const mo of vigilantesParamo.momentos){
+   for(const [id] of mo.opciones){
+    for(const [cw,ch] of [[104,78],[92,66]]){
+     const g=lienzo(),r=vigilantes.pintarOpcion(g,cw,ch,id);
+     assert.ok(g.llamadas.length>10,id);
+     if(r){
+      for(const [k,,py] of r.personas)assert.ok(py<=r.fondoBahia,id+' '+k+' fuera del páramo');
+      assert.ok(r.danta[1]>r.fondoBahia+ch*.2,'la danta lejos de la vía')
+     }
+    }
+   }
+  }
+  // Las láminas de cada momento, con pista y resueltas.
+  for(let paso=0;paso<3;paso++)for(const pista of [false,true])for(const resuelto of [false,true]){
+   const g=lienzo(),r=vigilantes.pintarLamina(g,300,190,{paso,resuelto,opciones:['x','y'],intentos:pista?1:0},pista);
+   assert.ok(g.llamadas.length>10);if(r)for(const [,,py] of r.personas)assert.ok(py<=r.fondoBahia)
+  }
+  // Nada se anima: los dibujos no dependen del tiempo ni de Reducir el movimiento.
+  const pintar=()=>{const g=lienzo();vigilantes.pintarLamina(g,300,190,{paso:2,resuelto:false,opciones:['x','y'],intentos:1},true);return JSON.stringify(g.llamadas)};
+  const a=pintar();tiempo+=7.3;datos.reducir=!datos.reducir;assert.equal(pintar(),a);
+  // La insignia sin WebP también se dibuja.
+  let pintada=false;const cv={style:{},getContext:()=>{pintada=true;return lienzo()}};vigilantes.pintarInsignia(cv,'vigilanteParamo',64);assert.ok(pintada)
+ })()`)
+});
+test('Vigilantes del páramo pide el humo solo en el aviso, lo suelta al salir y deja la insignia para el álbum',()=>{
+ const registro={humoParamo:{src:'arte/cap5-paramo/h.webp',ancho:166,alto:247,ancla:[.337,.959],capitulos:[],anticipar:false},
+  insigniaVigilanteParamo:{src:'arte/cap5-paramo/v.webp',ancho:256,alto:256,ancla:[.5,.5],capitulos:[],anticipar:false}};
+ mundo(390,844,{},{registro}).run(fixturaVigia+`(()=>{
+  recursos.cargar=k=>Promise.resolve(null);
+  iniciar(R('paramo'));for(const id of ['pasado','altura','otra'])visita(id);sim(3);
+  assert.deepEqual(vigilantes.pedidas,[]);assert.ok(!recursos.retenida('humoParamo'));
+  vigilantes.elegir(vigilantes.correcta);vigilantes.siguiente();assert.deepEqual(vigilantes.pedidas,[]);
+  vigilantes.elegir(vigilantes.correcta);vigilantes.siguiente();
+  assert.deepEqual(vigilantes.pedidas,['humoParamo']);assert.ok(recursos.retenida('humoParamo'));
+  assert.ok(!recursos.retenida('insigniaVigilanteParamo'));
+  vigilantes.elegir(vigilantes.correcta);vigilantes.siguiente();
+  assert.deepEqual(vigilantes.pedidas,[],'el final ya no muestra el humo');assert.ok(!recursos.retenida('humoParamo'));
+  vigilantes.seguir();assert.equal(vigilantes.modo,'');
+  // Salir a mitad del aviso también suelta el humo.
+  datos.vigiaLibre={fase:'momentos',paso:2,resuelto:false,opciones:[],intentos:0,ultima:-1};
+  iniciar(R('paramo'),true);vigilantes.abrir('libre');assert.ok(recursos.retenida('humoParamo'));
+  vigilantes.cerrarLibre();assert.ok(!recursos.retenida('humoParamo'));
+  // Las demás escenas no piden ninguna clave del páramo.
+  for(const id of ['parque','turbera','robledal','portada'])for(const k of ['humoParamo','insigniaVigilanteParamo'])assert.ok(!recursos.clavesDe(id).has(k),id+' '+k)
  })()`)
 });
