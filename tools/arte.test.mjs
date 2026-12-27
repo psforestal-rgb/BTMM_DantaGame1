@@ -161,6 +161,33 @@ test('Los tres robles conservan su apoyo, escala y transparencia sin precarga ge
   assert.equal(run(`recursos.clavesDe('portada').has('${clave}')`),false,clave);
  }
 });
+test('Las epífitas del roble se cargan a pedido y mantienen su apoyo en la corteza',async()=>{
+ const {ctx,run}=cargar(),rec=run('recursos'),roble=rec.entrada('robleVeterano');
+ const claves=['helechoEpifito','bromeliaTanque','orquideaEpifita','musgoRama'];
+ let cargas=0;
+ ctx.Image=class{set src(url){cargas++;this.onload()}};
+ assert.deepEqual(Object.keys(roble.epifitas).sort(),[...claves].sort());
+ for(const k of claves){
+  const e=rec.entrada(k),[x,y,h]=roble.epifitas[k],[ax,ay]=e.ancla;
+  assert.ok(h>0&&h<=e.alto,k);
+  assert.equal(rec.clavesDe('portada').has(k),false,k);
+  assert.ok(!e.fotogramas,k);
+  const b=readFileSync(join(dir,e.src)),tipo=b.toString('ascii',12,16);
+  assert.ok((tipo==='VP8X' && b[20]&0x10) || (tipo==='VP8L' && b[24]&0x10),k);
+  const img=await rec.cargar(k);
+  assert.ok(img,k);
+  assert.equal(await rec.cargar(k),img,k);
+  const w=e.ancho*h/e.alto;
+  assert.ok(x-w*ax>=0 && x+w*(1-ax)<=roble.ancho,k);
+  assert.ok(y-h*ay>=0 && y+h*(1-ay)<=roble.alto,k);
+  const trazos=[],g={drawImage(...args){trazos.push(args)}};
+  assert.equal(rec.dibujar(g,k,h,0,true),true);
+  assert.equal(rec.dibujar(g,k,h,9,false),true);
+  const esperado=[img,0,0,e.ancho,e.alto,-w*ax,-h*ay,w,h];
+  assert.deepEqual(trazos,[esperado,esperado],k);
+ }
+ assert.equal(cargas,claves.length);
+});
 test('El aguacatillo conserva la raíz y el apoyo del quetzal al cambiar de escala',async()=>{
  const {ctx,run}=cargar(),rec=run('recursos'),k='aguacatillo',e=rec.entrada(k);
  assert.ok(e);

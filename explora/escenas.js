@@ -34,7 +34,22 @@ const recursosArte={
  robleAdulto:{src:'arte/comun/roble-adulto.webp',
   ancho:325,alto:459,ancla:[.47,1],version:1,capitulos:[]},
  robleVeterano:{src:'arte/comun/roble-veterano.webp',
-  ancho:670,alto:540,ancla:[.42,1],version:1,capitulos:[]},
+  ancho:670,alto:540,ancla:[.42,1],version:1,capitulos:[],
+  // En la vista de detalle, [x del apoyo, y del apoyo, alto de la planta]
+  // se mide en píxeles del roble sin escalar. Se refleja el conjunto.
+  epifitas:{
+   helechoEpifito:[276,308,119],bromeliaTanque:[283,167,92],
+   orquideaEpifita:[430,343,101],musgoRama:[127,290,99]
+  }},
+ // El ancla se apoya en la corteza. Algunas hojas cuelgan por debajo.
+ helechoEpifito:{src:'arte/comun/helecho-epifito.webp',
+  ancho:137,alto:120,ancla:[.5,.57],version:1,capitulos:[]},
+ bromeliaTanque:{src:'arte/comun/bromelia-tanque.webp',
+  ancho:151,alto:120,ancla:[.5,.78],version:1,capitulos:[]},
+ orquideaEpifita:{src:'arte/comun/orquidea-epifita.webp',
+  ancho:120,alto:120,ancla:[.45,.89],version:1,capitulos:[]},
+ musgoRama:{src:'arte/comun/musgo-rama.webp',
+  ancho:139,alto:120,ancla:[.5,.54],version:1,capitulos:[]},
  // La raíz usa el ancla habitual. El agarre del quetzal se mide en píxeles
  // desde la esquina superior izquierda del WebP antes de escalar o reflejar.
  aguacatillo:{src:'arte/comun/aguacatillo.webp',
