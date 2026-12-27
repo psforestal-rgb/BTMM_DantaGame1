@@ -1379,6 +1379,10 @@ test('Los fondos del parque usan su WebP solo si la clave está registrada y las
    assert.ok(!recursos.clavesDe('parque',true).has(k),'no se anticipa desde El despertar');
    for(const id of ['portada','despertar','robledal'])assert.ok(!recursos.clavesDe(id).has(k))
   }
+  // La lejanía usa las medidas que ChatGPT probó con su WebP: banda de alto 0,25, mínimo 90 S, sin corrimiento y repetida.
+  const l=por('lejania');assert.deepEqual([l.tipo,l.alto,l.altoMinS,l.dy,l.repetir,l.z],['banda',.25,90,0,true,30]);
+  assert.equal(l.lineaHorizonte,esperadas.has('lejaniaParque')?recursosArte.lejaniaParque.lineaHorizonte??226:226);
+  assert.deepEqual(por('cielo').foco,esperadas.has('cieloParque')?recursosArte.cieloParque.foco??[.5,1]:[.5,1]);
   // La arboleda pasa a banda y conserva sus robles provisionales; el sol, las nubes y la bruma siguen iguales.
   assert.equal(por('arboleda').tipo,'banda');assert.equal(por('arboleda').especie,'robles');
   for(const id of ['astro','nubes'])assert.equal(JSON.stringify(por(id)),JSON.stringify(capasComunes.find(c=>c.id===id)));
@@ -1507,4 +1511,23 @@ test('Las bandas del parque se apoyan en el horizonte, empalman en píxeles ente
   // drawImage(img,x,y,ancho,alto): cubre de lado a lado y de arriba abajo, con el borde inferior del archivo abajo.
   assert.ok(cl[2]<=1e-9&&cl[2]+cl[4]>=W-1e-9&&Math.abs(cl[3]+cl[5]-H)<1e-9&&cl[3]<=1e-9,'cubre con foco abajo');
   assert.ok(Math.abs(cl[2]+cl[4]/2-W/2)<1e-9&&Math.abs(cl[4]/cl[5]-r.ancho/r.alto)<1e-9)`)
+});
+
+test('La cordillera se apoya por su fila 226 en el horizonte del 24,5 % y sus copias no dejan ver el cielo entre ellas',()=>{
+ for(const [w,h] of [[390,844],[844,390],[873,393]])mundo(w,h,{},{registro:{lejaniaParque:{...FONDOS.lejaniaParque,lineaHorizonte:226}}}).run(`
+  const c=escenas.parque.capas.find(k=>k.id==='lejania'),img={},r=recursosArte.lejaniaParque;
+  recursos.imagen=k=>k==='lejaniaParque'?img:null;
+  const g=${grabadoraEscala()};g.setTransform(dpr,0,0,dpr,0,0);
+  colocarCapa(g,c,{horizonte:escenas.parque.horizonte},0);
+  const t=g.llamadas.filter(l=>l[0]==='drawImage'),k=Math.max(H*.25,S*90)/r.alto;
+  assert.ok(t.length>=1&&t.every(l=>l[1]===img&&l[2]===0&&l[3]===0&&l[4]===r.ancho&&l[5]===r.alto),'archivo entero, sin recortes');
+  for(const l of t)assert.ok(Math.abs(l[7]+r.lineaHorizonte*k-H*.245)<1e-6,'fila del horizonte');
+  assert.ok(Math.abs(t[0][8]/t[0][9]-4)<2/(dpr*t[0][9]),'proporción 4 a 1');
+  // Cada copia empieza en un píxel entero del lienzo y donde termina la anterior: el alfa de la unión no baja.
+  t.forEach((l,n)=>{assert.ok(Math.abs(l[6]*dpr-Math.round(l[6]*dpr))<1e-6);if(n)assert.ok(Math.abs(l[6]-t[n-1][6]-t[n-1][8])<1e-9)});
+  assert.ok(t[0][6]<=0&&t.at(-1)[6]+t.at(-1)[8]>=W);
+  // Una sola copia y las hojas de fotogramas siguen usando su recorte.
+  const u=${grabadoraEscala()};colocarCapa(u,{...c,repetir:false},{horizonte:.245},0);assert.equal(u.llamadas.filter(l=>l[0]==='drawImage').length,1);
+  r.fotogramas={n:2,columnas:2,fps:1};const f=${grabadoraEscala()};colocarCapa(f,c,{horizonte:.245},0);
+  assert.ok(f.llamadas.filter(l=>l[0]==='drawImage').every(l=>l[4]===r.ancho/2));delete r.fotogramas`)
 });

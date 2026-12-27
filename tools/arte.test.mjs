@@ -188,12 +188,11 @@ test('El presupuesto sigue la sección 9: 800 KB para el parque, 500 KB por cap�
  mkdirSync(join(tmp,'arte','parque'),{recursive:true});mkdirSync(join(tmp,'arte','cap4-turbera'),{recursive:true});
  for(const [n,kb] of [['a',300],['b',300],['c',150],['d',260],['e',260]])writeFileSync(join(tmp,'arte','parque',n+'.webp'),webp(64,64,kb));
  writeFileSync(join(tmp,'arte','cap4-turbera','t.webp'),webp(64,64,260));
- const env=cargar();
- // Este registro de prueba reemplaza al real: los fondos del parque que ya estén registrados dejan su src.
- env.run(`for(const c of escenas.parque.capas)if(c.clave)delete c.src`);
- const base=datosDe(env),con=registro=>{const d={...base,recursosArte:registro};return validar(d,tmp)};
+ const env=cargar(),base=datosDe(env),con=registro=>{const d={...base,recursosArte:registro};return validar(d,tmp)};
  const e=(n,capitulos,carpeta='parque')=>({src:`arte/${carpeta}/${n}.webp`,ancho:64,alto:64,capitulos});
  // 750 KB en el parque: «a» la piden dos capítulos que comparten la escena y la escena la pide como pieza.
+ // Solo en esta prueba, el registro ficticio sustituye a todos los recursos reales.
+ env.run(`escenas.parque.capas=escenas.parque.capas.map(({src,...c})=>c)`);
  env.run(`escenas.parque.piezas=['a','c']`);
  let r=con({a:e('a',['senderos','parque']),b:e('b',['parque']),c:e('c',[])});
  assert.deepEqual(r.errores,[]);
