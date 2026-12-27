@@ -62,6 +62,50 @@ Las tres piezas son WebP transparentes, sin texto ni sombra pintada. El ancla es
 
 **Prueba de aceptación propuesta.** Salir del puesto, tomar el sendero y bordear la turbera. Abrir el mapa y cerrarlo, volver al robledal por el mismo sendero y girar el teléfono. Comprobar que la charca conserva su orilla, que el camino sigue unido y que los objetos cercanos al cambio de ambiente aparecen una sola vez. Repetir en sentido inverso, con la palanca en el otro lado y con «Reducir el movimiento». Al retomar Aventura, comprobar la partida guardada.
 
+## Suelo y caminos
+
+[![La danta deja huellas en el camino de tierra bajo el aguacatillo. En el claro se distingue el lastre que llega a la Interamericana. Abajo se ven los cuatro materiales.](muestras/suelo-y-caminos.webp)](muestras/suelo-y-caminos.webp)
+
+En la paleta **C · Explorador naturalista**, la tierra clara ayuda a seguir el recorrido de la danta desde el puesto hasta el robledal. El mismo material llena el paseo del claro y los senderos. Los fragmentos de hojas secas quedan en el pasto. El lastre tiene piedritas grises y beige para distinguirlo del sendero. La Interamericana conserva las líneas claras de borde y la línea amarilla discontinua. Los vehículos y las huellas los dibuja el juego. La Ruta 2 sigue sin pasos de fauna.
+
+| WebP | Clave en [escenas.js](../../explora/escenas.js) | Píxeles | Repetición | Bytes | Tope en KB |
+| --- | --- | ---: | --- | ---: | ---: |
+| [Pasto de montaña](../../explora/arte/parque/pasto-parque.webp) | `pastoParque` | 512 × 512 | Ambos ejes | 31 236 | 50 |
+| [Tierra apisonada](../../explora/arte/parque/sendero-tierra.webp) | `senderoTierra` | 256 × 256 | Ambos ejes | 4 238 | 20 |
+| [Lastre de Providencia](../../explora/arte/parque/lastre-providencia.webp) | `lastreProvidencia` | 256 × 256 | Ambos ejes | 11 264 | 25 |
+| [Interamericana](../../explora/arte/parque/interamericana-tramo.webp) | `interamericanaTramo` | 1024 × 128 | Horizontal | 9 120 | 35 |
+
+### Presupuesto del parque
+
+El límite acordado es **800 KB** de arte propio del parque. Como en las pruebas, 1 KB equivale a 1024 bytes. Los cuatro materiales suman **55 858 bytes** y ocupan 2 MiB decodificados en RGBA. Las láminas de esta guía quedan fuera del juego.
+
+| Piezas acumuladas | Bytes | KB usados | KB disponibles |
+| --- | ---: | ---: | ---: |
+| Tres robles y aguacatillo | 261 992 | 255,85 | 544,15 |
+| Árboles y cuatro texturas | 317 850 | 310,40 | 489,60 |
+| Si se abren también las cuatro epífitas y la lupa | 377 204 | 368,36 | 431,64 |
+
+La última fila reserva 59 354 bytes para el detalle bajo demanda. Para conservar los árboles aprobados y dejar margen, proponemos apuntar a 410 KB en las entregas pendientes del parque. Se repartirían 135 KB entre las tres visitas, 6 KB entre la cámara y la merienda, 30 KB para el estacionamiento, 54 KB para las seis vistas de vehículos y 185 KB para los cuatro planos de fondo. Con el jardín y la lupa quedarían 21,64 KB libres. Son objetivos para las próximas ilustraciones. Los pesos de la tabla se midieron en los archivos actuales.
+
+### Integración con Vida libre y Los senderos
+
+La lámina muestra dos encuadres del lienzo del juego en una copia local que combina esta rama con el [PR de código n.º 5 en `8007b04`](https://github.com/psforestal-rgb/BTMM_DantaGame1/tree/8007b048d1e05044e9f51b1b46db5de7d2aed53b) y el [parche de integración probado](suelo-parque.patch). La rama de arte registra los WebP con `capitulos: []`. El parche está en la documentación para que quien mantiene el motor pueda revisar los cambios en su propia rama. Los fondos, visitantes, vehículos, cabaña y parqueo siguen usando los dibujos de esa versión del motor.
+
+1. En `escenas.parque.piezas`, pedir las cuatro claves una sola vez para ambos modos. Quedan fuera de la portada. Si falta una imagen, conservar su representación provisional.
+2. En la capa `suelo` (z 60), aplicar `patron(g,'pastoParque')` al 60 % entre el degradado y la penumbra. Usar el origen del mundo y la misma superficie que el degradado. Así se conserva la transición de luz hacia los robles. La textura de pasto cubre 256 píxeles CSS por lado y las de tierra y lastre cubren 128. Los bordes siguen a cargo del motor.
+3. Rellenar el asfalto de una sola vez con `repeat-x`, ajustando los dos ejes al alto de la vía. Dibujar tiras contiguas por separado dejaba ver una línea del pasto al coincidir los extremos entre píxeles. La posición de los carriles y el límite de movimiento de la danta se mantienen.
+4. Componer el terreno en las teselas estáticas y reutilizarlo en el mapa de pausa. El suelo carece de animación y sonido. Agrega cero poses y conserva el apoyo de la danta, la marcha y el ajuste de movimiento reducido.
+
+Para reproducir la prueba, desde la raíz de una copia temporal que reúna las dos ramas, comprobar primero que el motor aún necesita estos cambios. Aplicar el parche una sola vez.
+
+```sh
+git apply --check docs/identidad-visual/suelo-parque.patch
+git apply docs/identidad-visual/suelo-parque.patch
+npm test
+```
+
+Se revisaron los bordes de los WebP tras decodificarlos y se simularon desplazamientos, giro de pantalla y consulta del mapa en Canvas con 320 × 568, 360 × 800 y 390 × 844 píxeles CSS y sus orientaciones horizontales. Al girar se mantuvieron la posición y el sentido de marcha, sin volver a solicitar las cuatro texturas. Queda por comprobar la fluidez en Android físico. En la vista horizontal del puesto, una planta coincide con el parqueo provisional. Conviene revisar ese espacio al ilustrar el estacionamiento.
+
 ## Robles de Talamanca
 
 Los tres diseños aprobados comparten el contorno oscuro de la danta. El joven tiene el tronco delgado, el adulto se abre en una horqueta alta y el veterano extiende una rama baja hacia un lado. La forma de la copa permite distinguirlos aun con los colores atenuados por la neblina. Los nombres describen las siluetas del juego. La [ficha de roble](../../explora/senderos.js) toma como referencia *Quercus costaricensis*. Las ilustraciones son interpretaciones para el juego y carecen de valor diagnóstico para estimar la edad de un árbol o identificar la especie en el campo.

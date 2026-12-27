@@ -148,6 +148,37 @@ test('Las piezas de Vida libre tienen base, transparencia y carga independiente'
   assert.equal(run(`Object.keys(escenas).some(id=>recursos.clavesDe(id).has('${clave}'))`),false);
  }
 });
+test('El terreno conserva la escala, respeta los topes por pieza y reutiliza cada descarga',async()=>{
+ const {ctx,run}=cargar(),rec=run('recursos'),pedidos=[];
+ ctx.Image=class{set src(url){pedidos.push(url);this.onload()}};
+ const materiales=[
+  ['pastoParque',512,512,50],['senderoTierra',256,256,20],
+  ['lastreProvidencia',256,256,25],['interamericanaTramo',1024,128,35]
+ ];
+ for(const [k,ancho,alto,tope] of materiales){
+  const e=rec.entrada(k);
+  assert.ok(e,k);
+  assert.equal(rec.clavesDe('portada').has(k),false,k);
+  const ruta=join(dir,e.src);
+  assert.deepEqual(dimensiones(ruta),{formato:'webp',ancho,alto},k);
+  assert.ok(statSync(ruta).size<=tope*KB,k);
+  const [a,b]=await Promise.all([rec.cargar(k),rec.cargar(k)]);
+  assert.ok(a,k);
+  assert.equal(a,b,k);
+  assert.equal(pedidos.filter(u=>u===e.src+'?v='+e.version).length,1,k);
+ }
+});
+test('Las piezas del parque caben juntas en 800 KB antes de integrar la escena',()=>{
+ const rec=cargar().run('recursos');
+ // Esta rama de arte también se prueba sin el recorrido. Al combinarla con
+ // la rama de código, incluimos las piezas adicionales de la escena una sola vez.
+ const piezas=new Set(['robleJoven','robleAdulto','robleVeterano','aguacatillo',
+  'pastoParque','senderoTierra','lastreProvidencia','interamericanaTramo']);
+ for(const k of rec.clavesDe('parque'))if(rec.entrada(k).capitulos)piezas.add(k);
+ const archivos=new Set([...piezas].map(k=>rec.entrada(k).src));
+ const peso=[...archivos].reduce((n,src)=>n+statSync(join(dir,src)).size,0);
+ assert.ok(peso<=800*KB,`El parque ocupa ${peso} bytes de ${800*KB}`);
+});
 test('Los tres robles conservan su apoyo, escala y transparencia sin precarga general',()=>{
  const {run}=cargar();
  const robles=[['robleJoven',112,.48],['robleAdulto',153,.47],['robleVeterano',180,.42]];

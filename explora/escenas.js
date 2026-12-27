@@ -28,6 +28,16 @@ const recursosArte={
   ancho:126,alto:192,ancla:[.5,1],version:1,capitulos:[]},
  casaPoblado:{src:'arte/comun/casa-poblado.webp',
   ancho:360,alto:246,ancla:[.5,1],version:1,capitulos:[]},
+ // Terreno compartido por Vida libre y Los senderos. La escena parque pide
+ // las cuatro piezas juntas. El tramo de asfalto se repite solo a lo ancho.
+ pastoParque:{src:'arte/parque/pasto-parque.webp',
+  ancho:512,alto:512,version:1,capitulos:[]},
+ senderoTierra:{src:'arte/parque/sendero-tierra.webp',
+  ancho:256,alto:256,version:1,capitulos:[]},
+ lastreProvidencia:{src:'arte/parque/lastre-providencia.webp',
+  ancho:256,alto:256,version:1,capitulos:[]},
+ interamericanaTramo:{src:'arte/parque/interamericana-tramo.webp',
+  ancho:1024,alto:128,version:1,capitulos:[]},
  // El ancla sigue el pie del tronco, incluso en el veterano de copa asimétrica.
  robleJoven:{src:'arte/comun/roble-joven.webp',
   ancho:198,alto:336,ancla:[.48,1],version:1,capitulos:[]},
