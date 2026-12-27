@@ -77,7 +77,7 @@ const barro=(()=>{
    for(let i=0;i<4;i++)oval(g,-.075+i*.05,-.39,.026,.04,'#5c4430');
    return [[0,-.34,.16],[0,.3,.16]]
   },
-  // Cabro de monte, pata trasera: dos pezuñas delgadas en punta. Esquema simulado (forma pendiente de verificar).
+  // Cabro de monte, pata trasera: dos pezuñas delgadas en punta. El esquema sirve de respaldo al WebP.
   cabro(g){
    for(const s of [-1,1]){
     g.save();g.translate(s*.085,0);g.scale(s,1);
@@ -91,7 +91,12 @@ const barro=(()=>{
  function dibujarHuella(g,k,x,y,L){
   const clave=claveHuella(k);
   g.save();g.translate(x,y);
-  if(recursos.imagen(clave)){recursos.dibujar(g,clave,L,0,true);g.restore();return {real:true,puntos:[]}}
+  if(recursos.imagen(clave)){
+   recursos.dibujar(g,clave,L,0,true);g.restore();
+   // Los anillos siguen las marcas de esta ilustración aunque cambie el tamaño de pantalla.
+   const pistas=recursos.entrada(clave)?.pistas||[];
+   return {real:true,puntos:pistas.map(([u,v,r])=>[x+u*L,y+v*L,r*L])}
+  }
   g.scale(L,L);g.lineJoin=g.lineCap='round';
   const puntos=esquemas[k](g);g.restore();
   return {real:false,puntos:puntos.map(([u,v,r])=>[x+u*L,y+v*L,r*L])}
@@ -120,8 +125,12 @@ const barro=(()=>{
 
  /* Dibujos provisionales de los animales, de perfil y mirando a la derecha, con los pies en (x, y) y alto h. La danta
     usa su dibujo del atlas. Con el WebP (animalDanta, animalCoyote…) se usa el archivo con su ancla. */
- function dibujarAnimal(g,k,x,y,h){
+ function dibujarAnimal(g,k,x,y,h,maximo=Infinity){
   const clave=claveAnimal(k);
+  if(Number.isFinite(maximo)){
+   const razon=recursos.proporcion(clave)??({danta:atlas.danto[2]/atlas.danto[3],coyote:1.63,conejo:.88,cabro:1.21}[k]);
+   h=Math.min(h,maximo/razon)
+  }
   if(recursos.imagen(clave)){g.save();g.translate(x,y);recursos.dibujar(g,clave,h,0,true);g.restore();return true}
   if(k==='danta'){arte(g,'danto',x,y,h);return false}
   g.save();g.translate(x,y);g.scale(h,h);g.lineJoin=g.lineCap='round';
@@ -296,10 +305,12 @@ const barro=(()=>{
    for(const k of m.opciones){
     const [cw,ch]=vertical()?[104,78]:[92,66],g=lienzo(dibujos[k],cw,ch);
     g.fillStyle='#e8f1d9';g.fillRect(0,0,cw,ch);
-    dibujarAnimal(g,k,cw*(datos.peques?.4:.5),ch*.94,ch*.82);
+    // Reservar el ancho de la pista para que se vean las orejas y el hocico de cada animal.
+    const r=ch*.205,ancho=datos.peques?cw-2*r-5:cw;
+    dibujarAnimal(g,k,ancho/2,ch*.94,ch*.82,ancho-5);
     // Peques: la huella de cada animal en miniatura, para comparar formas sin leer.
     if(datos.peques){
-     const r=ch*.26;g.fillStyle='#8c6c4b';g.beginPath();g.arc(cw-r-3,r+3,r,0,TAU);g.fill();
+     g.fillStyle='#b88152';g.beginPath();g.arc(cw-r-3,r+3,r,0,TAU);g.fill();
      dibujarHuella(g,k,cw-r-3,r+3,r*1.6)
     }
    }
@@ -316,7 +327,7 @@ const barro=(()=>{
   const lado=nodo('div','lado','',raiz);
   const t=nodo('p','meta','',lado);nodo('b','',a.nombre+' ',t);nodo('i','',a.cientifico,t);
   nodo('p','leccion',a.dato,lado);
-  nodo('p','meta','Huella de la pata '+a.pie+' · '+a.medida+'.'+(a.forma==='pendiente'?' Dibujo provisional de la huella.':''),lado);
+  nodo('p','meta',(a.etiqueta||'Huella de la pata '+a.pie)+' · '+a.medida+'.'+(a.forma==='pendiente'?' Dibujo provisional de la huella.':''),lado);
   const sigue=boton(ultimo?'Ver mi insignia':'Otra huella',siguiente,'principal',lado,'play');
   setTimeout(()=>sigue.focus?.(),0);
   salida(raiz);
@@ -326,7 +337,7 @@ const barro=(()=>{
    // La huella a la izquierda y el animal a su lado, apoyado en el mismo barro.
    dibujarHuella(g,a.id,ancho*.27,h*.5,Math.min(ancho*.4,h*.78));
    g.fillStyle='#e8f1d9cc';g.beginPath();g.ellipse(ancho*.72,h*.9,ancho*.24,h*.06,0,0,TAU);g.fill();
-   dibujarAnimal(g,a.id,ancho*.72,h*.9,h*.8)
+   dibujarAnimal(g,a.id,ancho*.72,h*.9,h*.8,ancho*.49)
   }};
   vista.dibujar()
  }
@@ -350,7 +361,7 @@ const barro=(()=>{
   vista={dibujar(){
    for(const k of m.resueltas){
     const [cw,ch]=[92,66],g=lienzo(dibujos[k],cw,ch);fondoBarro(g,cw,ch);
-    dibujarHuella(g,k,cw*.25,ch*.5,ch*.7);dibujarAnimal(g,k,cw*.68,ch*.94,ch*.72)
+    dibujarHuella(g,k,cw*.25,ch*.5,ch*.62);dibujarAnimal(g,k,cw*.735,ch*.94,ch*.72,cw*.49)
    }
   }};
   vista.dibujar()

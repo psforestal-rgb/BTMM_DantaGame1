@@ -1778,7 +1778,7 @@ test('Un error da un rasgo para comparar y deja probar otra vez, sin cronómetro
   for(const animal of detectivesBarro.animales){
    assert.ok(animal.rasgo.length<90&&animal.dato.length<180,'frases breves '+animal.id);
    assert.ok(['trasera','delantera'].includes(animal.pie));assert.ok(animal.presencia.length>=1&&animal.fuentesForma.length>=1);
-   for(const f of [...animal.presencia,...animal.fuentesForma])assert.ok(fuentesFauna[f]&&/^https:\\/\\//.test(fuentesFauna[f][1]),'fuente '+f)
+   for(const f of [...animal.presencia,...animal.fuentesForma]){assert.ok(fuentesFauna[f]&&/^https:\\/\\//.test(fuentesFauna[f][1]),'fuente '+f);assert.ok(/^(leída|parcial|sin abrir)/.test(fuentesFauna[f][2]),'estado de lectura de '+f)}
   }
   assert.ok(a.dato.length>0)
  })()`)
@@ -1924,5 +1924,32 @@ test('Con Reducir el movimiento la niebla de la turbera no se desplaza y la dant
   const dinamicas=escenas.turbera.capas.filter(c=>c.dinamica);assert.ok(dinamicas.length<=3);
   const grabar=t=>{const g=${grabadora()};tiempo=t;const e={home:false,i:estado.ruta,tema:escenas.turbera.paleta,horizonte:.245,y:H*.245,inicio:H*.245+.049*H};pintarCapa(g,capa,e,datos.reducir?0:tiempo);return JSON.stringify(g.llamadas)};
   assert.equal(grabar(0),grabar(7.3))
+ })()`)
+});
+
+test('Los anillos del WebP siguen las pistas al cambiar el tamaño de la huella',()=>{
+ mundo(390,844).run(`(()=>{
+  const g=${grabadora()},img={},e={pistas:[[-.1,-.3,.08],[.1,-.3,.08]]};
+  recursos.imagen=k=>k==='huellaCabro'?img:null;
+  recursos.entrada=k=>k==='huellaCabro'?e:null;
+  for(const L of [50,100]){
+   recursos.dibujar=(ctx,k,h)=>{assert.equal(k,'huellaCabro');assert.equal(h,L);return true};
+   const r=barro.dibujarHuella(g,'cabro',120,90,L);
+   assert.equal(r.real,true);
+   assert.deepEqual(r.puntos,[[120-.1*L,90-.3*L,.08*L],[120+.1*L,90-.3*L,.08*L]])
+  }
+  delete e.pistas;
+  assert.deepEqual(barro.dibujarHuella(g,'cabro',120,90,100).puntos,[]);
+  const cabro=detectivesBarro.animales.find(a=>a.id==='cabro'),conejo=detectivesBarro.animales.find(a=>a.id==='conejo');
+  assert.equal(cabro.forma,'especie');assert.ok(cabro.fuentesForma.includes('mncrCabro'));assert.equal(conejo.forma,'genero')
+ })()`)
+});
+test('Los animales de Peques se dibujan dentro del ancho que deja la miniatura',()=>{
+ mundo(390,844).run(`(()=>{
+  const g=${grabadora()};recursos.imagen=()=>({});recursos.proporcion=()=>1.5;
+  let dibujos=0;
+  recursos.dibujar=(ctx,k,alto)=>{dibujos++;assert.ok(alto*1.5<=62+1e-6);return true};
+  for(const a of detectivesBarro.animales)assert.ok(barro.dibujarAnimal(g,a.id,32,60,70,62));
+  assert.equal(dibujos,4)
  })()`)
 });

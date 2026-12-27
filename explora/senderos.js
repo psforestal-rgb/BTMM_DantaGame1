@@ -177,13 +177,17 @@ const bosqueEscondido={
               tiene una fuente leída. Con 'pendiente' el esquema de la huella es simulado y el dato no habla de esa forma.
    Las huellas provisionales son esquemas por código, no ilustraciones científicas: el dibujo definitivo llega como
    WebP (huellaDanta, huellaCoyote, huellaConejo, huellaCabro) y se pinta en su propia capa sobre barroTurbera. */
+// Cada fuente: [cita, dirección, lo que la rama de código leyó]. 'leída' si el texto se leyó entero en lo que se usa;
+// 'parcial' si solo se leyó una parte (se dice cuál); 'sin abrir' si la citó el equipo de arte (PR 4, c4458d0) y desde la
+// sesión de código no se pudo abrir. Lo que está 'sin abrir' queda pendiente de verificación.
 const fuentesFauna={
- tenorio2021:['González Tenorio, R., Eppert, A. A. y Mooring, M. S. (2021). Diversidad y patrones de actividad de mamíferos silvestres medianos y grandes en la Cordillera de Talamanca, Costa Rica. Cuadernos de Investigación UNED 13(2): e3621.','https://doi.org/10.22458/urj.v13i2.3621'],
- mncrParamos:['Museo Nacional de Costa Rica. Biodiversidad en Páramos de Talamanca: Mamíferos (página institucional, leída el 27 de diciembre de 2026).','https://www.museocostarica.go.cr/nuestro-trabajo/investigaciones/historia-natural/paramos-de-talamanca/mamiferos/'],
- lira2005:['Lira Torres, I., Naranjo Piñera, E. J. y Reyes Chargoy, M. Á. (2005). Ampliación del área de distribución de Tapirus bairdii en Oaxaca, México. Acta Zoológica Mexicana 21(1): 107-110. Cita la guía de huellas de Aranda (2000).','https://www.scielo.org.mx/j/azm/a/K4FLfnJJjJZLHjs5bsmDkjj/'],
- nps2021:['Chestnut, T., Moskowitz, D. y otros (2021). Carnivore Tracking in Washington\'s National Parks. National Park Service, Mount Rainier National Park.','https://www.nps.gov/mora/planyourvisit/upload/Carnivore-Tracks-12-20-21_508.pdf'],
- aranda2012:['Aranda Sánchez, J. M. (2012). Manual para el rastreo de mamíferos silvestres de México. CONABIO, México, D. F. Cuentas de Sylvilagus cunicularius y S. floridanus, páginas 78 a 81.','https://www.biodiversidad.gob.mx/publicaciones/versiones_digitales/ManualRastreoMamiferosMexico.pdf'],
- villarreal2014:['Villarreal-Espino-Barros, O. A. y otros (2014). Distribución regional del venado temazate rojo (Mazama temama) en el estado de Puebla, México. Revista Chapingo Serie Ciencias Forestales y del Ambiente 20(2): 251-260.','https://doi.org/10.5154/r.rchscfa.2013.12.046']
+ tenorio2021:['González Tenorio, R., Eppert, A. A. y Mooring, M. S. (2021). Diversidad y patrones de actividad de mamíferos silvestres medianos y grandes en la Cordillera de Talamanca, Costa Rica. Cuadernos de Investigación UNED 13(2): e3621.','https://doi.org/10.22458/urj.v13i2.3621','leída'],
+ mncrParamos:['Museo Nacional de Costa Rica. Biodiversidad en Páramos de Talamanca: Mamíferos (página institucional, leída el 27 de diciembre de 2026).','https://www.museocostarica.go.cr/nuestro-trabajo/investigaciones/historia-natural/paramos-de-talamanca/mamiferos/','leída'],
+ lira2005:['Lira Torres, I., Naranjo Piñera, E. J. y Reyes Chargoy, M. Á. (2005). Ampliación del área de distribución de Tapirus bairdii en Oaxaca, México. Acta Zoológica Mexicana 21(1): 107-110. Cita la guía de huellas de Aranda (2000).','https://www.scielo.org.mx/j/azm/a/K4FLfnJJjJZLHjs5bsmDkjj/','leída'],
+ nps2021:['Chestnut, T., Moskowitz, D. y otros (2021). Carnivore Tracking in Washington\'s National Parks. National Park Service, Mount Rainier National Park.','https://www.nps.gov/mora/planyourvisit/upload/Carnivore-Tracks-12-20-21_508.pdf','leída'],
+ aranda2012:['Aranda Sánchez, J. M. (2012). Manual para el rastreo de mamíferos silvestres de México. CONABIO. Sylvilagus, pp. 78–81, Canis latrans, pp. 104–105, Tapirus bairdii, pp. 164–165 y Mazama temama con M. pandora, pp. 174–175.','https://www.conanp.gob.mx/Guias/ManualRastreoMamiferosMexico.pdf','parcial: se leyeron las páginas 78 a 81 (Sylvilagus); las de Canis, Tapirus y Mazama, sin abrir'],
+ mncrCabro:['Museo Nacional de Costa Rica. Huella de cabro de monte (Mazama temama), en Mamíferos de los páramos de Talamanca. La foto ilustra las dos pezuñas.','https://www.museocostarica.go.cr/wp-content/uploads/Investigaciones/historia-natural/Paramos/Datos-Biodiversidad/Mamiferos/Riqueza/Imagenes/mazama-temama.jpg','sin abrir: la dirección no respondió desde la sesión de código'],
+ villarreal2014:['Villarreal-Espino-Barros, O. A. y otros (2014). Distribución regional del venado temazate rojo (Mazama temama) en el estado de Puebla, México. Revista Chapingo Serie Ciencias Forestales y del Ambiente 20(2): 251-260.','https://doi.org/10.5154/r.rchscfa.2013.12.046','leída']
 };
 // Claves del registro para la huella y el dibujo de cada animal: huellaDanta, animalDanta, etc.
 const claveHuella=id=>'huella'+id[0].toUpperCase()+id.slice(1),claveAnimal=id=>'animal'+id[0].toUpperCase()+id.slice(1);
@@ -192,25 +196,25 @@ const detectivesBarro={
  invitacion:'¿Quién caminó por el barro? Mirá la huella y tocá al animal que la dejó.',
  otra:'¡Hay otra huella! ¿Quién pasó por aquí?',
  reintento:'Mirala otra vez y probá con otro animal.',
- cierre:'¡Resolviste las tres huellas! Las huellas cuentan quién vive en la turbera.',
+ cierre:'¡Resolviste las tres huellas! Las huellas nos dan pistas de quién pasó por aquí.',
  rondas:3,
  animales:[
   {id:'danta',nombre:'Danta',quien:'la danta',cientifico:'Tapirus bairdii',pie:'trasera',
-   rasgo:'Contá los dedos: esta huella tiene tres dedos anchos y redondeados.',
-   dato:'Así pisa con la pata de atrás: tres dedos. Con las de adelante marca cuatro. En Talamanca las cámaras trampa la ven muy seguido.',
-   medida:'De 14 a 20 centímetros',presencia:['tenorio2021','mncrParamos'],forma:'especie',fuentesForma:['lira2005']},
+   rasgo:'Contá los tres dedos anchos. El del centro queda más adelante.',
+   dato:'La danta tiene tres dedos atrás y cuatro adelante. A veces pisa con la pata de atrás sobre la huella que dejó con la de adelante.',
+   medida:'De 14 a 20 centímetros',presencia:['tenorio2021','mncrParamos'],forma:'especie',fuentesForma:['lira2005','aranda2012']},
   {id:'coyote',nombre:'Coyote',quien:'el coyote',cientifico:'Canis latrans',pie:'delantera',
-   rasgo:'Fijate en las uñas: son cuatro dedos con una marquita de uña adelante.',
-   dato:'Marca cuatro dedos y sus uñas. En los páramos de Talamanca es el carnívoro que más se detecta, sobre todo por sus excrementos. También se oyen sus aullidos.',
-   medida:'De 5 a 8 centímetros',presencia:['mncrParamos','tenorio2021'],forma:'especie',fuentesForma:['nps2021']},
+   rasgo:'Buscá las marquitas de las uñas delante de los cuatro dedos.',
+   dato:'El coyote deja cuatro dedos. Si el barro está blandito, también se ven las uñas. En Talamanca a veces se oyen sus aullidos.',
+   medida:'De 5 a 8 centímetros',presencia:['mncrParamos','tenorio2021'],forma:'especie',fuentesForma:['nps2021','aranda2012']},
   {id:'conejo',nombre:'Conejo de monte',quien:'el conejo de monte',cientifico:'Sylvilagus dicei',pie:'trasera',
-   rasgo:'Mirá la forma: es larga y angosta, sin almohadillas.',
-   dato:'Sus patas no tienen almohadillas, sino pelo duro. Vive en los páramos de Talamanca y casi siempre se nota por sus huellas y excrementos.',
+   rasgo:'Mirá qué larga y angosta es. Los dedos se juntan en un extremo.',
+   dato:'En los páramos de Talamanca se encuentran rastros del conejo de monte. Para dibujar esta huella nos guiamos por las de otros conejos.',
    medida:'Unos 7 centímetros en conejos parecidos',presencia:['mncrParamos','tenorio2021'],forma:'genero',fuentesForma:['aranda2012']},
   {id:'cabro',nombre:'Cabro de monte',quien:'el cabro de monte',cientifico:'Mazama temama',pie:'trasera',
-   rasgo:'Mirá las puntas: son dos pezuñas delgadas.',
-   dato:'Su huella es más pequeña y delgada que la del venado cola blanca. En los páramos de Talamanca se ha registrado por sus huellas.',
-   medida:'Pendiente de medir',presencia:['mncrParamos','tenorio2021'],forma:'pendiente',fuentesForma:['villarreal2014']}
+   rasgo:'Buscá las dos pezuñas. Tienen las puntas muy juntas.',
+   dato:'El cabro de monte es un venado pequeño. Sus dos pezuñas dejan marcas lado a lado. En Talamanca también se han encontrado sus huellas.',
+   etiqueta:'Huella de pezuñas',medida:'Unos 3 centímetros en la guía de México',presencia:['mncrParamos','tenorio2021'],forma:'especie',fuentesForma:['mncrCabro','aranda2012','villarreal2014']}
  ],
  insignia:'detectiveFauna'
 };
