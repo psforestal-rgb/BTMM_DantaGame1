@@ -276,19 +276,44 @@ test('El estacionamiento y las dos vistas de cada carro conservan su ancla y se 
  assert.equal(pedidos.length,piezasProvidencia.length);
  assert.equal(new Set(pedidos).size,piezasProvidencia.length);
 });
-test('El parque con las visitas, el estacionamiento, los carros y el jardín cabe en 800 KB antes de integrar la escena',()=>{
+const fondosParque=['cieloParque','lejaniaParque'];
+test('El cielo opaco y la cordillera transparente conservan el encuadre y se piden una sola vez',async()=>{
+ const {ctx,run}=cargar(),rec=run('recursos'),pedidos=[];
+ ctx.Image=class{set src(url){pedidos.push(url);this.onload()}};
+ for(const k of fondosParque){
+  const e=rec.entrada(k),cielo=k==='cieloParque';
+  assert.ok(e,k);
+  assert.deepEqual([...e.capitulos],[]);
+  assert.ok(!e.fotogramas);
+  for(const id of ['portada','despertar','robledal'])assert.ok(!rec.clavesDe(id).has(k),id);
+  const ruta=join(dir,e.src),b=readFileSync(ruta),tipo=b.toString('ascii',12,16);
+  assert.deepEqual(dimensiones(ruta),{formato:'webp',ancho:cielo?1024:2048,alto:cielo?768:512});
+  const alfa=(tipo==='VP8X' && !!(b[20]&0x10)) || (tipo==='VP8L' && !!(b[24]&0x10));
+  assert.equal(alfa,!cielo,k);
+  assert.ok(b.length<=(cielo?35:65)*KB,k);
+  if(cielo)assert.deepEqual([...e.foco],[.5,1]);
+  else assert.equal(e.lineaHorizonte,226);
+  const [a,bis]=await Promise.all([rec.cargar(k),rec.cargar(k)]);
+  assert.ok(a,k);assert.equal(a,bis,k);
+  assert.equal(await rec.cargar(k),a,k);
+  assert.equal(pedidos.filter(url=>url===e.src+'?v='+e.version).length,1,k);
+ }
+});
+test('El parque con los fondos, las visitas, el estacionamiento, los carros y el jardín cabe en 800 KB',()=>{
  const rec=cargar().run('recursos');
  // Esta rama de arte también se prueba sin el recorrido. Al combinarla con
  // la rama de código, incluimos las piezas adicionales de la escena una sola vez.
  const piezas=new Set(['robleJoven','robleAdulto','robleVeterano','aguacatillo',
   'pastoParque','senderoTierra','lastreProvidencia','interamericanaTramo',
   'visitanteCamara','visitanteComida','visitanteSaluda','iconoFoto','comidaVisitante',
-  ...piezasProvidencia,
+  ...piezasProvidencia,...fondosParque,
   ...Object.keys(rec.entrada('robleVeterano').epifitas),'detalleOrquideaMosca']);
  for(const k of rec.clavesDe('parque'))if(rec.entrada(k).capitulos)piezas.add(k);
  const archivos=new Set([...piezas].map(k=>rec.entrada(k).src));
  const peso=[...archivos].reduce((n,src)=>n+statSync(join(dir,src)).size,0);
  assert.ok(peso<=800*KB,`El parque ocupa ${peso} bytes de ${800*KB}`);
+ const memoria=[...piezas].reduce((n,k)=>{const e=rec.entrada(k);return n+e.ancho*e.alto*4},0);
+ assert.ok(memoria<=32*MB,`El parque ocupa ${memoria} bytes de ${32*MB} en RGBA`);
 });
 test('Los tres robles conservan su apoyo, escala y transparencia sin precarga general',()=>{
  const {run}=cargar();

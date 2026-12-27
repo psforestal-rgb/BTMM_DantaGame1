@@ -86,10 +86,11 @@ El límite acordado es **800 KB** de arte propio del parque. Como en las pruebas
 | Con las tres visitas, la cámara y el pan | 422 594 | 412,69 | 387,31 |
 | Con el jardín y la lupa bajo demanda | 482 304 | 471,00 | 329,00 |
 | Con el estacionamiento y las seis vistas de vehículos | 552 734 | 539,78 | 260,22 |
+| Con el cielo y la cordillera lejana | 653 274 | 637,96 | 162,04 |
 
-El total incluye cada archivo una sola vez. El jardín y la lupa suman 59 710 bytes. Las 25 imágenes del parque ocupan 13,01 MiB en RGBA. El robledal usa **225 874 bytes, 220,58 de 500 KB**. Las insignias pertenecen a la interfaz común y se piden al mostrarlas.
+El total incluye cada archivo una sola vez. El jardín y la lupa suman 59 710 bytes. Las 27 imágenes del parque ocupan **20,01 de 32 MiB** en RGBA. El robledal usa **225 874 bytes, 220,58 de 500 KB**. Las insignias pertenecen a la interfaz común y se piden al mostrarlas.
 
-Quedan 185 KB previstos para los cuatro planos de fondo. Si se usan completos, el parque ocuparía 724,78 KB y quedarían 75,22 KB libres. Se conserva la resolución original de los tres robles y del aguacatillo.
+De los 185 KB previstos para los cuatro fondos se han usado 98,18 KB. Reservamos 50 KB para los cerros intermedios y 35 KB para la arboleda. Con esos dos tamaños estimados el parque ocuparía 722,96 KB y quedarían 77,04 KB libres. Se conserva la resolución original de los tres robles y del aguacatillo.
 
 ### Integración con Vida libre y Los senderos
 
@@ -101,6 +102,45 @@ La lámina original combina esta rama con el [PR de código n.º 5 en `8007b04`]
 4. Componer el terreno en las teselas estáticas y reutilizarlo en el mapa de pausa. El suelo carece de animación y sonido. Agrega cero poses y conserva el apoyo de la danta, la marcha y el ajuste de movimiento reducido.
 
 Se revisaron los bordes de los WebP tras decodificarlos y se simularon desplazamientos, giro de pantalla y consulta del mapa en Canvas con 320 × 568, 360 × 800 y 390 × 844 píxeles CSS y sus orientaciones horizontales. Al girar se mantuvieron la posición y el sentido de marcha, sin volver a solicitar las cuatro texturas. Queda por comprobar la fluidez en Android físico.
+
+## Cielo y cordillera de Talamanca
+
+<a href="muestras/cielo-y-cordillera.webp"><img src="muestras/cielo-y-cordillera.webp" width="432" alt="Al amanecer, la luz ámbar alcanza las cumbres y deja neblina en los valles. Abajo se ve la danta junto al puesto y el mismo horizonte en Vida libre."></a>
+
+En la vista ampliada se distinguen las pinceladas durazno sobre el azul del cielo y las crestas iluminadas entre valles de neblina. El sol y el halo se dibujan aparte. La silueta es una interpretación del paisaje de Talamanca. La vista inferior muestra el lienzo de Vida libre sin controles táctiles en una copia de prueba. Los cerros intermedios y la arboleda aún usan los dibujos provisionales.
+
+| Plano | Clave | Píxeles | Bytes | KB | RGBA |
+| --- | --- | ---: | ---: | ---: | ---: |
+| [Cielo opaco](../../explora/arte/parque/cielo-parque.webp) | `cieloParque` | 1024 × 768 | 34 396 | 33,59 | 3 MiB |
+| [Cordillera con transparencia](../../explora/arte/parque/lejania-parque.webp) | `lejaniaParque` | 2048 × 512 | 66 144 | 64,59 | 4 MiB |
+| **Dos planos** | | | **100 540** | **98,18** | **7 MiB** |
+
+### Encuadre en Los senderos y Vida libre
+
+Esta rama incluye los dos WebP y su [registro](../../explora/escenas.js), versión 1 con `capitulos: []`. El código del PR 5 debe asignar cada `src` por separado en `escenas.parque` cuando exista la clave correspondiente. Conservar `provisional` y trabajar sobre copias de las capas compartidas. El cielo y la cordillera se solicitan por capa y quedan fuera de `piezas`, de la portada y de El despertar.
+
+| Capa | Orden | Profundidad | Parámetros de la muestra |
+| --- | ---: | ---: | --- |
+| `cielo` | 0 | 0 | Cubrir el lienzo con `foco: [0.5, 1]` del registro. |
+| `lejania` | 30 | 0,3 | `tipo: 'banda'`, `alto: 0.25`, `altoMinS: 90`, `dy: 0`, `repetir: true`. Pasar `recursosArte.lejaniaParque.lineaHorizonte` a la capa. |
+
+La fila **226** se alinea al 24,5 % de la altura de referencia. Deja espacio para ver el sol entre cumbres. Mantener el astro en z 10, las nubes en z 20 y la bruma en z 55. Hacia el interior del parque el terreno oculta gradualmente el horizonte. Conservar la cámara y los límites de movimiento de la danta. Ninguno de los dos planos añade sonido, poses o movimiento autónomo.
+
+### Unión de la banda y comprobaciones
+
+Al dibujar dos copias contiguas con `drawImage` se filtraba el cielo donde los extremos caían entre píxeles. En una prueba de Canvas con la banda real a escala 0,255 y 33 desplazamientos fraccionarios, el alfa mínimo de la zona opaca en la unión fue 192 de 255. Con un relleno `repeat-x` en una sola pasada fue 255 de 255. El [parche para el PR 5](bandas-repetidas.patch) conserva el recorte de las hojas de animación, comprueba el horizonte y aísla las referencias reales en la prueba que sustituye el registro por archivos ficticios. El validador del juego sigue comprobando los archivos reales.
+
+La propuesta se verificó contra [el código de integración en `be9b9b8`](https://github.com/psforestal-rgb/BTMM_DantaGame1/commit/be9b9b8cd01db932a56efe8acbebe217e337f42c). El parche se incluye como documento. La conexión de las dos capas se ensayó únicamente en una copia local. Antes de aplicar el parche en una revisión posterior, comprobar si ya se corrigieron las uniones y la prueba de presupuesto.
+
+| Entorno de prueba | Pruebas aprobadas |
+| --- | ---: |
+| Rama de arte | 84 |
+| Con desarrollo en `18812d4` | 88 |
+| Con el PR 5 en `be9b9b8`, antes de conectar los fondos | 114 |
+| Solo código del PR 5 con el parche propuesto | 97 |
+| Copia combinada con el parche y ambos planos activos | 115 |
+
+En la última copia, el validador calcula **790,09 de 900 KB** de carga inicial. Se simularon vistas de 320 × 568, 390 × 844, 393 × 873 y 768 × 1024 en ambas orientaciones. Al repintar con cámara fija se reutilizaron las teselas y al girar no se repitieron las solicitudes de los WebP. Se comprobó que el plano de pausa conservaba la posición y la cámara. También se dibujaron escenas de noche, con movimiento reducido y con uno o ambos fondos ausentes. Quedan pendientes el control táctil, la fluidez y las uniones en Android físico.
 
 ## El puesto de guardaparques
 
@@ -118,7 +158,7 @@ La parte superior es un estudio de ambientación para El despertar. El fondo pin
 
 ### Peso y comprobaciones
 
-El archivo pesa **45 622 bytes, 44,55 de 45 KB**, y ocupa 1 228 800 bytes en RGBA. Cuenta en el arte común y en la carga inicial. El arte propio del parque se mantiene en **539,78 de 800 KB** con el estacionamiento.
+El archivo pesa **45 622 bytes, 44,55 de 45 KB**, y ocupa 1 228 800 bytes en RGBA. Cuenta en el arte común y en la carga inicial. Las siguientes cifras corresponden a la entrega del puesto, cuando el estacionamiento ya estaba incluido y faltaban los fondos. El [presupuesto del parque](#presupuesto-del-parque) recoge el total actual.
 
 | Copia de prueba | Carga inicial calculada | Pruebas aprobadas |
 | --- | ---: | ---: |
