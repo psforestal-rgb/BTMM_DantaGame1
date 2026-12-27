@@ -20,21 +20,25 @@ const sustitutos={robleVeterano:'oak1',robleAdulto:'oak2',robleJoven:'oak1',visi
 const provisionalDe=k=>atlas[k]?k:sustitutos[k]||k;
 // Un recurso registrado en escenas.js reemplaza al provisional con la misma clave (salvo la danta).
 // estado elige las celdas de un personaje con hoja de fotogramas por estados (ver recursos.js).
+// Sustituciones visuales de la escena actual (escenas.X.sustituir): solo dentro de esa escena y solo con el WebP listo.
+// Así la turbera usa su puya y sus cojines sin cambiar la puya del páramo ni los demás capítulos.
+function claveVisual(k){const s=juega&&escenas[idEscena()]?.sustituir?.[k];return s&&recursos.imagen(s)?s:k}
 function arte(g,k,x,y,h,flip=false,rot=0,estado){
+ k=claveVisual(k);
  g.save();g.translate(x,y);if(flip)g.scale(-1,1);if(rot)g.rotate(rot);
  if(recursos.dibujar(g,k,h,tiempo,datos.reducir||componiendo,estado)){}
  else if(atlas[k=provisionalDe(k)]){
   const [a,b,w,v]=atlas[k],r=w*h/v;
   g.drawImage(bitmap,a,b,w,v,-r/2,-h,r,h)
  }else{
-  const img=dibujo(k),r=h/(k==='semilla'?46:k==='agua'?66:k==='musgo'?68:k==='brote'?78:k==='roseta'?71:k==='paso'?96:108);
+  const img=dibujo(k),r=h/(k==='semilla'?46:k==='agua'||k==='barro'?66:k==='musgo'?68:k==='brote'?78:k==='roseta'?71:k==='paso'?96:108);
   g.drawImage(img,-80*r,-112.6667*r,160*r,120*r)
  }
  g.restore()
 }
 function muestra(k){
  const c=document.createElement('canvas');c.width=320;c.height=230;
- const g=c.getContext('2d');const ratio=recursos.proporcion(k)??(atlas[k]?atlas[k][2]/atlas[k][3]:['agua','musgo','roseta'].includes(k)?1.94:1.22);
+ const g=c.getContext('2d');const ratio=recursos.proporcion(k)??(atlas[k]?atlas[k][2]/atlas[k][3]:['agua','musgo','roseta','barro'].includes(k)?1.94:1.22);
  const h=Math.min(205,294/ratio);
  arte(g,k,160,115+h*.5,h);return c
 }
@@ -119,10 +123,48 @@ function orilla(g,x,y,h,espejo){
 }
 function charca(g,x,y,rx,ry){
  g.save();g.translate(x,y);g.scale(rx/100,ry/50);
- const d='M-98 -5 C-93 -42 -54 -31 -23 -44 C18 -67 55 -26 76 -25 C110 -19 114 24 64 31 Q48 53 3 46 C-47 42 -100 46 -98 -5Z';
+ const d=contornoCharca;
  trazo(g,d,'#58b4bb','#688457',8);trazo(g,d,degradado(g,-45,45,'#378694','#70cbd0','#a7e2d1'),'#ffe195',3);
  for(let i=0;i<14;i++){const a=Math.sin(i*4.7)*60,b=Math.cos(1+i*1.7)*32;linea(g,a-6,b,a+4+i%4,b,'#e4ffea97',1.8)}
  g.restore()
+}
+/* La laguna oscura de la turbera: agua honda y quieta con una orilla de musgo alrededor. Es parte del humedal: la danta
+   no se baña aquí. Usa el mismo contorno que la charca para que el respaldo ocupe el mismo lugar que tenía. */
+const contornoCharca='M-98 -5 C-93 -42 -54 -31 -23 -44 C18 -67 55 -26 76 -25 C110 -19 114 24 64 31 Q48 53 3 46 C-47 42 -100 46 -98 -5Z';
+function laguna(g,x,y,rx,ry,colores){
+ const rng=semillaAzar(411),hondo=colores?.agua||'#26494f';
+ g.save();g.translate(x,y);g.scale(rx/100,ry/50);
+ trazo(g,contornoCharca,'#6f8a48','#4d6b3c',22);
+ trazo(g,contornoCharca,degradado(g,-45,45,hondo,'#355f62','#4f7470'),'#3b5b45',4);
+ for(let i=0;i<6;i++){const a=Math.sin(i*2.9)*55,b=Math.cos(1+i*1.3)*22;linea(g,a-8,b,a+6,b,'#c8dcd055',1.6)}
+ g.restore();
+ // Cojines de musgo alrededor de la orilla, sin tapar el agua.
+ for(let i=0;i<9;i++){
+  const t=i/9*TAU+rng()*.3,px=x+Math.cos(t)*rx*1.06,py=y+Math.sin(t)*ry*.92+ry*.12;
+  if(!fueraDeZona(px,py,40*S))arte(g,'musgo',px,py,(20+rng()*12)*S,rng()<.5)
+ }
+}
+/* Centro del humedal: cojines de Sphagnum y espejos de agua pequeños y oscuros, siempre lejos de los objetos del
+   capítulo, del barro limpio y del inicio. Ninguno moja a la danta. Coordenadas en porcentajes de la zona de juego. */
+const espejosTurbera=[[33,30,4.2,2.6],[51,27,5,3],[58,42,3.6,2.2],[33,62,3.2,2],[68,30,3,1.8]];
+const cojinesTurbera=[[30,24,34],[38,34,30],[46,29,26],[55,33,32],[62,24,28],[29,42,26],[50,40,24],[66,40,30],[36,58,28],[56,52,26],[70,62,24],[27,66,30]];
+function humedal(g,colores){
+ const hondo=colores?.agua||'#26494f';
+ for(const [u,v,a,b] of espejosTurbera){
+  const x=X(u),y=Y(v),rx=a/100*rect.w,ry=b/100*rect.h;
+  if(fueraDeZona(x,y,rx*2.4))continue;
+  oval(g,x,y,rx*1.22,ry*1.4,'#6f8a48');
+  oval(g,x,y,rx,ry,hondo,'#3b5b45',1.4*S);
+  linea(g,x-rx*.4,y-ry*.2,x+rx*.2,y-ry*.2,'#c8dcd066',1.3*S)
+ }
+ for(const [u,v,h] of cojinesTurbera){const x=X(u),y=Y(v);if(!fueraDeZona(x,y,h*S*1.4))arte(g,'musgo',x,y,h*S)}
+}
+// Transición hacia el bosque: puyas, chusqueas, helechos y arbustos en el borde alto y a los lados.
+// Las rosetas decorativas son puyas sin vara florecida (roseta): la puya con flores es el objetivo del capítulo.
+const transicionTurberaLista=[['bambu',36,4,62],['roseta',45,6,44],['fern2',52,3,40],['arbusto',58,5,52],['roseta',66,3,40],
+ ['bambu',88,6,66],['fern2',94,30,44],['arbusto',3,40,48],['roseta',6,56,40],['fern2',96,66,40]];
+function transicionTurbera(g){
+ for(const [k,u,v,h] of transicionTurberaLista){const x=X(u),y=Y(v);if(!fueraDeZona(x,y,h*S*1.4))arte(g,k,x,y,h*S,u>50)}
 }
 // Rasgos de juego de cada capítulo, definidos en senderos.js. Evitan depender del número de capítulo.
 function rasgo(n,r=estado.ruta){return !!rutas[r]?.rasgos?.includes(n)}
@@ -203,6 +245,11 @@ const capasProvisionales={
  },
  portadaFlora(g){floraPortada(g)},
  charca(g,e,c){charca(g,X(c.x),Y(c.y),c.rx*rect.w,c.ry*rect.h);for(let k=0;k<4;k++)arte(g,'musgo',X(1+10*k),Y(23+6*e.rng()),(32+e.rng()*14)*S)},
+ // La turbera (capítulo 4). Cada capa usa su propio azar: no cambia la secuencia de las demás capas provisionales.
+ // La laguna se mide en unidades S, como los objetos: guarda su forma al girar la pantalla y el cojín queda en su orilla.
+ laguna(g,e,c){laguna(g,X(c.x),Y(c.y),S*c.rxS,S*c.ryS,e.colores)},
+ humedal(g,e){humedal(g,e.colores)},
+ transicion(g){transicionTurbera(g)},
  carretera(g){carretera(g)},
  marco(g,e,c){
   const rng=e.rng;
@@ -593,10 +640,28 @@ function carretera(g){
  g.setLineDash([14*S,13*S]);linea(g,0,m,W,m,'#ffdf7a',2.7*S);g.setLineDash([]);
  for(let j=1;j<10;j++)for(let y of [a,b]){let x=X(j*10);linea(g,x,y,x,y-10*S,'#f6f4e1',4*S);linea(g,x,y-8*S,x,y-10*S,'#293f4b',4*S)}
 }
-// El desnivel de la orilla depende de la posición, nunca del tiempo. Al parar se fija también la sombra.
+/* Agua visible de la charca de baño, en píxeles de pantalla: la elipse {cx, cy, a, b} que ocupa el agua dibujada.
+   Con charcaTurbera cargado sale de su entrada: el archivo se dibuja con el alto del objeto, apoyado por su ancla en el
+   punto de llegada, y agua:[cx, cy, rx, ry] son el centro y los radios del agua en píxeles del archivo. Sin el WebP sale
+   del contorno provisional, que se dibuja con centro h·0,20 sobre el punto de llegada. Todo depende del alto h del
+   objeto y de su posición en pantalla, así que al girar la pantalla el agua, la llegada y el nivel siguen juntos. */
+function aguaCharca(o){
+ const {x,y,h}=o,e=idEscena()==='turbera'&&recursos.imagen('charcaTurbera')&&recursos.entrada('charcaTurbera');
+ if(e&&Array.isArray(e.agua)){
+  const s=h/e.alto,[ax,ay]=e.ancla||[.5,1],izq=x-e.ancho*s*ax,arr=y-h*ay,[cx,cy,rx,ry]=e.agua;
+  return {real:true,cx:izq+cx*s,cy:arr+cy*s,a:rx*s,b:ry*s,h}
+ }
+ const rx=h*.86,ry=h*.42,y0=y-h*.2;
+ return {real:false,x,y0,rx,ry,cx:x+rx*.06,cy:y0+ry*.03,a:rx*.98,b:ry*.86,h}
+}
+// El nivel depende de dónde pisa la danta dentro del agua visible, nunca del tiempo. Al parar se fija también la sombra.
+// Solo la charca de baño moja: la laguna y los espejos del humedal no tienen nivel.
 function nivelCharca(){
  if(!rasgo('charca'))return 0;
- return smoothstep(0,8,12-Math.hypot((estado.x-79)*.75,estado.y-84));
+ const base=rutas[estado.ruta].objetos.find(o=>o[1]==='agua');
+ if(!base)return 0;
+ const a=aguaCharca(lienzoObjeto(base)),d=Math.hypot((X(estado.x)-a.cx)/a.a,(Y(estado.y)-a.cy)/a.b);
+ return smoothstep(0,.45,1-d)
 }
 function danta(x,y,k,dir,comiendo=0){
  const sacudida=sacudidaDanta(),imagen=spriteExpresivo(sacudida);
@@ -680,6 +745,8 @@ function aguacatillo(x,y,hq){
  const gx=x,gy=y-hq*.475,rx=gx-(px/e.ancho-ax)*w,ry=gy-(py/e.alto-ay)*h;
  return {h,w,gx,gy,rx,ry,cx:rx+(.5-ax)*w}
 }
+// La charca y el barro están en el suelo: la danta siempre pasa por encima y no los vuelve transparentes.
+const esPlano=k=>k==='agua'||k==='barro';
 function objetoVisible(o){
  if(rasgo('germinar')&&o[0]==='retoño'&&!libre&&estado.paso<2)return false;
  return true
@@ -696,12 +763,12 @@ function lienzoObjeto(o){
   return {id,k,x,y,cx:x,w:h*1.72,h:h*1.94,base:o,...(a?{yOrden:a.ry,oclusion:{cx:a.cx,w:a.w,h:a.h,y:a.ry}}:{})}
  }
  if(rasgo('carretera')&&id==='canas'&&estado.paso>=2)k='mordido';
- const kp=provisionalDe(k);
- let r=recursos.proporcion(k)??(atlas[kp]?atlas[kp][2]/atlas[kp][3]:({agua:1.96,musgo:1.62,semilla:1.46,paso:1.31,brote:.93,roseta:1.6,dalia:.81,dalia2:.82,bambu:1.08,bayas:1.06,casaPoblado:1.46,torreTelecomunicaciones:.5}[k]||1));
+ const kp=provisionalDe(k),kv=claveVisual(k);
+ let r=recursos.proporcion(kv)??(atlas[kp]?atlas[kp][2]/atlas[kp][3]:({agua:1.96,barro:1.96,musgo:1.62,semilla:1.46,paso:1.31,brote:.93,roseta:1.6,dalia:.81,dalia2:.82,bambu:1.08,bayas:1.06,casaPoblado:1.46,torreTelecomunicaciones:.5}[k]||1));
  // cx es el centro visible. Con un recurso de ancla desplazada (el roble veterano apoya el tronco en 0,42 del ancho)
  // la copa queda corrida hacia un lado: el área táctil y la transparencia al pasar detrás siguen a la copa,
  // mientras el apoyo y la distancia para encontrarlo siguen al pie del tronco.
- const ax=recursos.imagen(k)?recursos.entrada(k).ancla?.[0]??.5:.5;
+ const ax=recursos.imagen(kv)?recursos.entrada(kv).ancla?.[0]??.5:.5;
  return {id,k,x,y,cx:x+(.5-ax)*h*r,w:h*r,h,base:o}
 }
 function objetos(){return rutas[estado.ruta].objetos.filter(objetoVisible).map(lienzoObjeto)}
@@ -722,8 +789,9 @@ function pintarObjeto(o,t){
   anillo(x,y,w*.59,h*.14,'#ffed75',3*S)
  }
  if(k==='agua'){
-  charca(ctx,x,y-h*.42,h*.86,h*.42);
-  anillo(x,y-.42*h,(17+4*Math.sin(t*2))*S,6*S,'#ffffe5',1.1*S);
+  const a=aguaCharca(o);
+  if(a.real)arte(ctx,'charcaTurbera',x,y,a.h);else charca(ctx,a.x,a.y0,a.rx,a.ry);
+  anillo(a.cx,a.cy,(17+4*Math.sin(t*2))*S,6*S,'#ffffe5',1.1*S);
  }else if(k==='quetzal'){
   // El quetzal se dibuja con 1,94 veces el tamaño del objeto (89 S en el parque), igual que antes.
   const hq=S*o.base[4]*1.94,a=aguacatillo(x,y,hq);
@@ -735,7 +803,7 @@ function pintarObjeto(o,t){
    quetzal.posar(ctx,a.gx,a.gy,hq,t,0,{sinRama:true,parte:'adelante'})
   }else quetzal.posar(ctx,x,y-hq*.475,hq,t)
  }else{
-  if(k!=='sloth')sombra(ctx,(x+o.cx)/2,y,w*.42,.65,esVegetal(k)?escenas[idEscena()]?.colores?.sombra:undefined);
+  if(k!=='sloth'&&!esPlano(k))sombra(ctx,(x+o.cx)/2,y,w*.42,.65,esVegetal(k)?escenas[idEscena()]?.colores?.sombra:undefined);
   const rot=['dalia','dalia2','hojas','bambu','bayas','arbusto'].includes(k)?Math.sin(t*1.4+x)*.032:0;
   if(k==='coati')x+=Math.sin(t*1.05)*7*S;
   if(k==='brote'&&florecer>0){
@@ -818,10 +886,10 @@ function partida(){
  const extra=dibujablesSector(),orden=extra.length?lista.concat(extra):lista,base=o=>o.yOrden??o.y;
  for(let o of orden.sort((a,b)=>base(a)-base(b))){
   if(o===posado)continue;
-  if(base(o)>py+4&&tapir&&o.k!=='agua'){tapir();tapir=null}
+  if(base(o)>py+4&&tapir&&!esPlano(o.k)){tapir();tapir=null}
   if(o.pintar){if(o.x>-o.w-60*S&&o.x<W+o.w+60*S)o.pintar();continue}
   const c=o.oclusion||{cx:o.cx??o.x,w:o.w,h:o.h,y:o.y},tapa=c.y>py+4&&Math.abs(px-c.cx)<c.w*.45&&py>c.y-c.h-20*S;
-  ctx.save();if(tapa&&o.k!=='agua')ctx.globalAlpha=.53;
+  ctx.save();if(tapa&&!esPlano(o.k))ctx.globalAlpha=.53;
   pintarObjeto(o,t);ctx.restore()
  }
  if(tapir)tapir();

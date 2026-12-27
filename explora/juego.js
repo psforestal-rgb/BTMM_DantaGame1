@@ -5,7 +5,7 @@ const KEY='huellas.explora.2',KEY_ANTERIOR='huellas.explora.1';
 const RUTAS_ANTERIORES=['despertar','robledal','turbera','carretera','jardinera','paramo','senderos'];
 // Capítulos cuyos objetivos cambiaron: una partida que venía en curso empieza ese capítulo desde el inicio.
 const OBJETIVOS_NUEVOS=new Set(['carretera','senderos']);
-const nuevosDatos=()=>({peques:true,mando:'derecha',sonido:true,voz:false,reducir:!!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches,encuentro:false,ciclo:true,acc:'none',album:[],hechas:[],recuerdo:[],sellos:[],insignias:[],jardinLibre:[],partida:null,paseo:null,libres:0,puntos:0,migrada:false});
+const nuevosDatos=()=>({peques:true,mando:'derecha',sonido:true,voz:false,reducir:!!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches,encuentro:false,ciclo:true,acc:'none',album:[],hechas:[],recuerdo:[],sellos:[],insignias:[],jardinLibre:[],barroLibre:null,partida:null,paseo:null,libres:0,puntos:0,migrada:false});
 let sinGuardar=false;
 const datos=nuevosDatos();
 // Una ruta jugable en Aventura o como extra (no la de Vida libre).
@@ -27,14 +27,19 @@ function leer(){
   if(Array.isArray(raw.insignias))datos.insignias=[...new Set(raw.insignias.filter(id=>typeof id==='string'&&Object.hasOwn(insignias,id)))];
   // Plantas vistas al volver al roble veterano en Vida libre. No tocan la partida de Aventura.
   datos.jardinLibre=plantasValidas(raw.jardinLibre);
+  // Ronda de Detectives del barro en Vida libre: aparte de la partida y sin premios.
+  datos.barroLibre=microBarro(raw.barroLibre);
   const p=raw.partida,ruta=p?id(p.ruta):null,i=rutaDePartida(ruta);
   if(i>=0&&Number.isInteger(p.paso)&&p.paso>=0&&p.paso<=3&&Number.isFinite(p.x)&&Number.isFinite(p.y)){
    if(anterior&&OBJETIVOS_NUEVOS.has(ruta))datos.partida={ruta,paso:0,dir:1,x:rutas[i].inicio[0],y:rutas[i].inicio[1]};
    else datos.partida={ruta,paso:p.paso,dir:p.dir===-1?-1:1,x:clamp(p.x,2,98),y:clamp(p.y,0,98)};
    // Avance del microjuego del capítulo: solo después de los tres hallazgos y con datos reconocibles.
-   const m=p.micro;
-   if(!anterior&&rutas[i].microjuego&&datos.partida.paso===3&&m&&['robles','jardin','hecho'].includes(m.fase))
-    datos.partida.micro={fase:m.fase,intentos:Number.isSafeInteger(m.intentos)?clamp(m.intentos,0,99):0,hallados:m.fase==='robles'?[]:plantasValidas(m.hallados)};
+   const m=p.micro,tipo=rutas[i].microjuego;
+   if(!anterior&&tipo&&datos.partida.paso===3&&m){
+    if(tipo==='bosque'&&['robles','jardin','hecho'].includes(m.fase))
+     datos.partida.micro={fase:m.fase,intentos:Number.isSafeInteger(m.intentos)?clamp(m.intentos,0,99):0,hallados:m.fase==='robles'?[]:plantasValidas(m.hallados)};
+    else if(tipo==='barro'){const b=microBarro(m);if(b)datos.partida.micro=b}
+   }
    if(rasgo('carretera',i))datos.partida.y=Math.max(62,datos.partida.y)
   }
   // Último lugar de la danta en el parque de Vida libre.
@@ -42,6 +47,19 @@ function leer(){
   if(q&&Number.isFinite(q.x)&&Number.isFinite(q.y))datos.paseo={x:clamp(q.x,2,98),y:clamp(q.y,escenas.parque.limiteDanta,98),dir:q.dir===-1?-1:1};
   if(anterior&&Object.keys(raw).length)datos.migrada=true
  }catch{sinGuardar=true}
+}
+/* Avance de Detectives del barro con datos reconocibles, o null. resueltas son las huellas ya acertadas, sin repetir;
+   huella y opciones, la ronda abierta (las opciones incluyen la huella); ultima, el lugar de la respuesta anterior;
+   evitar, la última huella de la vuelta anterior en Vida libre, para no empezar con la misma. */
+function microBarro(m){
+ const ids=detectivesBarro.animales.map(a=>a.id),n=detectivesBarro.rondas;
+ if(!m||typeof m!=='object'||!['huellas','hecho'].includes(m.fase))return null;
+ const resueltas=Array.isArray(m.resueltas)?[...new Set(m.resueltas.filter(k=>ids.includes(k)))].slice(0,n):[];
+ const opciones=Array.isArray(m.opciones)?[...new Set(m.opciones.filter(k=>ids.includes(k)))]:[];
+ const abierta=ids.includes(m.huella)&&opciones.length>=2&&opciones.length<=3&&opciones.includes(m.huella);
+ return {fase:m.fase,resueltas,huella:abierta?m.huella:null,opciones:abierta?opciones:[],
+  intentos:Number.isSafeInteger(m.intentos)?clamp(m.intentos,0,99):0,ultima:Number.isSafeInteger(m.ultima)?clamp(m.ultima,-1,2):-1,
+  evitar:ids.includes(m.evitar)?m.evitar:null}
 }
 // Claves conocidas de las epífitas, sin repetir y en el orden en que se vieron.
 function plantasValidas(lista){
@@ -161,8 +179,11 @@ function iniciar(n=0,modoLibre=false,continuar=false){
 // Después de los tres hallazgos: el microjuego del capítulo si lo tiene y falta, y luego la decisión final.
 function cierre(){
  if(fase().microjuego==='bosque'&&estado.micro?.fase!=='hecho'){bosque.abrir();return}
+ if(fase().microjuego==='barro'&&estado.micro?.fase!=='hecho'){barro.abrir();return}
  pregunta()
 }
+// El barro limpio de la turbera: en Vida libre abre Detectives del barro; en Aventura espera a los tres hallazgos.
+const esBarro=o=>!!o&&o.k==='barro'&&rutas[estado.ruta].id==='turbera';
 // En Vida libre el roble veterano del parque abre El jardín del roble. El capítulo 2 conserva sus límites.
 const esVeterano=o=>libre&&!!o&&o.k==='robleVeterano'&&rutas[estado.ruta].id==='parque';
 function casa(){
@@ -184,7 +205,10 @@ function cerca(o){
 function encontrar(mx,my){
  let mejor=null,n=Infinity;
  for(const o of objetos()){
-  const ancho=Math.max(24,o.w*.53),alto=Math.max(24,o.h*.575),rx=(mx-(o.cx??o.x))/ancho,ry=(my-o.y+o.h*.465)/alto;
+  // La charca de baño se toca sobre su agua visible, que queda un poco más abajo que el centro de otros objetos.
+  const a=o.k==='agua'?aguaCharca(o):null;
+  const ancho=a?Math.max(24,a.a):Math.max(24,o.w*.53),alto=a?Math.max(24,a.b*1.3):Math.max(24,o.h*.575);
+  const rx=(mx-(a?a.cx:o.cx??o.x))/ancho,ry=(my-(a?a.cy:o.y-o.h*.465))/alto;
   if(Math.abs(rx)>1.04||Math.abs(ry)>1.08)continue;
   let valor=rx*rx+.73*ry*ry;
   if(o.id==='animal'||o.id==='ave')valor-=.25;
@@ -201,6 +225,7 @@ function observar(){
 function inspeccion(o){
  enfocar=false;$('observar').classList.remove('activo');aviso();
  if(esVeterano(o)){dejarControl();bosque.abrir('libre');return}
+ if(esBarro(o)){barroTocado();return}
  if(!o){aviso('Probá con las hojas, las flores o un animal.');return}
  if(o.base[5]&&['ave','avecita','pizote','animal','par'].includes(o.id))ganar(o.base[5]);
  cercaDe(o)
@@ -241,6 +266,7 @@ function llegada(o){
   if(p[0]===id)acertar(o);
   bosque.abrir('libre');return
  }
+ if(esBarro(o)){barroTocado();return}
  if(p[0]!==id){
   if(libre&&o.base[5]){
    ganar(o.base[5]);aviso(fichas[o.base[5]][0]+' · '+fichas[o.base[5]][2],5.3);return
@@ -250,6 +276,10 @@ function llegada(o){
   aviso(alternativa[o.k]||'Mirá bien la pista. Podés tocar la nariz para olfatear.',3.5);return
  }
  acertar(o)
+}
+function barroTocado(){
+ if(libre){dejarControl();barro.abrir('libre');return}
+ aviso('Este barro guarda huellas. Lo vas a mirar con la guardaparque después de los tres hallazgos.',4.6)
 }
 function acertar(o){
  const paso=actual();
@@ -305,10 +335,11 @@ function caminar(dt){
  dx=X(estado.x)-x;dy=Y(estado.y)-y;
  if(Math.abs(dx)>.1)estado.dir=Math.sign(dx);
  player.vx=dx/dt;player.vy=dy/dt;updateDantaGait(dt,dx/S,dy/S);
- // Misma charca que dibuja paisaje.js: al salir del agua, la danta se sacude y suena el agua.
- const mojada=nivelCharca()>0;
- if(enAguaAntes&&!mojada&&sacudirDanta()){bocado=0;efecto('agua')}
- enAguaAntes=mojada;
+ // Misma charca que dibuja paisaje.js: al salir del agua, la danta se sacude una vez y suena el agua. Cuenta como
+ // mojada cuando entró de verdad (nivel sobre 0,2); así, caminar por la orilla no repite la sacudida.
+ const nivelAgua=nivelCharca();
+ if(enAguaAntes&&nivelAgua===0){enAguaAntes=false;if(sacudirDanta()){bocado=0;efecto('agua')}}
+ else if(nivelAgua>.2)enAguaAntes=true;
  const mov=Math.hypot(dx,dy);
  if(mov>.1){
   inactivo=0;distPie+=mov;if(distPie>18*S){
@@ -395,7 +426,7 @@ window.addEventListener('keyup',e=>teclas.delete(e.key.length===1?e.key.toLowerC
 window.addEventListener('blur',()=>{dejarControl();if(juega)guardar()});
 window.addEventListener('pagehide',()=>{dejarControl();guardar()});
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&juega){guardar();if(!panel.open)pausar()}});
-window.addEventListener('resize',()=>{dejarControl();reajustar();bosque.reajustar()});
+window.addEventListener('resize',()=>{dejarControl();reajustar();bosque.reajustar();barro.reajustar()});
 let anterior=0,autoT=0;
 function cuadro(ms){
  const dt=Math.min(.35,(ms-anterior)/1000);

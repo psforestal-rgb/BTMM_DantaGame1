@@ -84,14 +84,17 @@ const rutas=[
  ['hoja','Encontrá la hoja caída','Buscá la hoja alargada del roble','Es una hoja grande y entera que cayó al suelo.','¡Esa hoja tiene nervios que salen del centro!'],
  ['arbol','Descansá bajo el roble','Elegí el refugio de copa ancha','Buscá el tronco grueso y sus ramas con plantas encima.','Qué fresca se siente la sombra.']],
  final:['comida','Ahora sos visitante','Una danta se acerca mientras merendás. ¿Qué hacés?','Guardo mi merienda y le doy espacio.','Le ofrezco un pedacito de pan.','La comida humana puede hacerle daño.','La danta encontró hojas tiernas en el bosque.']},
- {id:'turbera',aventura:4,rasgos:['charca'],nombre:'La turbera',arte:'puya',luz:'tarde',inicio:[47,81],objetos:[
+ // Capítulo 4: la turbera, un humedal de montaña sin visitas, senderos públicos, caminos ni construcciones. La laguna
+ // oscura del noroeste es parte del humedal y no moja a la danta; solo la charca de baño (poza) lo hace. El barro limpio
+ // abre Detectives del barro: en Aventura después de los tres hallazgos y en Vida libre cuando se toca (explora/barro.js).
+ {id:'turbera',aventura:4,rasgos:['charca'],microjuego:'barro',nombre:'La turbera',arte:'puya',luz:'tarde',inicio:[47,81],objetos:[
  ['cojin','musgo',24,22,98,'musgo'],['puya','puya',77,16,113,'puya'],['poza','agua',79,84,105,'agua'],
- ['macolla','bambu',14,79,68],['borde','arbusto',80,48,65],['helecho','fern1',42,50,48]],
+ ['macolla','bambu',14,79,68],['borde','arbusto',80,48,65],['helecho','fern1',42,50,48],['barro','barro',61,66,62]],
  pasos:[
  ['cojin','Buscá el musgo junto al agua','Identificá los cojines de la turbera','Parecen montañitas verdes que retienen agua. Mirá desde la orilla.','El musgo guarda agua como una esponja.'],
  ['puya','Buscá la puya con flores azules','Buscá una roseta con la floración en alto','Sus hojas salen juntas de un centro y en medio hay una vara alta.','¡Es una puya! Las hojas forman una roseta.'],
  ['poza','Llevá la danta a su charca','Encontrá el baño fuera de la turbera','Buscá un charco azul redondeado, separado del humedal.','La danta se refrescó en su charca.']],
- final:['limpieza','Ahora sos visitante','Terminó la caminata. ¿Dónde dejás la envoltura de tu merienda?','La guardo y me la llevo.','La escondo bajo el musgo.','Aunque quede escondida, la basura sigue en el humedal.','La turbera quedó limpia para quienes viven aquí.']},
+ final:['limpieza','Una página de la libreta','Imaginá que visitás un humedal y terminás tu merienda. ¿Dónde dejarías la envoltura?','La guardo y me la llevo.','La escondo bajo el musgo.','Aunque quede escondida, la basura seguiría en el humedal.','Así la turbera queda limpia para quienes viven aquí.']},
  // Capítulo 5 provisional: el páramo al amanecer (antes «La cumbre»). La torre reemplaza al mirador y no es una meta:
  // no tiene sendero público. Microjuego pendiente: Vigilantes del páramo, con las bahías de la Interamericana.
  {id:'paramo',aventura:5,provisional:true,rasgos:['amanecer'],nombre:'El páramo',arte:'torreTelecomunicaciones',luz:'alba',inicio:[46,87],objetos:[
@@ -164,8 +167,55 @@ const bosqueEscondido={
  detalle:'detalleOrquideaMosca',lupa:[.356,.108,84],
  insignia:'guardianRobles'
 };
+/* Detectives del barro, microjuego del capítulo 4. La guardaparque de la libreta muestra una huella grande en barro
+   limpio y se toca al animal que la dejó. Los datos de cada especie viven aquí, aparte de los dibujos (explora/barro.js),
+   con sus fuentes. Solo entran especies con presencia registrada en Talamanca.
+   animales   id, nombre, quien (con artículo, para la guardaparque), nombre científico, pie de la huella ('trasera' o
+              'delantera'), rasgo para comparar después de un error, dato al acertar, medida de la huella real,
+              presencia (fuentes de que vive en las alturas de Talamanca) y forma: 'especie' si la fuente de la forma
+              describe a esa especie, 'genero' si describe a otra del mismo género y 'pendiente' si la forma todavía no
+              tiene una fuente leída. Con 'pendiente' el esquema de la huella es simulado y el dato no habla de esa forma.
+   Las huellas provisionales son esquemas por código, no ilustraciones científicas: el dibujo definitivo llega como
+   WebP (huellaDanta, huellaCoyote, huellaConejo, huellaCabro) y se pinta en su propia capa sobre barroTurbera. */
+const fuentesFauna={
+ tenorio2021:['González Tenorio, R., Eppert, A. A. y Mooring, M. S. (2021). Diversidad y patrones de actividad de mamíferos silvestres medianos y grandes en la Cordillera de Talamanca, Costa Rica. Cuadernos de Investigación UNED 13(2): e3621.','https://doi.org/10.22458/urj.v13i2.3621'],
+ mncrParamos:['Museo Nacional de Costa Rica. Biodiversidad en Páramos de Talamanca: Mamíferos (página institucional, leída el 27 de diciembre de 2026).','https://www.museocostarica.go.cr/nuestro-trabajo/investigaciones/historia-natural/paramos-de-talamanca/mamiferos/'],
+ lira2005:['Lira Torres, I., Naranjo Piñera, E. J. y Reyes Chargoy, M. Á. (2005). Ampliación del área de distribución de Tapirus bairdii en Oaxaca, México. Acta Zoológica Mexicana 21(1): 107-110. Cita la guía de huellas de Aranda (2000).','https://www.scielo.org.mx/j/azm/a/K4FLfnJJjJZLHjs5bsmDkjj/'],
+ nps2021:['Chestnut, T., Moskowitz, D. y otros (2021). Carnivore Tracking in Washington\'s National Parks. National Park Service, Mount Rainier National Park.','https://www.nps.gov/mora/planyourvisit/upload/Carnivore-Tracks-12-20-21_508.pdf'],
+ aranda2012:['Aranda Sánchez, J. M. (2012). Manual para el rastreo de mamíferos silvestres de México. CONABIO, México, D. F. Cuentas de Sylvilagus cunicularius y S. floridanus, páginas 78 a 81.','https://www.biodiversidad.gob.mx/publicaciones/versiones_digitales/ManualRastreoMamiferosMexico.pdf'],
+ villarreal2014:['Villarreal-Espino-Barros, O. A. y otros (2014). Distribución regional del venado temazate rojo (Mazama temama) en el estado de Puebla, México. Revista Chapingo Serie Ciencias Forestales y del Ambiente 20(2): 251-260.','https://doi.org/10.5154/r.rchscfa.2013.12.046']
+};
+// Claves del registro para la huella y el dibujo de cada animal: huellaDanta, animalDanta, etc.
+const claveHuella=id=>'huella'+id[0].toUpperCase()+id.slice(1),claveAnimal=id=>'animal'+id[0].toUpperCase()+id.slice(1);
+const detectivesBarro={
+ guarda:'guarda',
+ invitacion:'¿Quién caminó por el barro? Mirá la huella y tocá al animal que la dejó.',
+ otra:'¡Hay otra huella! ¿Quién pasó por aquí?',
+ reintento:'Mirala otra vez y probá con otro animal.',
+ cierre:'¡Resolviste las tres huellas! Las huellas cuentan quién vive en la turbera.',
+ rondas:3,
+ animales:[
+  {id:'danta',nombre:'Danta',quien:'la danta',cientifico:'Tapirus bairdii',pie:'trasera',
+   rasgo:'Contá los dedos: esta huella tiene tres dedos anchos y redondeados.',
+   dato:'Así pisa con la pata de atrás: tres dedos. Con las de adelante marca cuatro. En Talamanca las cámaras trampa la ven muy seguido.',
+   medida:'De 14 a 20 centímetros',presencia:['tenorio2021','mncrParamos'],forma:'especie',fuentesForma:['lira2005']},
+  {id:'coyote',nombre:'Coyote',quien:'el coyote',cientifico:'Canis latrans',pie:'delantera',
+   rasgo:'Fijate en las uñas: son cuatro dedos con una marquita de uña adelante.',
+   dato:'Marca cuatro dedos y sus uñas. En los páramos de Talamanca es el carnívoro que más se detecta, sobre todo por sus excrementos. También se oyen sus aullidos.',
+   medida:'De 5 a 8 centímetros',presencia:['mncrParamos','tenorio2021'],forma:'especie',fuentesForma:['nps2021']},
+  {id:'conejo',nombre:'Conejo de monte',quien:'el conejo de monte',cientifico:'Sylvilagus dicei',pie:'trasera',
+   rasgo:'Mirá la forma: es larga y angosta, sin almohadillas.',
+   dato:'Sus patas no tienen almohadillas, sino pelo duro. Vive en los páramos de Talamanca y casi siempre se nota por sus huellas y excrementos.',
+   medida:'Unos 7 centímetros en conejos parecidos',presencia:['mncrParamos','tenorio2021'],forma:'genero',fuentesForma:['aranda2012']},
+  {id:'cabro',nombre:'Cabro de monte',quien:'el cabro de monte',cientifico:'Mazama temama',pie:'trasera',
+   rasgo:'Mirá las puntas: son dos pezuñas delgadas.',
+   dato:'Su huella es más pequeña y delgada que la del venado cola blanca. En los páramos de Talamanca se ha registrado por sus huellas.',
+   medida:'Pendiente de medir',presencia:['mncrParamos','tenorio2021'],forma:'pendiente',fuentesForma:['villarreal2014']}
+ ],
+ insignia:'detectiveFauna'
+};
 // Insignias que se pueden ganar. Cada una se otorga una sola vez.
-const insignias={guardianRobles:'Guardián de los robles'};
+const insignias={guardianRobles:'Guardián de los robles',detectiveFauna:'Detective de fauna'};
 const ensayos=[
  ['dalia','dah1.png','puy2.jpg','¿Dónde están las dalias?','Buscá flores lilas agrupadas al final de tallos altos.'],
  ['puya','puy1.jpg','blue2.jpg','¿Cuál planta forma una roseta?','En la puya las hojas largas parten de la base.'],

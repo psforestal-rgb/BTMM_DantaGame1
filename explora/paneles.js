@@ -43,8 +43,8 @@ function cerrar(){
 function abrir(titulo,volver=cerrar,tipo=''){
  dejarControl();if(datos.voz)window.speechSynthesis?.cancel();
  atras=volver;vista=tipo;
- // El microjuego del capítulo 3 usa un panel más ancho para la lámina de los robles.
- panel.classList.toggle('amplio',tipo==='bosque');
+ // Los microjuegos de los capítulos 3 y 4 usan un panel más ancho para sus láminas.
+ panel.classList.toggle('amplio',tipo==='bosque'||tipo==='barro');
  const c=$('contenido');c.replaceChildren();
  const cab=nodo('div','cab');let t=nodo('h2','',titulo,cab);t.id='encabezado';
  if(volver){
@@ -268,7 +268,7 @@ function mostrarAlbum(volver=cerrar){
  if(datos.insignias.length){
   nodo('h3','titulo-guardas','Insignias');
   const l=nodo('div','lista insignias');
-  for(const id of datos.insignias){const d=nodo('div','','',l),c=nodo('canvas','','',d);c.setAttribute('aria-hidden','true');bosque.pintarInsignia(c,id,44);nodo('span','',insignias[id],d)}
+  for(const id of datos.insignias){const d=nodo('div','','',l),c=nodo('canvas','','',d);c.setAttribute('aria-hidden','true');(id===detectivesBarro.insignia?barro:bosque).pintarInsignia(c,id,44);nodo('span','',insignias[id],d)}
  }
  boton('Jugar con fotos reales',()=>retoFoto(0,retornar),'principal');
  const l=nodo('div','lista');

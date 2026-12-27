@@ -36,6 +36,14 @@ function mundo(W,H,datos={},{registro}={}){
   pregunta=()=>{preguntas++;panel.open=true};cerrar=()=>panel.open=false;
   // El microjuego del capítulo 3 se prueba por su estado; sus vistas no tocan este documento simulado.
   let vistasBosque=0;bosque.mostrar=()=>{vistasBosque++;panel.open=true};
+  // Lo mismo con Detectives del barro (capítulo 4).
+  let vistasBarro=0;barro.mostrar=()=>{vistasBarro++;panel.open=true};
+  // Resuelve el microjuego del capítulo actual sin errores (o con los que ya se hayan hecho).
+  function resolverMicro(){
+   if(fase().microjuego==='bosque'){bosque.elegir('robleVeterano');for(const [k] of bosqueEscondido.plantas)bosque.hallar(k);return bosque.seguir()}
+   if(fase().microjuego==='barro'){for(let i=0;i<9&&!barro.completo();i++){barro.elegir(barro.micro().huella);barro.siguiente()}if(barro.micro()?.huella)barro.siguiente();return barro.seguir()}
+   return false
+  }
   function sim(seconds){for(let i=0;i<seconds*60;i++)avanzar(1/60)}
   // Índice de una ruta por su id: las pruebas no dependen del número de capítulo.
   const R=id=>{const i=indiceRuta(id);if(i<0)throw Error('Falta la ruta '+id);return i};
@@ -72,11 +80,18 @@ for(const [w,h] of [[320,568],[390,844],[844,390],[1363,936]])for(const peq of [
    assert.equal(estado.paso,j+1,fase().nombre+' paso '+j);
   }
   // En El robledal, antes de la decisión final: El bosque escondido y El jardín del roble.
-  if(r.microjuego){
+  if(r.microjuego==='bosque'){
    sim(3);assert.equal(preguntas,n,'el microjuego va antes de la decisión final');assert.equal(estado.micro.fase,'robles');
    assert.equal(bosque.elegir('robleJoven'),'pista');assert.equal(bosque.elegir('robleVeterano'),'bien');
    for(const [k] of bosqueEscondido.plantas)bosque.hallar(k);
    assert.ok(bosque.seguir());panel.open=false
+  }
+  // En La turbera, antes de la decisión final: Detectives del barro, con un error y su pista.
+  if(r.microjuego==='barro'){
+   sim(3);assert.equal(preguntas,n,'el microjuego va antes de la decisión final');assert.equal(estado.micro.fase,'huellas');
+   const m=estado.micro;assert.equal(m.opciones.length,${peq}?2:3);
+   assert.equal(barro.elegir(m.opciones.find(k=>k!==m.huella)),'pista');
+   assert.ok(resolverMicro());panel.open=false
   }
   assert.equal(preguntas,n+1);
   completar();assert.equal(datos.hechas.length,n+1);assert.ok(datos.hechas.includes(r.id))
@@ -266,7 +281,7 @@ for(const [w,h] of [[320,568],[390,844],[568,320],[844,390],[1363,936]])for(cons
      assert.equal(estado.paso,j+1,'Objetivo '+fase().pasos[j][0]+' en '+fase().nombre);
      assert.equal(mando.dedo,null)
     }
-    if(r.microjuego){bosque.elegir('robleVeterano');for(const [k] of bosqueEscondido.plantas)bosque.hallar(k);bosque.seguir()}
+    if(r.microjuego)resolverMicro();
     completar()
    }
    assert.equal(datos.hechas.length,7);assert.equal(preguntas,7)`)
@@ -457,13 +472,15 @@ test('La pista reutiliza el olfateo sin reiniciarlo ni adelantar el siguiente ge
 test('La altura en la orilla es gradual y queda fija al soltar el control',()=>{
  mundo(390,844).run(`(()=>{
   iniciar(R('turbera'));estado.y=84;estado.x=79;
-  let nivel=nivelCharca();assert.equal(nivel,1);
-  for(let x=78.5;x>=63;x-=.5){
+  let nivel=nivelCharca(),orillaX=null;assert.equal(nivel,1);
+  // Hacia el oeste el agua baja de a poco hasta la orilla del agua dibujada.
+  for(let x=78.5;x>=40;x-=.5){
    estado.x=x;const siguiente=nivelCharca();
    assert.ok(siguiente<=nivel&&nivel-siguiente<.08);nivel=siguiente;
+   if(orillaX===null&&siguiente>0&&siguiente<.6)orillaX=x
   }
   assert.equal(nivel,0);
-  estado.x=68;const orilla=nivelCharca();assert.ok(orilla>0&&orilla<1);
+  estado.x=orillaX;const orilla=nivelCharca();assert.ok(orilla>0&&orilla<1);
   sim(4);assert.equal(nivelCharca(),orilla);
  })()`)
 })
@@ -1604,4 +1621,253 @@ test('La cordillera se apoya por su fila 226 en el horizonte del 24,5 % y sus co
   const u=${grabadoraEscala()};colocarCapa(u,{...c,repetir:false},{horizonte:.245},0);assert.equal(u.llamadas.filter(l=>l[0]==='drawImage').length,1);
   r.fotogramas={n:2,columnas:2,fps:1};const f=${grabadoraEscala()};colocarCapa(f,c,{horizonte:.245},0);
   assert.ok(f.llamadas.filter(l=>l[0]==='drawImage').every(l=>l[4]===r.ancho/2));delete r.fotogramas`)
+});
+
+/* Capítulo 4: La turbera y Detectives del barro. */
+const CLAVES_TURBERA=['cieloTurbera','lejaniaTurbera','cerrosTurbera','arboledaTurbera','sueloTurbera','lagunaTurbera','charcaTurbera',
+ 'barroTurbera','cojinTurbera','puyaTurbera','helechoTurbera','chusqueaTurbera','arbustoTurbera'];
+test('La turbera conserva su inicio, sus tres objetivos en orden y sus fichas, sin camino ni visitas',()=>{
+ mundo(390,844).run(`(()=>{
+  const r=rutas[R('turbera')];
+  assert.equal(r.aventura,4);assert.deepEqual(r.inicio,[47,81]);assert.equal(r.microjuego,'barro');
+  assert.deepEqual(r.pasos.map(p=>p[0]),['cojin','puya','poza']);
+  for(const [id,x,y,ficha] of [['cojin',24,22,'musgo'],['puya',77,16,'puya'],['poza',79,84,'agua']]){
+   const o=r.objetos.find(o=>o[0]===id);assert.deepEqual([o[2],o[3],o[5]],[x,y,ficha]);assert.ok(fichas[ficha])
+  }
+  // Sin visitas, senderos, caminos ni construcciones.
+  assert.ok(!r.rasgos.includes('visitantes'));
+  assert.ok(r.objetos.every(o=>!/^(tour_|visit|veh_|cabin|casa)/.test(o[1])),'ningún objeto de visitas o construcciones');
+  const ids=escenas.turbera.capas.map(c=>c.id);
+  assert.ok(!ids.includes('camino'),'sin camino provisional');assert.ok(!ids.includes('charca'),'la laguna ya no usa la charca clara');
+  assert.ok(ids.includes('laguna')&&ids.includes('humedal')&&ids.includes('transicion'));
+  assert.ok(!escenas.turbera.trazados&&!escenas.turbera.visitantes);
+  // El camino de los demás capítulos sigue igual.
+  assert.ok(escenas.despertar.capas.some(c=>c.id==='camino')&&escenas.paramo.capas.some(c=>c.id==='camino'));
+  // La decisión final es una situación imaginada en la libreta, con los mismos ids.
+  assert.equal(r.final[0],'limpieza');assert.ok(/^Imaginá/.test(r.final[2]));assert.ok(!/visitante/i.test(r.final[1]));
+  // Los tres objetivos se encuentran en orden.
+  datos.mando='tocar';iniciar(R('turbera'));assert.deepEqual([estado.x,estado.y],[47,81]);
+  for(let j=0;j<3;j++){visita(r.pasos[j][0]);assert.equal(estado.paso,j+1)}
+ })()`)
+});
+test('Solo la charca de baño moja a la danta: la laguna oscura no, y el agua coincide con el dibujo al girar',()=>{
+ for(const [w,h] of [[320,568],[390,844],[844,390],[1363,936]])mundo(w,h).run(`(()=>{
+  iniciar(R('turbera'));
+  // La laguna del noroeste y los espejos del humedal no tienen nivel.
+  for(const [x,y] of [[17,10],[14,12],[20,8],...espejosTurbera.map(([u,v])=>[u,v])]){estado.x=x;estado.y=y;assert.equal(nivelCharca(),0,'seca en '+x+','+y)}
+  // El punto de llegada no se movió y queda bien adentro del agua.
+  estado.x=79;estado.y=84;assert.equal(nivelCharca(),1);
+  const o=objetos().find(o=>o.id==='poza'),a=aguaCharca(o);
+  assert.equal(a.real,false);assert.equal(o.base[2],79);assert.equal(o.base[3],84);
+  // El agua sale del mismo contorno que se dibuja, con el alto del objeto: el borde del contorno deja de mojar.
+  const fuera=[[a.x-a.rx*1.15,a.cy],[a.x+a.rx*1.2,a.cy],[a.cx,a.y0-a.ry*1.4],[a.cx,a.y0+a.ry*1.12]];
+  for(const [px,py] of fuera){
+   const u=(px-rect.x+cam.x)/mundoW()*100,v=(py-rect.y+cam.y)/mundoH()*100;
+   // Un punto fuera de la zona de juego no se puede pisar.
+   if(u<0||u>100||v<0||v>100)continue;
+   estado.x=u;estado.y=v;
+   assert.equal(nivelCharca(),0,'fuera del agua dibujada en '+[px|0,py|0]+' con '+W+' × '+H)
+  }
+  // Se toca sobre el agua visible.
+  assert.equal(encontrar(a.cx,a.cy)?.id,'poza');
+ })()`)
+});
+test('La danta se sacude una sola vez al salir del agua, aunque camine por la orilla',()=>{
+ mundo(390,844).run(`(()=>{
+  let agua=0;efecto=t=>{if(t==='agua')agua++};
+  iniciar(R('turbera'));panel.open=false;estado.x=79;estado.y=84;avanzar(1/60);avanzar(1/60);
+  // Una orilla con nivel entre 0 y 0,2 y un punto seco al oeste.
+  let orilla=null,seco=null;for(let x=79;x>30;x-=.25){estado.x=x;const n=nivelCharca();if(orilla===null&&n>0&&n<.2)orilla=x;if(n===0){seco=x;break}}
+  assert.ok(orilla&&seco);
+  estado.x=seco;avanzar(1/60);assert.equal(agua,1,'una sacudida al salir');
+  const f=dantaFace,inicio=f.shakeStart;
+  for(let i=0;i<10;i++){estado.x=i%2?orilla:seco;avanzar(1/60)}
+  assert.equal(agua,1,'la orilla no repite la sacudida');assert.equal(f.shakeStart,inicio);
+  // En la laguna no hay sacudida.
+  sim(3);estado.x=17;estado.y=10;avanzar(1/60);estado.x=30;estado.y=30;avanzar(1/60);assert.equal(agua,1)
+ })()`)
+});
+const fixturaBarro=`
+ function alBarro(peques=true,rng){
+  datos.peques=peques;datos.mando='tocar';if(rng)barro.azar=rng;
+  iniciar(R('turbera'));for(let j=0;j<3;j++)visita(fase().pasos[j][0]);sim(3)
+ }
+ const incorrecta=()=>{const m=barro.micro();return m.opciones.find(k=>k!==m.huella)};
+`;
+test('Detectives del barro: Peques elige entre dos, el modo general entre tres, sin repetir huellas y con la respuesta en otro lugar',()=>{
+ for(const peques of [true,false])for(let semilla=1;semilla<=40;semilla++)mundo(390,844).run(fixturaBarro+`(()=>{
+  alBarro(${peques},semillaAzar(${semilla}));
+  assert.equal(barro.modo,'aventura');assert.equal(estado.micro.fase,'huellas');assert.equal(preguntas,0);
+  const vistas=[],lugares=[];
+  while(!barro.completo()){
+   const m=barro.micro();
+   assert.equal(m.opciones.length,${peques}?2:3);assert.ok(m.opciones.includes(m.huella));
+   assert.equal(new Set(m.opciones).size,m.opciones.length);
+   vistas.push(m.huella);lugares.push(m.opciones.indexOf(m.huella));
+   assert.equal(barro.elegir(m.huella),'bien');barro.siguiente()
+  }
+  assert.equal(vistas.length,3);assert.equal(new Set(vistas).size,3,'tres huellas distintas');
+  for(let i=1;i<3;i++)assert.notEqual(lugares[i],lugares[i-1],'la respuesta cambia de lugar')
+ })()`)
+});
+test('Un error da un rasgo para comparar y deja probar otra vez, sin cronómetro ni castigo',()=>{
+ mundo(390,844).run(fixturaBarro+`(()=>{
+  alBarro(false,semillaAzar(7));
+  const antes=JSON.stringify([datos.album,datos.puntos,datos.insignias]),m=barro.micro(),mala=incorrecta();
+  assert.equal(barro.elegir(mala),'pista');assert.equal(m.intentos,1);assert.deepEqual(barro.errores,[mala]);
+  assert.equal(barro.elegir(mala),'pista','se puede volver a tocar sin castigo');assert.equal(m.intentos,2);
+  assert.equal(JSON.stringify([datos.album,datos.puntos,datos.insignias]),antes,'un error no quita nada');
+  assert.equal(barro.elegir('__proto__'),'');assert.equal(barro.elegir('quetzal'),'');
+  // Pasado el tiempo, la ronda sigue igual: no hay cronómetro.
+  panel.open=false;sim(30);panel.open=true;assert.equal(barro.micro().huella,m.huella);assert.equal(m.intentos,2);
+  assert.equal(barro.elegir(m.huella),'bien');assert.equal(barro.elegir(m.huella),'','un acierto no se cuenta dos veces');
+  const a=detectivesBarro.animales.find(a=>a.id===m.huella);
+  for(const animal of detectivesBarro.animales){
+   assert.ok(animal.rasgo.length<90&&animal.dato.length<180,'frases breves '+animal.id);
+   assert.ok(['trasera','delantera'].includes(animal.pie));assert.ok(animal.presencia.length>=1&&animal.fuentesForma.length>=1);
+   for(const f of [...animal.presencia,...animal.fuentesForma])assert.ok(fuentesFauna[f]&&/^https:\\/\\//.test(fuentesFauna[f][1]),'fuente '+f)
+  }
+  assert.ok(a.dato.length>0)
+ })()`)
+});
+test('La insignia Detective de fauna se otorga una sola vez y la decisión final llega después',()=>{
+ const datos={};
+ mundo(390,844,datos).run(fixturaBarro+`(()=>{
+  alBarro(true,semillaAzar(3));
+  for(let i=0;i<2;i++){barro.elegir(barro.micro().huella);barro.siguiente()}
+  assert.deepEqual(datos.insignias,[]);assert.equal(barro.seguir(),false,'no se sigue sin las tres');
+  barro.elegir(barro.micro().huella);
+  assert.deepEqual(datos.insignias,['detectiveFauna']);assert.equal(insignias.detectiveFauna,'Detective de fauna');
+  guardar()
+ })()`);
+ // Al recargar en el mensaje del acierto no se repite el premio.
+ mundo(844,390,datos).run(fixturaBarro+`(()=>{
+  iniciar(0,false,true);assert.equal(fase().id,'turbera');assert.equal(vistasBarro,1);
+  assert.equal(barro.elegir(barro.micro().huella),'');assert.ok(barro.completo());
+  barro.siguiente();assert.equal(barro.siguiente(),false);
+  assert.equal(barro.seguir(),true);assert.equal(preguntas,1);assert.equal(estado.micro.fase,'hecho');
+  assert.deepEqual(datos.insignias,['detectiveFauna']);
+  completar();const album=datos.album.length;
+  // Otra vez el capítulo, de principio a fin: ni la insignia ni la lámina se duplican.
+  iniciar(R('turbera'));for(let j=0;j<3;j++)visita(fase().pasos[j][0]);sim(3);
+  assert.equal(barro.modo,'aventura');assert.ok(resolverMicro());completar();
+  assert.deepEqual(datos.insignias,['detectiveFauna']);assert.equal(datos.album.length,album);
+  assert.equal(datos.hechas.filter(id=>id==='turbera').length,1)
+ })()`)
+});
+test('Detectives del barro se guarda y se reanuda en la misma huella, y descarta datos ajenos',()=>{
+ const datos={};
+ mundo(390,844,datos).run(fixturaBarro+`(()=>{alBarro(false,semillaAzar(11));barro.elegir(incorrecta());guardar()})()`);
+ const guardado=JSON.parse(datos['huellas.explora.2']).partida.micro;
+ assert.equal(guardado.fase,'huellas');assert.equal(guardado.intentos,1);assert.equal(guardado.opciones.length,3);
+ mundo(844,390,datos).run(`(()=>{
+  assert.deepEqual(datos.partida.micro,${JSON.stringify(guardado)});
+  iniciar(0,false,true);assert.equal(estado.paso,3);assert.equal(barro.modo,'aventura');
+  assert.equal(barro.micro().huella,${JSON.stringify(guardado.huella)});assert.deepEqual(barro.micro().opciones,${JSON.stringify(guardado.opciones)})
+ })()`);
+ for(const [micro,esperado] of [
+  [{fase:'huellas',resueltas:['danta','danta','__proto__',3],huella:'coyote',opciones:['coyote','danta'],intentos:-2,ultima:9},
+   {fase:'huellas',resueltas:['danta'],huella:'coyote',opciones:['coyote','danta'],intentos:0,ultima:2,evitar:null}],
+  [{fase:'huellas',resueltas:[],huella:'quetzal',opciones:['quetzal','danta']},{fase:'huellas',resueltas:[],huella:null,opciones:[],intentos:0,ultima:-1,evitar:null}],
+  [{fase:'robles',intentos:1,hallados:[]},undefined],['no',undefined]]){
+  mundo(390,844,{'huellas.explora.2':JSON.stringify({partida:{ruta:'turbera',paso:3,x:50,y:60,dir:1,micro}})})
+   .run(`assert.equal(datos.partida.ruta,'turbera');assert.deepEqual(datos.partida.micro,${JSON.stringify(esperado)})`)
+ }
+});
+test('En Vida libre el barro limpio abre el microjuego aparte, sin premios, y al salir vuelve la danta, su sentido y la cámara',()=>{
+ const datos={};
+ mundo(390,844,datos).run(fixturaBarro+`(()=>{
+  datos.mando='tocar';iniciar(R('despertar'));visita('flor');guardar();
+  const partida=JSON.stringify(datos.partida);
+  iniciar(R('turbera'),true);barro.azar=semillaAzar(5);
+  estado.x=55;estado.y=70;estado.dir=-1;const camara=[cam.x,cam.y];
+  // En Aventura el barro solo da una pista; en Vida libre abre el microjuego.
+  const o=objetos().find(o=>o.id==='barro');inspeccion(o);
+  assert.equal(barro.modo,'libre');assert.ok(datos.barroLibre);assert.equal(datos.barroLibre.opciones.length,2);
+  while(!barro.completo()){barro.elegir(barro.micro().huella);barro.siguiente()}
+  assert.deepEqual(datos.insignias,[],'Vida libre no da insignias');
+  barro.seguir();
+  assert.equal(barro.modo,'');assert.deepEqual([estado.x,estado.y,estado.dir],[55,70,-1]);assert.deepEqual([cam.x,cam.y],camara);
+  assert.equal(JSON.stringify(datos.partida),partida,'la partida de Aventura no cambia');
+  assert.equal(datos.barroLibre.resueltas.length,0,'la vuelta siguiente empieza de cero');
+  const ultima=datos.barroLibre.evitar;assert.ok(ultima);
+  inspeccion(o);assert.notEqual(barro.micro().huella,ultima,'no empieza con la última huella');
+  barro.cerrarLibre();guardar()
+ })()`);
+ // Al recargar, la ronda de Vida libre sigue donde quedó y la partida sigue en El despertar.
+ mundo(844,390,datos).run(`(()=>{assert.ok(datos.barroLibre.huella);assert.equal(datos.partida.ruta,'despertar');
+  datos.mando='tocar';iniciar(R('turbera'));const o=objetos().find(o=>o.id==='barro');
+  let avisoTexto='';aviso=t=>{if(t)avisoTexto=t};inspeccion(o);assert.equal(barro.modo,'');assert.ok(/después de los tres hallazgos/.test(avisoTexto))})()`)
+});
+test('Las trece claves de la turbera son opcionales: src solo registradas, flora sustituida solo en la turbera y el microjuego bajo demanda',()=>{
+ // Sin registro: ninguna capa de la turbera tiene src y no hay capa de suelo.
+ mundo(390,844).run(`(()=>{
+  assert.ok(escenas.turbera.capas.every(c=>!c.src));assert.ok(!escenas.turbera.capas.some(c=>c.id==='suelo'));
+  const pre=recursos.clavesDe('turbera');for(const k of ${JSON.stringify(CLAVES_TURBERA)})assert.ok(!pre.has(k),k);
+ })()`);
+ const registro={};
+ for(const k of CLAVES_TURBERA)registro[k]={src:'arte/cap4-turbera/'+k+'.webp',ancho:512,alto:256,capitulos:[]};
+ Object.assign(registro.lejaniaTurbera,{lineaHorizonte:200,banda:{alto:.2,altoMinS:80,dy:0}});
+ Object.assign(registro.cieloTurbera,{foco:[.5,.9]});Object.assign(registro.lagunaTurbera,{altoS:120,ancla:[.5,.5]});
+ Object.assign(registro.charcaTurbera,{ancla:[.48,.62],agua:[250,150,200,70]});
+ for(const k of ['huellaDanta','animalCoyote','insigniaDetectiveFauna'])registro[k]={src:'arte/cap4-turbera/'+k+'.webp',ancho:256,alto:256,capitulos:[]};
+ mundo(390,844,{},{registro}).run(`(()=>{
+  const c=id=>escenas.turbera.capas.find(c=>c.id===id);
+  assert.equal(c('cielo').src,'cieloTurbera');assert.deepEqual(c('cielo').foco,[.5,.9]);
+  assert.equal(c('lejania').src,'lejaniaTurbera');assert.equal(c('lejania').lineaHorizonte,200);assert.equal(c('lejania').alto,.2);
+  assert.equal(c('cerros').src,'cerrosTurbera');assert.equal(c('arboleda').tipo,'banda');assert.equal(c('suelo').src,'sueloTurbera');
+  assert.equal(c('laguna').src,'lagunaTurbera');assert.equal(c('laguna').altoS,120);
+  // El parque y los demás capítulos no cambian.
+  assert.ok(escenas.paramo.capas.every(c=>!c.src));assert.ok(escenas.parque.capas.every(c=>!c.src||/Parque$/.test(c.src)));
+  // Lo que se precarga y lo que espera al microjuego.
+  const pre=recursos.clavesDe('turbera'),anticipo=recursos.clavesDe('turbera',true);
+  for(const k of ['charcaTurbera','cojinTurbera','puyaTurbera','helechoTurbera','chusqueaTurbera','arbustoTurbera','lagunaTurbera','cieloTurbera'])assert.ok(pre.has(k),k);
+  for(const k of ['barroTurbera','huellaDanta','animalCoyote','insigniaDetectiveFauna'])assert.ok(!pre.has(k),'bajo demanda '+k);
+  for(const k of ['cieloTurbera','lejaniaTurbera','cerrosTurbera','arboledaTurbera','sueloTurbera'])assert.ok(!anticipo.has(k),'sin anticipo '+k);
+  assert.deepEqual(escenas.turbera.bajoDemanda,['barroTurbera','huellaDanta','animalDanta','huellaCoyote','animalCoyote','huellaConejo','animalConejo','huellaCabro','animalCabro','insigniaDetectiveFauna']);
+  // Sustituciones: solo con el WebP listo y solo dentro de la turbera.
+  const listas=new Set(['puyaTurbera','cojinTurbera','charcaTurbera']),imagenReal=recursos.imagen;recursos.imagen=k=>listas.has(k)?{}:null;
+  iniciar(R('turbera'));assert.equal(claveVisual('puya'),'puyaTurbera');assert.equal(claveVisual('musgo'),'cojinTurbera');assert.equal(claveVisual('bambu'),'bambu');
+  iniciar(R('paramo'));assert.equal(claveVisual('puya'),'puya','la puya del páramo no cambia');
+  iniciar(R('robledal'));assert.equal(claveVisual('musgo'),'musgo');
+  // Con charcaTurbera el agua sale de su entrada y la llegada sigue mojando.
+  iniciar(R('turbera'));estado.x=79;estado.y=84;const o=objetos().find(o=>o.id==='poza'),a=aguaCharca(o);
+  assert.equal(a.real,true);const s=o.h/256;assert.ok(Math.abs(a.a-200*s)<1e-9&&Math.abs(a.cx-(o.x-512*s*.48+250*s))<1e-9);
+  assert.ok(nivelCharca()>.9);
+  recursos.imagen=imagenReal
+ })()`)
+});
+test('Detectives del barro pide sus imágenes al abrir y las suelta al cerrar o al salir, y sin arte se dibujan los esquemas',()=>{
+ const registro={barroTurbera:{src:'arte/cap4-turbera/barro.webp',ancho:512,alto:512,capitulos:[]}};
+ for(const id of ['danta','coyote','conejo','cabro'])for(const k of ['huella','animal'])registro[k+id[0].toUpperCase()+id.slice(1)]={src:'arte/cap4-turbera/'+k+'-'+id+'.webp',ancho:256,alto:256,capitulos:[]};
+ mundo(390,844,{},{registro}).run(fixturaBarro+`(()=>{
+  globalThis.Path2D=class{};
+  alBarro(true,semillaAzar(2));
+  const m=barro.micro(),pedidas=barro.pedidas;
+  assert.ok(pedidas.includes('barroTurbera')&&pedidas.includes(claveHuella(m.huella)));
+  for(const k of m.opciones){assert.ok(pedidas.includes(claveAnimal(k)));assert.ok(pedidas.includes(claveHuella(k)),'miniaturas de Peques')}
+  for(const k of pedidas)assert.ok(recursos.retenida(k),k);
+  barro.elegir(m.huella);assert.deepEqual(barro.pedidas,['barroTurbera',claveHuella(m.huella),claveAnimal(m.huella)]);
+  barro.salir();assert.deepEqual(barro.pedidas,[]);for(const k of pedidas)assert.ok(!recursos.retenida(k),'suelta '+k);
+  // Sin WebP: cada huella es su esquema en una capa propia, sin la huella genérica de caminata, con puntos para la pista.
+  const usados=[];const arteReal=arte;arte=(g,k,...r)=>{usados.push(k);return arteReal(g,k,...r)};
+  for(const a of detectivesBarro.animales){
+   const g=${grabadora()},r=barro.dibujarHuella(g,a.id,100,100,80);
+   assert.equal(r.real,false);assert.ok(r.puntos.length>=2,a.id);assert.ok(g.llamadas.some(l=>l[0]==='ellipse'||l[0]==='fill'));
+   barro.dibujarAnimal(${grabadora()},a.id,50,90,70)
+  }
+  assert.ok(!usados.includes('huella'),'no usa la huella genérica');assert.deepEqual(usados.filter(k=>k!=='danto'),[]);
+  arte=arteReal;
+  // El rastro de la danta no cambia con el microjuego.
+  assert.ok(Array.isArray(huellas));
+ })()`)
+});
+test('Con Reducir el movimiento la niebla de la turbera no se desplaza y la danta no hace gestos',()=>{
+ mundo(844,390).run(`(()=>{
+  globalThis.Path2D=class{};datos.reducir=true;iniciar(R('turbera'));assert.equal(gestureMode,'off');
+  const capa=escenas.turbera.capas.find(c=>c.id==='niebla');assert.ok(capa.dinamica);
+  const dinamicas=escenas.turbera.capas.filter(c=>c.dinamica);assert.ok(dinamicas.length<=3);
+  const grabar=t=>{const g=${grabadora()};tiempo=t;const e={home:false,i:estado.ruta,tema:escenas.turbera.paleta,horizonte:.245,y:H*.245,inicio:H*.245+.049*H};pintarCapa(g,capa,e,datos.reducir?0:tiempo);return JSON.stringify(g.llamadas)};
+  assert.equal(grabar(0),grabar(7.3))
+ })()`)
 });
