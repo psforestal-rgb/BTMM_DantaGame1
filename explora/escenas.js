@@ -26,6 +26,10 @@ function vistaVehiculo(src){
  return {src,ancho:256,alto:224,ancla:[.5,1],version:1,capitulos:[]}
 }
 const recursosArte={
+ // El puesto comparte imagen entre el recorrido, el mapa y las fichas.
+ // El atlas conserva la cabaña provisional por si falta el WebP.
+ cabin:{src:'arte/comun/puesto-guardaparques.webp',
+  ancho:640,alto:480,ancla:[.5,.95],version:1},
  // La libreta puede solicitarla con recursos.cargar al mostrar el premio.
  // Sin precarga por capítulo mientras la recompensa esté en revisión.
  insigniaExploradorBosque:{src:'arte/insignias/explorador-del-bosque.webp',

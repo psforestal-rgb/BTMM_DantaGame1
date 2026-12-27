@@ -126,6 +126,43 @@ test('El arte registrado cumple el contrato y respeta los límites de peso y mem
  assert.deepEqual(r.errores,[]);
  assert.ok(r.inicial>0&&r.total>r.inicial)
 });
+test('El puesto comparte una sola imagen en el recorrido, el mapa y la ficha de la guardaparque',async()=>{
+ const {ctx,run}=cargar(),rec=run('recursos'),e=rec.entrada('cabin'),pedidos=[];
+ assert.deepEqual([e.ancho,e.alto,...e.ancla],[640,480,.5,.95]);
+ assert.equal(e.capitulos,undefined,'El puesto cuenta como arte común');
+ assert.ok(!e.fotogramas);
+ const b=readFileSync(join(dir,e.src)),tipo=b.toString('ascii',12,16);
+ assert.ok(b.length<=45*KB);
+ assert.ok((tipo==='VP8X' && b[20]&0x10) || (tipo==='VP8L' && b[24]&0x10),'Fondo transparente');
+ ctx.Image=class{set src(url){pedidos.push(url);this.onload()}};
+ const [img]=await Promise.all([rec.cargar('cabin'),rec.preparar('portada','despertar')]);
+ assert.ok(img);
+ await rec.preparar('parque');
+ assert.equal(rec.imagen('cabin'),img);
+ assert.equal(pedidos.filter(u=>u===e.src+'?v='+e.version).length,1);
+ const trazos=[],g={drawImage(...args){trazos.push(args)}};
+ for(const h of [112,16,288])for(const reducir of [true,false]){
+  assert.ok(rec.dibujar(g,'cabin',h,3,reducir));
+  const w=h*640/480;
+  assert.deepEqual(trazos.pop(),[img,0,0,640,480,-w/2,-h*.95,w,h]);
+ }
+});
+test('Se ve la cabaña del atlas mientras carga el puesto y si la imagen falla',async()=>{
+ const {ctx,run}=cargar(),rec=run('recursos'),arte=run('arte'),trazos=[];
+ const g={save(){},translate(){},restore(){},drawImage(...args){trazos.push(args)}};
+ const comprobar=()=>{
+  arte(g,'cabin',0,0,112);
+  const [img,...region]=trazos.pop();
+  assert.equal(img,run('bitmap'));
+  assert.deepEqual(region.slice(0,4),[...run('atlas.cabin')])
+ };
+ ctx.console={warn(){}};
+ ctx.Image=class{set src(url){this.onerror()}};
+ const carga=rec.cargar('cabin');
+ comprobar();
+ assert.equal(await carga,null);
+ comprobar()
+});
 test('La insignia Explorador del bosque conserva la transparencia y queda fuera de la precarga',()=>{
  const {run}=cargar(),k='insigniaExploradorBosque';
  const e=run(`recursos.entrada('${k}')`);

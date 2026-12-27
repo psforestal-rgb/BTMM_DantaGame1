@@ -102,6 +102,35 @@ La lámina original combina esta rama con el [PR de código n.º 5 en `8007b04`]
 
 Se revisaron los bordes de los WebP tras decodificarlos y se simularon desplazamientos, giro de pantalla y consulta del mapa en Canvas con 320 × 568, 360 × 800 y 390 × 844 píxeles CSS y sus orientaciones horizontales. Al girar se mantuvieron la posición y el sentido de marcha, sin volver a solicitar las cuatro texturas. Queda por comprobar la fluidez en Android físico.
 
+## El puesto de guardaparques
+
+El techo de zinc verde y el rótulo claro sirven para reconocer el puesto al volver por el sendero. La fachada de madera deja libre la parte izquierda para la guardaparque. A la derecha, las gradas conducen a la puerta junto al farol y la bromelia. En la ventana se reflejan los cerros. El rótulo dice únicamente «Guardaparques».
+
+<a href="muestras/puesto-guardaparques.webp"><img src="muestras/puesto-guardaparques.webp" width="432" alt="Arriba, el puesto al amanecer con la guardaparque de lentes, una danta y un colibrí. Abajo, el mismo edificio en el recorrido de Vida libre junto al estacionamiento."></a>
+
+La parte superior es un estudio de ambientación para El despertar. El fondo pintado se usa solo en esta lámina. La parte inferior muestra el lienzo de Vida libre en una copia de prueba del juego con el estacionamiento conectado, sin la interfaz táctil.
+
+### Uso del puesto en el juego
+
+- [El WebP transparente](../../explora/arte/comun/puesto-guardaparques.webp) mide 640 × 480 píxeles. Usa la clave existente `cabin`, versión 1 y ancla `[0.5, 0.95]`. Los apoyos de la galería caen en la fila 456 y el último escalón sobresale un poco hacia adelante. En el recorrido, el juego lo dibuja a 112 unidades S de alto.
+- El registro omite `capitulos` para compartir una sola imagen entre El despertar, el parque, el mapa de pausa y las fichas. El puesto se activa al reunir las ramas. No requiere un parche adicional ni añadir `cabin` a `parque.piezas`. Mientras llega la imagen o si falla la carga, el atlas conserva la cabaña anterior.
+- La figura se mantiene separada. La sección 14 del contrato del PR 5 en `be9b9b8` menciona a la guardaparque de visera. El motor dibuja a la de lentes (`gp_2_rubia`) en `patrulla.cabana`. Se conservó esa elección. El farol y la antena son estáticos. El puesto no incorpora sonidos ni poses de la danta.
+
+### Peso y comprobaciones
+
+El archivo pesa **45 622 bytes, 44,55 de 45 KB**, y ocupa 1 228 800 bytes en RGBA. Cuenta en el arte común y en la carga inicial. El arte propio del parque se mantiene en **539,78 de 800 KB** con el estacionamiento.
+
+| Copia de prueba | Carga inicial calculada | Pruebas aprobadas |
+| --- | ---: | ---: |
+| Rama de arte | 758,06 KB | 83 |
+| Con la base de desarrollo `18812d4` | 765,32 KB | 87 |
+| Con el PR 5 en `a7587d3` | 789,52 KB | 111 |
+| Con el PR 5 en `be9b9b8`, con el estacionamiento integrado | 789,75 KB | 113 |
+
+En la última copia, el arte común ocupa 16,69 de 24 MiB decodificados. Quedan 110,25 KB de los 900 KB de carga inicial según el validador del repositorio.
+
+Se simuló el recorrido en Canvas con los WebP del juego a 390 × 844 y 320 × 568 píxeles CSS en ambas orientaciones. En el recorrido se comprobó que la figura deja libres las letras al acomodarse los lentes. Se revisó la ficha y se abrió el plano antes y después del giro. La misma imagen se mantuvo en memoria al cambiar de escena. Con «Reducir el movimiento», el puesto y la guardaparque quedaron quietos. Falta comprobar la lectura del rótulo con niños y la fluidez en Android físico.
+
 ## Estacionamiento y camino a Providencia
 
 Al acercarse un carro se ven los ojos y la sonrisa. Al alejarse se ven las luces rojas, el vidrio trasero y el limpiaparabrisas. Cada par conserva el color y la silueta del vehículo. La parrilla del techo distingue al azul. El jugador puede reconocer el sentido de marcha sin leer y sin depender solo del color.
@@ -120,21 +149,13 @@ La lámina combina una vista del motor en Canvas con una guía para comparar las
 | [Azul de frente](../../explora/arte/parque/vehiculo-frente-3.webp) | `vehiculoFrente3` | 256 × 224 | Entre llantas | 7 652 | 9 |
 | [Azul de espaldas](../../explora/arte/parque/vehiculo-espalda-3.webp) | `vehiculoEspalda3` | 256 × 224 | Entre llantas | 7 596 | 9 |
 
-Las siete piezas transparentes suman **70 430 bytes, 68,78 de 84 KB**, y ocupan 2,44 MiB decodificadas en RGBA. El registro las deja fuera de la portada. El [parche de integración para el PR 5](estacionamiento-y-vehiculos.patch) activa las siete claves en `escenas.parque.piezas` para ambos modos y añade dos pruebas. El parche se probó en copias temporales. Su aplicación en la rama de código queda pendiente.
+Las siete piezas transparentes suman **70 430 bytes, 68,78 de 84 KB**, y ocupan 2,44 MiB decodificadas en RGBA. El registro las deja fuera de la portada. El [PR 5 en `be9b9b8`](https://github.com/psforestal-rgb/BTMM_DantaGame1/commit/be9b9b8cd01db932a56efe8acbebe217e337f42c) ya activa las siete claves en `escenas.parque.piezas` para ambos modos y añade dos pruebas. El [parche del estacionamiento](estacionamiento-y-vehiculos.patch) se conserva como referencia histórica.
 
 - **En el puesto.** El lastre tiene cinco espacios vacíos. El motor superpone tres vehículos del atlas y deja dos espacios libres. Al girar el teléfono cambia la proporción del rectángulo del mundo. Por eso se centra el dibujo de 168 × 84 unidades S en ese rectángulo y se colocan los vehículos respecto del dibujo. Los centros entre llantas quedan al 30 % y al 70 % del ancho en la fila del 44 % y al 50 % en la del 84 %. La altura de cada vehículo es el 29 % del alto del estacionamiento. El acceso de la derecha reutiliza el lastre del camino. Todo queda en las teselas estáticas que utiliza también el mapa de pausa.
 - **En el camino.** El motor elige el frente cuando el carro baja hacia la cámara y la espalda cuando sube hacia la Interamericana. Dibuja su propia sombra. Se conservan los intervalos de 25 a 40 segundos, la velocidad y las reglas de circulación. La Ruta 2 sigue igual. Se mantienen los dibujos provisionales si falta el estacionamiento o una vista de un carro.
 - **En pantalla chica.** Se simuló la escena en Canvas con las imágenes reales en Vida libre a 390 × 844 y en Los senderos a 320 × 568, además de las dos orientaciones horizontales. Al girar y abrir el mapa se conservaron los recursos. Al repetir la misma vista se reutilizaron las teselas. Falta verificar en un Android físico la fluidez y comprobar con niños si reconocen el sentido de marcha a primera vista.
 
-Para reproducir la integración, combinar esta rama de arte con el [PR 5 en `a7587d3`](https://github.com/psforestal-rgb/BTMM_DantaGame1/commit/a7587d39d9645b8e83c79678b727a19ff4d274b1) en una copia temporal. Si la rama de código todavía no tiene activadas las piezas, ejecutar en esa copia lo siguiente.
-
-```sh
-git apply --check docs/identidad-visual/estacionamiento-y-vehiculos.patch
-git apply docs/identidad-visual/estacionamiento-y-vehiculos.patch
-npm test
-```
-
-Pasaron 81 pruebas en la rama de arte, 85 con la base de desarrollo `18812d4`, 109 con el PR 5 antes de aplicar el parche y 111 después de aplicarlo. En una copia del PR 5 con el parche y sin los archivos de arte pasaron 96 pruebas.
+Para reproducir la integración, combinar esta rama de arte con el PR 5 en `be9b9b8` en una copia temporal y ejecutar `npm test`. Los tres parches de esta guía ya se incorporaron al código. Los resultados de la combinación con el puesto figuran en [Peso y comprobaciones](#peso-y-comprobaciones).
 
 ## Guardián de los robles y visitantes
 
@@ -157,7 +178,7 @@ La insignia lleva una bellota, hojas y montañas con el borde cosido de la colec
 
 ### Cómo probar la integración
 
-La rama de arte registra las piezas con `capitulos: []`. El [PR 5 en `a7587d3`](https://github.com/psforestal-rgb/BTMM_DantaGame1/commit/a7587d39d9645b8e83c79678b727a19ff4d274b1) ya activa los recursos de visitas y solicita el premio al abrirlo. El [parche de visitas e insignia](visitas-e-insignia.patch) se conserva como referencia histórica. Para revisar solo las visitas y la insignia basta con reunir ambas ramas en una copia temporal y ejecutar `npm test`.
+La rama de arte registra las visitas y la insignia con `capitulos: []`. El [PR 5 en `a7587d3`](https://github.com/psforestal-rgb/BTMM_DantaGame1/commit/a7587d39d9645b8e83c79678b727a19ff4d274b1) ya activa los recursos de visitas y solicita el premio al abrirlo. El [parche de visitas e insignia](visitas-e-insignia.patch) se conserva como referencia histórica. Para revisar solo las visitas y la insignia basta con reunir ambas ramas en una copia temporal y ejecutar `npm test`.
 
 Los visitantes comparten sus hojas entre las instancias del parque. No se añaden dependencias, descargas en la portada, destellos, sonidos ni poses de la danta.
 
@@ -319,7 +340,7 @@ Los porcentajes de la tabla corresponden al encuadre de Aventura. En Vida libre,
 | --- | --- |
 | 0 a 50 | Separar cielo, sol, nubes, montañas, cerros y arboleda. Alinear el horizonte al 24,5 % del alto. Probar el empalme de las bandas. |
 | 60 a 95 | Extender el terreno caminable al límite superior de la zona. En el boceto el suelo empieza cerca de la mitad de la pantalla y en el juego la zona vertical arranca al 33 %. Separar el marco de los lados y la textura del suelo. |
-| Objetos | Extraer el puesto y las plantas como piezas independientes, sin sombras incorporadas. Las posiciones jugables corresponden a la lógica del capítulo. Mantener las sombras y la ordenación por profundidad del motor. |
+| Objetos | El puesto ya se dibuja como una pieza independiente. Las plantas también se preparan por separado, sin sombras incorporadas. Las posiciones jugables corresponden a la lógica del capítulo. Mantener las sombras y la ordenación por profundidad del motor. |
 | 200 a 220 | Dejar la neblina y las motas como efectos opcionales. Mantener los helechos del primer plano lejos de los objetivos. Preparar una pose fija al reducir el movimiento. |
 
 Antes de integrar la escena hay que revisar los encuadres vertical, horizontal y de tableta, los controles a ambos lados, las zonas de toque, el peso y la fluidez en Android. Los bocetos no miden el rendimiento final del juego. Esta entrega no cambia la lógica, las partidas, la publicación ni los archivos de los personajes.
