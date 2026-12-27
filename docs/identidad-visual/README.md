@@ -6,6 +6,8 @@ La paleta elegida para los siete capítulos y Vida libre es [C · Explorador nat
 
 [El páramo · Capítulo 5](el-paramo.md) reúne el paisaje del amanecer, las tres plantas y la insignia **Vigilante del páramo**. Incluye una muestra y un parche de composición para la rama de código. Con la torre y el rótulo ocupa 383,92 de los 500 KB del capítulo.
 
+[La carretera · Capítulo 6](la-carretera.md) enlaza el refugio del roble, la chusquea y el arbusto con frutos. La escena y las dos piezas de **¡Ahora conducís vos!** ocupan 424,74 de 500 KB, incluidas las cuatro ilustraciones compartidas.
+
 ## Los siete escenarios forman una sola matriz de paisaje
 
 En **Vida libre**, la danta puede salir del puesto, bajar por el sendero, bordear las charcas y regresar por el robledal. Puede darse vuelta a medio camino y volver a encontrar el mismo árbol. El terreno continúa bajo sus patas mientras la cámara la acompaña. Los números del plano corresponden al relato de **Aventura**. El jugador elige el recorrido en Vida libre.

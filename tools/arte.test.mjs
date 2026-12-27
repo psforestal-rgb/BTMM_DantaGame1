@@ -189,6 +189,56 @@ test('Las piezas de Vida libre tienen base, transparencia y carga independiente'
   }
  }
 });
+const arteCarretera={
+ cieloCarretera:[1024,512],lejaniaCarretera:[1376,118,106],cerrosCarretera:[1408,231,187],
+ arboledaCarretera:[1344,188,157],sueloCarretera:[512,512],frutosCarretera:[222,210],
+ orillaCarretera:[262,171],avisoDanta:[192,192],mochilaCarretera:[220,226],insigniaProtectorCaminos:[256,256]
+};
+test('La carretera cuenta las diez piezas nuevas y las cuatro compartidas dentro de 500 KB y 32 MiB',()=>{
+ const {run}=cargar(),r=run('recursos'),archivos=new Set();
+ const claves=[...Object.keys(arteCarretera),'interamericanaTramo','robleAdulto','chusqueaTurbera','puyaParamo'];
+ let peso=0,memoria=0;
+ for(const k of claves){
+  const e=r.entrada(k);assert.ok(e,k);
+  const ruta=join(dir,e.src),b=readFileSync(ruta);
+  archivos.add(e.src);peso+=b.length;memoria+=e.ancho*e.alto*4;
+  if(!arteCarretera[k])continue;
+  assert.ok(e.src.startsWith('arte/cap6-carretera/'));assert.equal(e.anticipar,false,k);
+  assert.deepEqual([...e.capitulos],[],k);
+  const [ancho,alto,fila]=arteCarretera[k];
+  assert.deepEqual(dimensiones(ruta),{formato:'webp',ancho,alto},k);
+  const tipo=b.toString('ascii',12,16);
+  const alfa=!!((tipo==='VP8X'&&b[20]&16)||(tipo==='VP8L'&&b[24]&16));
+  assert.equal(alfa,!['cieloCarretera','sueloCarretera'].includes(k),k);
+  if(fila)assert.equal(e.lineaHorizonte,fila,k);
+  else if(k==='cieloCarretera')assert.deepEqual([...e.foco],[.54,.59]);
+  else if(k==='insigniaProtectorCaminos')assert.deepEqual([...e.ancla],[.5,.5]);
+  else if(k!=='sueloCarretera')assert.ok(e.ancla[1]>.9&&e.ancla[1]<=1,k)
+ }
+ assert.equal(archivos.size,14);assert.ok(peso<=500*KB,peso+' bytes');assert.ok(memoria<=32*MB,memoria+' bytes RGBA')
+});
+test('La carretera carga cada pieza una vez y reserva la mochila y la insignia para la actividad',async()=>{
+ const {ctx,run}=cargar(),r=run('recursos'),pedidos=[],claves=Object.keys(arteCarretera);
+ const actividad=['mochilaCarretera','insigniaProtectorCaminos'];
+ for(const id of run('Object.keys(escenas)')){
+  const pre=r.clavesDe(id,true),actual=r.clavesDe(id);
+  for(const k of claves){
+   assert.ok(!pre.has(k),id+' '+k);
+   if(id!=='carretera'||actividad.includes(k))assert.ok(!actual.has(k),id+' '+k)
+  }
+ }
+ ctx.Image=class{set src(url){pedidos.push(url);this.onload()}};
+ for(const k of claves){
+  const [a,b]=await Promise.all([r.cargar(k),r.cargar(k)]);assert.ok(a,k);assert.equal(a,b);
+  assert.equal(pedidos.filter(s=>s===r.entrada(k).src+'?v='+r.entrada(k).version).length,1,k)
+ }
+ assert.equal(pedidos.length,claves.length);
+ // La liberación explícita la incorpora la rama de integración.
+ if(r.pedir){
+  await r.pedir(actividad);assert.equal(pedidos.length,claves.length);r.soltar(actividad);
+  for(const k of actividad)assert.equal(r.imagen(k),null,k)
+ }
+});
 const arteParamo={
  cieloParamo:[1024,512],lejaniaParamo:[1408,148,120],cerrosParamo:[1440,248,191],
  matorralParamo:[1248,156,122],sueloParamo:[512,512],chusqueaParamo:[286,254],
@@ -223,7 +273,8 @@ test('El páramo conserva los sprites del resto del paisaje y reserva el humo y 
   const pre=r.clavesDe(id,true),actual=r.clavesDe(id);
   for(const k of claves){
    assert.ok(!pre.has(k),id+' '+k);
-   if(id!=='paramo'||k==='humoParamo'||k==='insigniaVigilanteParamo')assert.ok(!actual.has(k),id+' '+k)
+   const compartida=id==='carretera'&&k==='puyaParamo'&&run("escenas.carretera.piezas?.includes('puyaParamo')");
+   if(id!=='paramo'||k==='humoParamo'||k==='insigniaVigilanteParamo')assert.equal(actual.has(k),!!compartida,id+' '+k)
   }
  }
  ctx.Image=class{set src(url){pedidos.push(url);this.onload()}};
@@ -457,7 +508,10 @@ test('Las piezas de La turbera se cargan una vez, sin anticiparlas ni sustituir 
  const {ctx,run}=cargar(),rec=run('recursos'),pedidos=[],claves=Object.keys(arteTurbera);
  for(const id of run('Object.keys(escenas)')){
   const carga=rec.clavesDe(id,id==='turbera');
-  for(const k of claves)assert.ok(!carga.has(k),id+' '+k)
+  for(const k of claves){
+   const compartida=id==='carretera'&&k==='chusqueaTurbera'&&run("escenas.carretera.piezas?.includes('chusqueaTurbera')");
+   assert.equal(carga.has(k),!!compartida,id+' '+k)
+  }
  }
  ctx.Image=class{set src(url){pedidos.push(url);this.onload()}};
  for(const k of claves){
