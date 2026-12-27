@@ -4,6 +4,8 @@ La paleta elegida para los siete capítulos y Vida libre es [C · Explorador nat
 
 [La turbera · Capítulo 4](la-turbera.md) reúne las trece piezas del humedal. [Detectives del barro](detectives-del-barro.md) agrega cuatro animales, sus huellas y la insignia **Detective de fauna**. El conjunto ocupa 487,54 de los 500 KB del capítulo.
 
+[El páramo · Capítulo 5](el-paramo.md) reúne el paisaje del amanecer, las tres plantas y la insignia **Vigilante del páramo**. Incluye una muestra y un parche de composición para la rama de código. Con la torre y el rótulo ocupa 383,92 de los 500 KB del capítulo.
+
 ## Los siete escenarios forman una sola matriz de paisaje
 
 En **Vida libre**, la danta puede salir del puesto, bajar por el sendero, bordear las charcas y regresar por el robledal. Puede darse vuelta a medio camino y volver a encontrar el mismo árbol. El terreno continúa bajo sus patas mientras la cámara la acompaña. Los números del plano corresponden al relato de **Aventura**. El jugador elige el recorrido en Vida libre.

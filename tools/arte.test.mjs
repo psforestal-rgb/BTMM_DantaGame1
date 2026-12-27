@@ -182,8 +182,57 @@ test('Las piezas de Vida libre tienen base, transparencia y carga independiente'
   assert.ok(e.alto>=96&&e.alto<=600);
   const bytes=readFileSync(join(dir,e.src)),tipo=bytes.toString('ascii',12,16);
   assert.ok((tipo==='VP8X' && bytes[20]&0x10) || (tipo==='VP8L' && bytes[24]&0x10),clave);
-  assert.equal(run(`Object.keys(escenas).some(id=>recursos.clavesDe(id).has('${clave}'))`),false);
+  const compartida=clave!=='casaPoblado'&&run("escenas.paramo?.piezas?.includes('"+clave+"')");
+  for(const id of run('Object.keys(escenas)')){
+   assert.equal(run("recursos.clavesDe('"+id+"').has('"+clave+"')"),id==='paramo'&&!!compartida,id+' '+clave);
+   assert.equal(run("recursos.clavesDe('"+id+"',true).has('"+clave+"')"),false,id+' '+clave)
+  }
  }
+});
+const arteParamo={
+ cieloParamo:[1024,512],lejaniaParamo:[1408,148,120],cerrosParamo:[1440,248,191],
+ matorralParamo:[1248,156,122],sueloParamo:[512,512],chusqueaParamo:[286,254],
+ puyaParamo:[255,282],hojasParamo:[235,244],arbustoParamo:[234,183],
+ pajonalParamo:[170,161],rocaParamo:[186,135],humoParamo:[166,247],insigniaVigilanteParamo:[256,256]
+};
+test('El páramo cabe en 500 KB con sus trece piezas, la torre y la señal de las bahías',()=>{
+ const {run}=cargar(),r=run('recursos'),archivos=new Set();
+ let peso=0,memoria=0;
+ for(const k of [...Object.keys(arteParamo),'torreTelecomunicaciones','accesoRestringido']){
+  const e=r.entrada(k);assert.ok(e,k);assert.ok(!archivos.has(e.src),e.src);archivos.add(e.src);
+  assert.equal(e.anticipar,false,k);assert.deepEqual([...e.capitulos],[],k);
+  const ruta=join(dir,e.src),b=readFileSync(ruta);peso+=b.length;memoria+=e.ancho*e.alto*4;
+  if(!arteParamo[k])continue;
+  const [ancho,alto,fila]=arteParamo[k];
+  assert.ok(e.src.startsWith('arte/cap5-paramo/'),k);
+  assert.deepEqual(dimensiones(ruta),{formato:'webp',ancho,alto},k);
+  assert.deepEqual([e.ancho,e.alto],[ancho,alto]);assert.ok(!e.fotogramas);
+  const tipo=b.toString('ascii',12,16);
+  const alfa=(tipo==='VP8X'&&!!(b[20]&16))||(tipo==='VP8L'&&!!(b[24]&16));
+  assert.equal(alfa,k!=='cieloParamo'&&k!=='sueloParamo',k);
+  if(fila)assert.equal(e.lineaHorizonte,fila,k);
+  else if(k==='cieloParamo')assert.deepEqual([...e.foco],[.4,.08]);
+  else if(k==='insigniaVigilanteParamo')assert.deepEqual([...e.ancla],[.5,.5]);
+  else if(k!=='sueloParamo')assert.ok(e.ancla[1]>.9&&e.ancla[1]<=1,k)
+ }
+ assert.equal(archivos.size,15);assert.ok(peso<=500*KB,peso+' bytes');assert.ok(memoria<=32*MB,memoria+' bytes RGBA')
+});
+test('El páramo conserva los sprites del resto del paisaje y reserva el humo y la insignia para la libreta',async()=>{
+ const {ctx,run}=cargar(),r=run('recursos'),pedidos=[],claves=Object.keys(arteParamo);
+ for(const id of run('Object.keys(escenas)')){
+  const pre=r.clavesDe(id,true),actual=r.clavesDe(id);
+  for(const k of claves){
+   assert.ok(!pre.has(k),id+' '+k);
+   if(id!=='paramo'||k==='humoParamo'||k==='insigniaVigilanteParamo')assert.ok(!actual.has(k),id+' '+k)
+  }
+ }
+ ctx.Image=class{set src(url){pedidos.push(url);this.onload()}};
+ for(const k of claves){
+  const [a,b]=await Promise.all([r.cargar(k),r.cargar(k)]);
+  assert.ok(a);assert.equal(a,b);assert.equal(r.imagen(k),a);
+  assert.notEqual(r.imagen(k.replace('Paramo','Turbera')),a)
+ }
+ assert.equal(pedidos.length,claves.length);assert.equal(new Set(pedidos).size,claves.length)
 });
 test('El terreno conserva la escala, respeta los topes por pieza y reutiliza cada descarga',async()=>{
  const {ctx,run}=cargar(),rec=run('recursos'),pedidos=[];
