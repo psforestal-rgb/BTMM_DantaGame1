@@ -1383,6 +1383,12 @@ test('Los fondos del parque usan su WebP solo si la clave está registrada y las
   const l=por('lejania');assert.deepEqual([l.tipo,l.alto,l.altoMinS,l.dy,l.repetir,l.z],['banda',.25,90,0,true,30]);
   assert.equal(l.lineaHorizonte,esperadas.has('lejaniaParque')?recursosArte.lejaniaParque.lineaHorizonte??226:226);
   assert.deepEqual(por('cielo').foco,esperadas.has('cieloParque')?recursosArte.cieloParque.foco??[.5,1]:[.5,1]);
+  // Filas de respaldo medidas en los WebP del PR 4 (la de la entrada registrada manda) y medidas de los cerros y el dosel.
+  assert.deepEqual(['lejania','cerros','arboleda'].map(id=>fondosParque[id].lineaHorizonte),[226,164,240]);
+  const cr=por('cerros'),ar=por('arboleda');
+  assert.deepEqual([cr.alto,cr.altoMinS,cr.dy,cr.repetir,cr.extender,cr.z],[.12,66,0,true,true,40]);
+  assert.deepEqual([ar.alto,ar.altoMinS,ar.dy,ar.repetir,ar.z],[.04,56,.056,true,50]);
+  assert.deepEqual([grupoDe(cr),grupoDe(ar)],[.3,.6],'el dosel se mueve al doble que las laderas');
   // La arboleda pasa a banda y conserva sus robles provisionales; el sol, las nubes y la bruma siguen iguales.
   assert.equal(por('arboleda').tipo,'banda');assert.equal(por('arboleda').especie,'robles');
   for(const id of ['astro','nubes'])assert.equal(JSON.stringify(por(id)),JSON.stringify(capasComunes.find(c=>c.id===id)));

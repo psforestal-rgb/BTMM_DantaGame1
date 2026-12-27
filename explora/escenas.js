@@ -51,13 +51,13 @@ const capasComunes=[
    al suyo. anticipar:false evita descargarlos mientras se juega El despertar; se piden al entrar al parque.
    lineaHorizonte es la fila del archivo que se apoya en el horizonte, contada desde arriba. Si la entrada del registro
    declara lineaHorizonte o foco, la capa toma ese valor, porque lo fija quien dibuja el archivo; el motor siempre lo
-   lee en la capa. La lejanía usa la fila 226 y el alto que ChatGPT indicó con su WebP (PR 4, commit 85802c9); las
-   filas de los cerros y la arboleda son una propuesta hasta que lleguen sus archivos. alto, altoMinS y dy se ajustan
-   aquí sin tocar el motor. extender alarga la última fila de los cerros hasta el suelo. */
+   lee en la capa. Los valores de respaldo son las filas medidas en los WebP del PR 4: 226 en la lejanía (85802c9),
+   164 en los cerros y 240 en la arboleda (ba8082e). alto, altoMinS y dy se ajustan aquí sin tocar el motor. extender
+   alarga la última fila de los cerros, opaca y de un solo color, hasta el suelo. */
 const fondosParque={
  cielo:{id:'cielo',z:0,tipo:'cielo',provisional:'cielo',clave:'cieloParque',foco:[.5,1]},
  lejania:{id:'lejania',z:30,tipo:'banda',provisional:'lejania',clave:'lejaniaParque',alto:.25,altoMinS:90,dy:0,lineaHorizonte:226,repetir:true},
- cerros:{id:'cerros',z:40,tipo:'banda',provisional:'cerros',clave:'cerrosParque',alto:.12,altoMinS:66,dy:0,lineaHorizonte:256,repetir:true,extender:true},
+ cerros:{id:'cerros',z:40,tipo:'banda',provisional:'cerros',clave:'cerrosParque',alto:.12,altoMinS:66,dy:0,lineaHorizonte:164,repetir:true,extender:true},
  arboleda:{id:'arboleda',z:50,tipo:'banda',provisional:'arboleda',especie:'robles',clave:'arboledaParque',alto:.04,altoMinS:56,dy:.056,lineaHorizonte:240,repetir:true}
 };
 const fondoParque=id=>{
