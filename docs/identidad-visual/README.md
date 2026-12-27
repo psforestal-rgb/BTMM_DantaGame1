@@ -1,5 +1,7 @@
 # Huellas de Danta · Vida libre y El despertar
 
+La paleta elegida para los siete capítulos y Vida libre es [C · Explorador naturalista](#paleta-explorador-naturalista). La [muestra original de El despertar](muestras/c-naturalista.webp) sirve de referencia para las nuevas ilustraciones.
+
 ## Los siete escenarios forman una sola matriz de paisaje
 
 En **Vida libre**, la danta puede salir del puesto, bajar por el sendero, bordear las charcas y regresar por el robledal. Puede darse vuelta a medio camino y volver a encontrar el mismo árbol. El terreno continúa bajo sus patas mientras la cámara la acompaña. Los números del plano corresponden al relato de **Aventura**. El jugador elige el recorrido en Vida libre.
@@ -84,7 +86,7 @@ Por ahora las entradas tienen `capitulos: []` y ninguna capa las solicita. Al co
 
 ## El despertar
 
-Tres propuestas para elegir cómo se verá el Cerro de la Muerte al amanecer. La guardaparque de visera espera junto al puesto. La danta encuentra al colibrí junto a las flores rojas. La primera acción del niño es descubrir cómo seguirlo.
+Los tres estudios muestran el Cerro de la Muerte al amanecer. Se eligió la paleta de **C · Explorador naturalista**. La guardaparque de visera espera junto al puesto. La danta encuentra al colibrí junto a las flores rojas. La primera acción del niño es descubrir cómo seguirlo.
 
 | A · Cuento ilustrado | B · Naturaleza animada | C · Explorador naturalista |
 | --- | --- | --- |
@@ -92,25 +94,35 @@ Tres propuestas para elegir cómo se verá el Cerro de la Muerte al amanecer. La
 | [Ver la acuarela](fondos/a-cuento.webp) | [Ver el fondo de B](fondos/b-animada.webp) | [Ver la ilustración naturalista](fondos/c-naturalista.webp) |
 | Luz suave, niebla violeta y textura de papel. Da un inicio tranquilo a la historia. | El contorno oscuro conecta con la danta. El verde azulado separa el colibrí de los cerros. | Las ramas, las epífitas y la neblina tienen más detalle. Conviene comprobar a tamaño pequeño cuánto compiten con el ave. |
 
-Los personajes están ampliados para comparar el trazo y el contraste. En el juego se mantienen las dimensiones y las posiciones del motor. La aprobación del estilo queda pendiente.
+Los personajes están ampliados para comparar el trazo y el contraste. En el juego se mantienen las dimensiones y las posiciones del motor.
 
-## Dirección recomendada
+## Paleta Explorador naturalista
 
-Usar **B** para el recorrido. De **C** tomaría los helechos, las ramas con musgos y la profundidad de las laderas. Conservaría las aguadas de **A** para las páginas de la libreta. En cada encuentro, un niño debería poder ubicar primero a la danta, luego la pista y finalmente los detalles del bosque.
+Usar los cinco tonos de la propuesta C como base para los escenarios y las nuevas piezas de vegetación. Al pasar de un ambiente a otro en Vida libre, mantener la continuidad de los verdes y variar gradualmente la luz y la neblina. En cada encuentro, el niño debe poder ubicar primero a la danta, luego la pista y finalmente los detalles del bosque.
+
+| Color de referencia | Uso en el paisaje |
+| --- | --- |
+| Verde profundo `#143E32` | Contornos de la vegetación y sombras bajo las copas. |
+| Verde azulado `#347B7A` | Laderas boscosas y vegetación de segundo plano. |
+| Azul neblina `#8DBDCF` | Bruma entre los cerros y distancia entre planos. |
+| Verde musgo `#B4C750` | Luz sobre el follaje, los musgos y los helechos. |
+| Ámbar `#EAA449` | Acentos cálidos y reflejos del amanecer. |
+
+En el robledal, conservar las tres siluetas aprobadas y tomar esta paleta como referencia para el aguacatillo y el entorno que comparten los árboles. Aplicar el color por plano para que la danta, las guardaparques y la fauna conserven sus tonos originales.
 
 - **El claro.** Iluminar el suelo bajo las patas y mantener las texturas suaves. Reservar las hojas más oscuras para los bordes. Evitar manchas fuertes que parezcan obstáculos o huellas.
-- **La pista.** El colibrí se reconoce por la silueta del pico y el contraste con la neblina. Dejar aire alrededor de la flor. Reservar el coral más vivo para el destino de la acción.
+- **La pista.** El colibrí se reconoce por la silueta del pico y el contraste con la neblina. Dejar aire alrededor de la flor para que su rojo destaque entre los verdes.
 - **La profundidad.** Dibujar el follaje cercano con sombras de dos o tres tonos. En los cerros lejanos se pierden primero las líneas y después la saturación. El cielo sigue visible sobre el puesto.
 - **Los personajes.** Se reutilizan las regiones originales de `bosque.webp` y `equipo.webp`. La danta conserva su dibujo, proporciones, gestos y marcha. La guardaparque usa la figura `gp_1_visera`. No hay versiones nuevas de estos personajes en el registro.
 - **La interfaz.** Usar Fredoka 500 y 600. Una tarea breve por vez, por ejemplo «Seguí al colibrí». El borde punteado del cartel repite las puntadas de la insignia. Mantener las etiquetas en HTML, los iconos SVG, la palanca reversible y las superficies táctiles de al menos 44 píxeles CSS.
 
-### Colores orientativos
+### Paletas de los estudios originales
 
 | Estilo | Tinta | Segundo plano | Follaje o niebla | Luz | Acento |
 | --- | --- | --- | --- | --- | --- |
 | A | `#425E53` | `#8EB9A9` | `#AFBAD7` | `#FDE3A0` | `#F8BFAC` |
 | B | `#174C43` | `#297B72` | `#9FBE3A` | `#FFCF64` | `#F87868` |
-| C | `#143E32` | `#347B7A` | `#8DBDCF` | `#B4C750` | `#EAA449` |
+| **C · Elegida** | `#143E32` | `#347B7A` | `#8DBDCF` | `#B4C750` | `#EAA449` |
 
 Los controles comparten tinta verde `#153E3B`, papel `#FFFBED` y miel `#FFDA75`. Los contornos originales de la danta y de las guardaparques se dejan intactos.
 
