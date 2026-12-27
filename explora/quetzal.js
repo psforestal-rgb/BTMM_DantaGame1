@@ -1,5 +1,8 @@
 /* Quetzal en reposo. El origen es el punto de agarre de las patas en la rama.
-   La misma figura mira hacia el claro desde ambos lados del bosque. */
+   La misma figura mira hacia el claro desde ambos lados del bosque.
+   Medidas en unidades de la figura (h = 172 unidades; en el parque h = 89 S): la cabeza llega a 88 unidades
+   sobre el agarre y el pico a 44 hacia adelante; con el balanceo, la cola baja hasta 87 unidades y ocupa de 10 a
+   80 unidades hacia atrás. Las patas apoyan entre −15 y +15. Ver docs/contrato-arte.md, sección 18. */
 const quetzal=(()=>{
  const tinta='#392f42',madera='#574039',verde='#245347';
  const formas=new Map();
@@ -89,12 +92,13 @@ const quetzal=(()=>{
   }
   g.restore()
  }
- function posar(g,x,y,h,t,bordeDerecho=0){
+ // sinRama: el árbol que lo sostiene (el aguacatillo registrado) ya trae la rama bajo las patas.
+ function posar(g,x,y,h,t,bordeDerecho=0,sinRama=false){
   const escala=h/172,{giro,brisa,ojo}=gesto(t);
   g.save();g.translate(x,y);g.scale(bordeDerecho?-escala:escala,escala);
   g.lineCap=g.lineJoin='round';
   plumas(g,brisa);
-  rama(g,bordeDerecho?(bordeDerecho-x)/escala+2:0);
+  if(!sinRama)rama(g,bordeDerecho?(bordeDerecho-x)/escala+2:0);
   cuerpo(g);cabeza(g,giro,ojo);
   g.restore()
  }

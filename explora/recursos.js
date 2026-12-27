@@ -66,10 +66,11 @@ const recursos=(()=>{
   cargas.set(k,c);return c.promesa
  }
  const usaCapitulo=(e,id)=>!e.capitulos||e.capitulos.includes(id);
- // Claves que necesita un capítulo: las suyas, las comunes y las que nombran sus capas.
+ // Claves que necesita un capítulo: las suyas, las comunes, las piezas de su escena y las que nombran sus capas.
  function clavesDe(id){
   const set=new Set();
   for(const k of Object.keys(recursosArte))if(entrada(k)&&usaCapitulo(recursosArte[k],id))set.add(k);
+  for(const k of escenas[id]?.piezas||[])if(entrada(k))set.add(k);
   for(const c of escenas[id]?.capas||[]){
    if(c.src&&entrada(c.src))set.add(c.src);
    for(const k of c.claves||[])if(entrada(k))set.add(k)

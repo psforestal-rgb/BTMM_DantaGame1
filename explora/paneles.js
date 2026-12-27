@@ -100,11 +100,11 @@ function mapaLibre(volver){
  }
  parrafo('Búsquedas resueltas · '+datos.libres+' · Puntos de convivencia · '+datos.puntos,'meta')
 }
-// Plano del terreno: se dibuja con el mismo suelo compuesto del juego, sin mover a la danta ni cambiar la partida.
+// Plano del terreno: se dibuja con la misma composición del suelo del juego, sin mover a la danta ni cambiar la partida.
 function plano(volver=cerrar){
  abrir('Mapa',volver,'plano');
- const suelo=capasMundo[GRUPOS.length-2];
- if(!mundoGrande()||!suelo?.width){parrafo('Este lugar entra completo en la pantalla.','meta');boton('Volver',volver,'principal');return}
+ const suelo=mundoGrande()?sueloCompleto():null;
+ if(!suelo?.width){parrafo('Este lugar entra completo en la pantalla.','meta');boton('Volver',volver,'principal');return}
  const ver=document.createElement('canvas'),ancho=Math.min(680,Math.round((panel.clientWidth||W)-32)),arriba=Math.max(0,rect.y-14*S);
  // En pantallas angostas el plano no baja de 150 píxeles de alto: muestra la parte del parque donde está la danta.
  const alto=suelo.alto-arriba,k=Math.max(ancho/suelo.ancho,150/alto),dens=Math.min(2,devicePixelRatio||1);
@@ -118,17 +118,26 @@ function plano(volver=cerrar){
   g.drawImage(suelo,x0*d,arriba*d,visible*d,suelo.height-arriba*d,0,0,ancho,alto*k);
   // Posiciones del mundo con la cámara en el origen, igual que en el suelo compuesto.
   const px=u=>(rect.x+mundoW()*u/100-x0)*k,py=v=>(rect.y+mundoH()*v/100-arriba)*k;
-  for(const o of fase().objetos)if(['cabin','robleMusgoso'].includes(o[1]))arte(g,o[1],px(o[2]),py(o[3]),Math.max(16,o[4]*k*S*.9));
+  // Referencias para orientarse: la cabaña del puesto y el roble veterano, en el mismo punto que en el terreno.
+  const marcas=[];
+  for(const o of fase().objetos)if(['cabin','robleVeterano'].includes(o[1])){
+   const h=Math.max(16,o[4]*k*S*.9),r=recursos.proporcion(o[1])??(atlas[provisionalDe(o[1])]?atlas[provisionalDe(o[1])][2]/atlas[provisionalDe(o[1])][3]:1);
+   arte(g,o[1],px(o[2]),py(o[3]),h);marcas.push([px(o[2])-h*r*.5,py(o[3])-h,px(o[2])+h*r*.5,py(o[3])])
+  }
   g.font='600 13px Fredoka, sans-serif';g.textAlign='center';g.lineJoin='round';
   let desde=0;
   for(const a of terreno().ambientes||[]){
-   const x=px((desde+Math.min(100,a.hasta))/2),y=py(22);desde=a.hasta;
+   let x=px((desde+Math.min(100,a.hasta))/2);const y=py(22),mitad=(g.measureText?.(a.nombre)?.width||a.nombre.length*7)/2+4;desde=a.hasta;
+   // El nombre no tapa una referencia: se corre a su lado.
+   for(const [x0,y0,x1,y1] of marcas)if(x+mitad>x0&&x-mitad<x1&&y+4>y0&&y-12<y1)x=x1+mitad<=ancho?x1+mitad:x0-mitad;
    g.lineWidth=4;g.strokeStyle='#fffbed';g.strokeText(a.nombre,x,y);g.fillStyle='#153e3b';g.fillText(a.nombre,x,y)
   }
   const x=px(estado.x),y=py(estado.y);
   oval(g,x,y,11,11,'#fffbed','#153e3b',3);oval(g,x,y,5,5,'#f87868');
   ver.setAttribute('aria-label','Plano del parque. La danta está en '+nombreLugar().toLowerCase()+'.')
  }
+ // El suelo completo solo existe mientras se dibuja el plano.
+ suelo.width=suelo.height=0;
  $('contenido')?.appendChild?.(ver);
  parrafo('Estás en '+nombreLugar().toLowerCase()+'. Al volver, la danta sigue en el mismo lugar.','meta centro');
  boton('Volver al juego',cerrar,'principal',undefined,'play')

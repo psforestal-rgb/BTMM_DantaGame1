@@ -165,7 +165,7 @@ function cerca(o){
 function encontrar(mx,my){
  let mejor=null,n=Infinity;
  for(const o of objetos()){
-  const ancho=Math.max(24,o.w*.53),alto=Math.max(24,o.h*.575),rx=(mx-o.x)/ancho,ry=(my-o.y+o.h*.465)/alto;
+  const ancho=Math.max(24,o.w*.53),alto=Math.max(24,o.h*.575),rx=(mx-(o.cx??o.x))/ancho,ry=(my-o.y+o.h*.465)/alto;
   if(Math.abs(rx)>1.04||Math.abs(ry)>1.08)continue;
   let valor=rx*rx+.73*ry*ry;
   if(o.id==='animal'||o.id==='ave')valor-=.25;

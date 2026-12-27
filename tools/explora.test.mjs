@@ -810,9 +810,10 @@ test('En Vida libre el parque no pide buscar nada del otro lado del camino',()=>
 });
 test('Las claves nuevas del arte usan su dibujo provisional y las hojas por estados eligen sus celdas',()=>{
  mundo(844,390).run(`
-  assert.equal(provisionalDe('robleMusgoso'),'oak1');assert.equal(provisionalDe('visitanteComida'),'visitor');assert.equal(provisionalDe('oak2'),'oak2');
+  assert.equal(provisionalDe('robleVeterano'),'oak1');assert.equal(provisionalDe('robleAdulto'),'oak2');assert.equal(provisionalDe('robleJoven'),'oak1');
+  assert.equal(provisionalDe('visitanteComida'),'visitor');assert.equal(provisionalDe('oak2'),'oak2');
   iniciar(R('parque'),true);const roble=objetos().find(o=>o.id==='arbol');
-  assert.equal(roble.k,'robleMusgoso');assert.ok(Math.abs(roble.w/roble.h-atlas.oak1[2]/atlas.oak1[3])<1e-9);
+  assert.equal(roble.k,'robleVeterano');assert.ok(Math.abs(roble.w/roble.h-atlas.oak1[2]/atlas.oak1[3])<1e-9);assert.equal(roble.cx,roble.x);
   assert.ok(visitantes.every(v=>['visitanteCamara','visitanteComida','visitanteSaluda'].includes(v.figura)));
   const hoja={ancho:768,alto:576,fotogramas:{n:8,columnas:4,fps:8,estados:{camina:[0,3],reposo:[4],foto:[5],ofrece:[6],retrocede:[0,3]}}};
   assert.deepEqual(recursos.celda(hoja,0,false,'foto'),[192,288,192,288]);
@@ -842,4 +843,174 @@ test('Las piezas del recorrido entran en su lugar al registrarse y lo provisiona
   // Sin arte registrado vuelve todo lo provisional.
   recursos.imagen=()=>null;recursos.dibujar=dibujarReal;
   const p=lienzo();capasProvisionales.senderos(p);assert.equal(p.llamadas.filter(l=>l[0]==='createPattern').length,0)`)
+});
+test('El bosque del parque es el mismo al girar el teléfono, al volver y con o sin los robles, y deja libres los senderos',()=>{
+ mundo(844,390).run(`
+  iniciar(R('parque'),true);
+  const a=JSON.stringify(planBosque());planesBosque.clear();
+  canvas.clientWidth=390;canvas.clientHeight=844;reajustar();
+  assert.equal(JSON.stringify(planBosque()),a,'el plan no depende de la orientación');
+  recursos.imagen=k=>/^roble/.test(k)?{}:null;planesBosque.clear();
+  assert.equal(JSON.stringify(planBosque()),a,'ni de que el arte esté cargado');
+  canvas.clientWidth=844;canvas.clientHeight=390;reajustar();estado.x=15;centrarCamara();estado.x=80;centrarCamara();
+  assert.equal(JSON.stringify(planBosque()),a,'ni de ida y vuelta');
+  const plan=planBosque(),t=terreno(),grandes=plan.filter(p=>p.grande);
+  assert.ok(grandes.some(p=>p.roble==='robleJoven')&&grandes.some(p=>p.roble==='robleAdulto'));
+  for(const p of grandes){
+   if(p.roble==='robleJoven'){assert.ok(p.u>=29&&p.u<37);assert.ok(p.hS<=112+1e-9)}
+   if(p.roble==='robleAdulto'){assert.ok(p.u<=29);assert.ok(p.hS<=153+1e-9)}
+  }
+  // Las copas no tocan los senderos en los dos teléfonos de referencia ni en los de la prueba.
+  for(const [w,h,margen] of [[873,393,.3],[393,873,.3],[844,390,.25],[390,844,.25]]){
+   const f=marcoReferencia(w,h,t.mundo);
+   for(const p of grandes)for(const l of t.trazados.senderos)for(let i=1;i<l.length;i++)for(const q of [0,.35,.7])
+    assert.ok(tramoEn(f,f.X(p.u),f.Y(p.v)-p.hS*f.S*q,l[i-1],l[i])>p.hS*f.S*margen,w+'×'+h+' árbol en '+p.u.toFixed(1)+','+p.v.toFixed(1))
+  }
+  // Ningún árbol grande del bosque crece encima del roble de referencia ni del quetzal.
+  for(const p of grandes){
+   const f=marcoReferencia(873,393,t.mundo);
+   assert.ok(Math.hypot(f.X(p.u)-f.X(12),f.Y(p.v)-f.Y(30))>180*.62*f.S-1e-9);
+   assert.ok(Math.hypot(f.X(p.u)-f.X(19),f.Y(p.v)-f.Y(15))>120*f.S-1e-9)
+  }`)
+});
+test('Los robles se piden solo en el parque y usan oak1 y oak2 mientras faltan o si su carga falla',()=>{
+ mundo(844,390).run(`
+  recursosArte.robleJoven={src:'arte/comun/roble-joven.webp',ancho:198,alto:336,ancla:[.48,1],version:1,capitulos:[]};
+  recursosArte.robleAdulto={src:'arte/comun/roble-adulto.webp',ancho:325,alto:459,ancla:[.47,1],version:1,capitulos:[]};
+  recursosArte.robleVeterano={src:'arte/comun/roble-veterano.webp',ancho:670,alto:540,ancla:[.42,1],version:1,capitulos:[]};
+  const robles=['robleJoven','robleAdulto','robleVeterano'];
+  assert.deepEqual([...recursos.clavesDe('parque')].filter(k=>robles.includes(k)).sort(),[...robles].sort());
+  for(const id of ['portada','despertar','robledal','turbera'])assert.ok(robles.every(k=>!recursos.clavesDe(id).has(k)),id);
+  // En la portada se prepara El despertar: los robles no se piden.
+  const pedidas=[];const cargarReal=recursos.cargar;
+  assert.ok(robles.every(k=>![...recursos.clavesDe('portada'),...recursos.clavesDe('despertar')].includes(k)));
+  // Sin imagen lista (todavía cargando o con error) el bosque usa oak1 y oak2 en el mismo lugar y sentido.
+  assert.equal(claveArbol({roble:'robleAdulto',flip:true}),'oak1');assert.equal(claveArbol({roble:'robleJoven',flip:false}),'oak2');
+  recursos.cargar('robleJoven');assert.equal(recursos.imagen('robleJoven'),null);assert.equal(claveArbol({roble:'robleJoven',flip:false}),'oak2');
+  const imagenReal=recursos.imagen;recursos.imagen=k=>robles.includes(k)?{}:imagenReal(k);
+  assert.equal(claveArbol({roble:'robleAdulto',flip:true}),'robleAdulto');assert.equal(claveArbol({flip:true}),'oak1');
+  assert.equal(provisionalDe('robleVeterano'),'oak1')`)
+});
+test('El roble veterano conserva su punto en el terreno y en el mapa, apoya el tronco y deja ver a la danta detrás',()=>{
+ for(const [w,h] of [[844,390],[390,844]])mundo(w,h).run(`
+  iniciar(R('parque'),true);
+  const base=fase().objetos.find(o=>o[0]==='arbol');assert.deepEqual(base.slice(1,5),['robleVeterano',12,30,180]);
+  const e={ancho:670,alto:540,ancla:[.42,1]};
+  recursos.imagen=k=>k==='robleVeterano'?{}:null;recursos.entrada=k=>k==='robleVeterano'?e:null;recursos.proporcion=k=>k==='robleVeterano'?670/540:null;
+  estado.x=12;estado.y=40;centrarCamara();
+  const o=objetos().find(o=>o.id==='arbol');
+  assert.ok(Math.abs(o.x-X(12))<1e-9&&Math.abs(o.y-Y(30))<1e-9&&Math.abs(o.h-180*S)<1e-9,'el pie del tronco sigue en (12, 30)');
+  assert.ok(Math.abs(o.w/o.h-670/540)<1e-9&&Math.abs(o.cx-(o.x+.08*o.w))<1e-9,'la copa se corre hacia la rama baja');
+  assert.equal(encontrar(o.cx+o.w*.3,o.y-o.h*.5)?.id,'arbol','la rama baja también se puede tocar');
+  // Al girar o volver, el árbol no se mueve en el mundo ni cambia de sentido.
+  const u=(o.x+cam.x-rect.x)/mundoW()*100;assert.ok(Math.abs(u-12)<1e-9);
+  // La danta pasa por detrás (más al norte) y por delante (más al sur) del tronco.
+  for(const k of ['save','restore','translate','scale','rotate','beginPath','ellipse','fill','stroke','drawImage','fillRect','moveTo','lineTo','closePath','setLineDash','arc'])ctx[k]=()=>{};
+  ctx.createRadialGradient=ctx.createLinearGradient=()=>({addColorStop(){}});
+  const orden=[];danta=()=>orden.push(['danta',ctx.globalAlpha]);
+  const pintarReal=pintarObjeto;pintarObjeto=(x)=>orden.push([x.id,ctx.globalAlpha]);
+  dibujablesSector=()=>[];visitantes.length=0;
+  for(const [y,primero] of [[27,'danta'],[34,'arbol']]){
+   orden.length=0;estado.x=12.6;estado.y=y;centrarCamara();ctx.globalAlpha=1;partida();
+   const i=orden.findIndex(p=>p[0]==='danta'),j=orden.findIndex(p=>p[0]==='arbol');
+   assert.equal(i<j?'danta':'arbol',primero,'y='+y);
+   if(y===27)assert.equal(orden[j][1],.53,'detrás de la copa el árbol se aclara')
+  }`)
+});
+test('El paisaje del parque se compone por teselas que cubren la pantalla, sin cortes y con memoria acotada',()=>{
+ for(const [w,h] of [[844,390],[390,844],[1363,936]])mundo(w,h).run(`
+  globalThis.Path2D=class{};iniciar(R('parque'),true);
+  const lienzo=()=>${grabadora()};
+  document.createElement=()=>{const g=lienzo();return {width:0,height:0,getContext:()=>g}};
+  const esc=escenas.parque,base=()=>({home:false,i:estado.ruta,tema:esc.paleta,colores:esc.colores,horizonte:esc.horizonte,y:H*esc.horizonte,inicio:H*esc.horizonte+.049*H,semilla:esc.semilla});
+  reiniciarMosaico('parque',base());
+  assert.equal(mosaico.grupos.length,3);
+  const d=mosaico.grupos.map(g=>g.d);
+  assert.ok(d[2]<=Math.min(dpr,2)+1e-9&&d[2]>.3);
+  const vistas=[];
+  for(let x=1;x<=99;x+=3){
+   estado.x=x;estado.y=x%2?20:80;centrarCamara();
+   const g=lienzo();dibujarMosaico(g);anticipar(1e9);
+   assert.ok(mosaico.bytes<=TOTAL_MAX,'memoria '+mosaico.bytes);
+   for(const gr of mosaico.grupos){
+    const [i0,i1,j0,j1]=rangoVisible(gr);
+    for(let j=j0;j<=j1;j++)for(let i=i0;i<=i1;i++)assert.ok(gr.teselas.has(i+','+j),'falta la tesela '+i+','+j);
+    // Lo que se ve queda cubierto de borde a borde.
+    assert.ok(i0*gr.lado<=cam.x*gr.f+1e-9&&(i1+1)*gr.lado>=Math.min(gr.ancho,cam.x*gr.f+W)-1e-9);
+   }
+   // Dos teselas vecinas comparten el mismo borde en la pantalla.
+   const di=g.llamadas.filter(l=>l[0]==='drawImage');
+   for(const a of di)for(const b of di)if(a!==b&&a[6]===b[6]&&a[8]===b[8]&&Math.abs(a[5]+a[7]-b[5])<3)assert.equal(a[5]+a[7],b[5]);
+   assert.ok(di.every(l=>Number.isInteger(l[5])&&Number.isInteger(l[6])&&Number.isInteger(l[7])&&Number.isInteger(l[8])));
+   vistas.push(di.length)
+  }
+  // Cada tesela empieza en un píxel entero del grupo y lleva su margen.
+  const gr=mosaico.grupos[2],[k,t0]=[...gr.teselas][0],[i,j]=k.split(',').map(Number);
+  gr.teselas.delete(k);soltarTesela(t0);const t=componerTesela(gr,i,j);
+  const tr=t.lienzo.getContext().llamadas.filter(l=>l[0]==='setTransform').at(-2);
+  assert.deepEqual(tr.slice(5),[MARGEN-i*TESELA,MARGEN-j*TESELA]);assert.equal(t.lienzo.width,TESELA+2*MARGEN);
+  // Un bloque se pinta una vez y se reparte: cada tesela copia su recorte con el margen.
+  const bloque=[];gr.teselas.clear();mosaico.reserva.length=0;
+  const crear=document.createElement;document.createElement=()=>{const c=crear();bloque.push(c);return c};
+  componerBloque(gr,0,2,0,0);
+  const grande=bloque[0],copias=bloque.slice(1).map(c=>c.getContext().llamadas.find(l=>l[0]==='drawImage'));
+  assert.deepEqual(copias.map(l=>[l[1]===grande,l[2],l[3],l[4],l[5]]),[0,1,2].map(n=>[true,n*TESELA,0,TESELA+2*MARGEN,TESELA+2*MARGEN]));
+  assert.equal(grande.width,0,'el lienzo pasajero se libera');document.createElement=crear;
+  // La densidad no depende del ancho del mundo: un parque de 15 pantallas se ve igual de nítido.
+  esc.mundo={ancho:15,alto:3};reajustar();reiniciarMosaico('parque',base());
+  assert.deepEqual(mosaico.grupos.map(g=>g.d),d);
+  esc.mundo={ancho:5,alto:3};reajustar();reiniciarMosaico('parque',base());
+  // El mapa compone el suelo completo con poca memoria y con todos los árboles grandes.
+  const arboles=[];const pintarArbolReal=pintarArbolBosque;pintarArbolBosque=(g,p)=>arboles.push(p);
+  const s=sueloCompleto();
+  assert.ok(s.width*s.height*4<=3.5*1048576+4*(s.width+s.height)+4);assert.equal(s.ancho,mosaico.grupos[2].ancho);
+  assert.equal(arboles.length,planBosque().filter(p=>p.grande).length);
+  // En un capítulo de una pantalla no hay teselas.
+  iniciar(R('robledal'));reiniciarMosaico('robledal',base());assert.equal(mosaico.grupos.length,0);assert.equal(mosaico.bytes,0)`)
+});
+test('La paleta C del parque sale de los cinco colores de referencia, sin filtros y sin tocar a los personajes',()=>{
+ const hex=s=>[1,3,5].map(i=>parseInt(s.slice(i,i+2),16)),mezcla=(a,b,t)=>'#'+hex(a).map((v,i)=>Math.round(v+(hex(b)[i]-v)*t).toString(16).padStart(2,'0')).join('');
+ const env=mundo(390,844),esc=env.run('escenas.parque');
+ const c=esc.colores;
+ assert.deepEqual([c.sombra,c.bosque,c.bruma,c.follaje,c.acento],['#143e32','#347b7a','#8dbdcf','#b4c750','#eaa449']);
+ assert.deepEqual([...esc.paleta],[c.bruma,mezcla(c.acento,'#fffbed',.6),mezcla(c.follaje,'#fffbed',.2),mezcla(c.follaje,c.bosque,.15),mezcla(c.follaje,c.bosque,.5),mezcla(c.bosque,c.sombra,.3)]);
+ assert.equal(c.lejos,mezcla(c.bosque,c.bruma,.5));assert.equal(c.borde,mezcla(c.acento,c.sombra,.4));
+ // El sendero se lee en todo el suelo: sobre el pasto claro lo marca su borde, sobre el oscuro su relleno.
+ const lum=h=>{const f=v=>(v/=255)<=.03928?v/12.92:((v+.055)/1.055)**2.4,[r,g,b]=hex(h);return .2126*f(r)+.7152*f(g)+.0722*f(b)};
+ const contraste=(a,b)=>{const [x,y]=[lum(a),lum(b)].sort((p,q)=>q-p);return (x+.05)/(y+.05)};
+ for(const suelo of esc.paleta.slice(2))assert.ok(Math.max(contraste(c.borde,suelo),contraste('#efd8a2',suelo))>=1.9,suelo);
+ assert.equal(esc.paleta.length,6,'el motor sigue recibiendo seis tonos');
+ // La penumbra del robledal empieza en los senderos y crece hacia el robledal, sin oscurecer de más.
+ const amb=Object.fromEntries(esc.ambientes.map(a=>[a.id,a.hasta]));
+ assert.ok(c.penumbra.desde>amb.robledal&&c.penumbra.hasta<amb.robledal&&c.penumbra.alfa<=.2);
+ // Ningún filtro sobre el lienzo, y las demás escenas conservan sus tonos (las fotos de píxeles lo comprueban).
+ for(const n of guiones)assert.doesNotMatch(readFileSync(join(dir,n+'.js'),'utf8'),/\.filter\s*=/,n);
+ assert.equal(env.run('escenas.robledal.colores'),undefined);
+ env.run(`const pedidos=[];const sombraReal=sombra;sombra=(g,x,y,w,a,tinta)=>pedidos.push(tinta);
+  iniciar(R('parque'),true);for(const k of ['save','restore','translate','scale','rotate','beginPath','ellipse','fill','stroke','drawImage'])ctx[k]=()=>{};
+  const v=objetos().find(o=>o.id==='arbol');pintarObjeto(v,0);assert.equal(pedidos.at(-1),'#143e32','la sombra del roble usa el verde profundo');
+  // La danta y las guardaparques no leen los colores de la escena.
+  assert.doesNotMatch(String(danta),/colores|paleta/);assert.doesNotMatch(String(patrulla.cabana),/colores|paleta/)`)
+});
+test('El aguacatillo registrado sostiene al quetzal con una sola rama bajo las patas',()=>{
+ mundo(844,390).run(`
+  iniciar(R('parque'),true);
+  const ave=()=>objetos().find(o=>o.id==='ave'),llamadas=[];quetzal.posar=(...a)=>llamadas.push(a);
+  for(const k of ['save','restore','translate','scale','rotate','beginPath','ellipse','fill','stroke','drawImage'])ctx[k]=()=>{};
+  estado.x=19;estado.y=30;centrarCamara();
+  // Sin aguacatillo: el apoyo actual, con su propia rama.
+  let o=ave();pintarObjeto(o,0);
+  let [,x,y,h,,,sinRama]=llamadas.at(-1);
+  assert.ok(Math.abs(h-S*46*1.94)<1e-9&&Math.abs(y-(o.y-h*.475))<1e-9&&!sinRama);
+  // Con aguacatillo: el árbol al pie del quetzal y el ave en el punto de agarre, sin su rama.
+  const e={ancho:640,alto:800,ancla:[.5,1],agarre:[.62,.6]},dibujados=[];
+  recursos.imagen=k=>k==='aguacatillo'?{}:null;recursos.entrada=k=>k==='aguacatillo'?e:null;
+  recursos.dibujar=(g,k,hh)=>{dibujados.push([k,hh]);return k==='aguacatillo'};
+  o=ave();assert.ok(Math.abs(o.h-160*S)<1e-9,'el área táctil cubre el árbol');pintarObjeto(o,0);
+  [,x,y,h,,,sinRama]=llamadas.at(-1);
+  const w=160*S*640/800;
+  assert.ok(sinRama===true,'una sola rama bajo las patas');
+  assert.ok(Math.abs(x-(o.x+.12*w))<1e-9&&Math.abs(y-(o.y-.4*160*S))<1e-9&&Math.abs(h-S*46*1.94)<1e-9);
+  assert.deepEqual(dibujados.map(d=>d[0]),['aguacatillo']);
+  assert.equal(encontrar(o.cx,o.y-o.h*.6)?.id,'ave')`)
 });

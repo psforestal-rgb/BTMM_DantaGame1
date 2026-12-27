@@ -10,7 +10,8 @@ import {gzipSync} from 'node:zlib';
 import vm from 'node:vm';
 const dir=process.env.EXPLORA_DIR||fileURLToPath(new URL('../explora/',import.meta.url));
 const KB=1024,MB=1024*KB;
-export const LIMITES={inicial:900*KB,capitulo:500*KB,total:4.5*MB,memoriaComun:24*MB,memoriaCapitulo:32*MB,lado:2048,dinamicas:3,fps:16};
+// Sección 9 del contrato: 500 KB de arte propio por escena de capítulo y 800 KB para la del parque.
+export const LIMITES={inicial:900*KB,capitulo:500*KB,parque:800*KB,total:4.5*MB,memoriaComun:24*MB,memoriaCapitulo:32*MB,lado:2048,dinamicas:3,fps:16};
 const TIPOS=new Set(['cielo','banda','textura','dispersos','zona','pantalla']);
 const PROTEGIDAS=['danta','gp_1_visera','gp_2_rubia','gp_3_rizada','gp_4_gorro'];
 
@@ -52,7 +53,7 @@ function recorrer(carpeta,omitir){
 }
 // Devuelve la lista de incumplimientos. Vacía significa que el arte respeta el contrato.
 export function validar({recursosArte,escenas,rutas,provisionales,atlas},carpeta=dir){
- const errores=[],ids=new Set(rutas.map(r=>r.id)),memoria={},peso={};
+ const errores=[],ids=new Set(rutas.map(r=>r.id)),memoria={},peso={},datos={},porEscena={};
  const comun=['bosque.webp','equipo.webp'];
  memoria.comun=0;peso.comun=0;
  for(const f of comun){const d=dimensiones(join(carpeta,f));memoria.comun+=d.ancho*d.alto*4}
@@ -78,8 +79,18 @@ export function validar({recursosArte,escenas,rutas,provisionales,atlas},carpeta
    if(!(f.fps>0&&f.fps<=LIMITES.fps))errores.push(pre+'fps debe estar entre 1 y 16');
    if(f.reposo!==undefined&&!(Number.isInteger(f.reposo)&&f.reposo>=0&&f.reposo<f.n))errores.push(pre+'reposo debe ser un fotograma existente');
   }
-  const grupos=e.capitulos?e.capitulos:['comun'];
-  for(const gr of grupos){memoria[gr]=(memoria[gr]||0)+d.ancho*d.alto*4;peso[gr]=(peso[gr]||0)+transferido(ruta)}
+  datos[k]={bytes:transferido(ruta),memoria:d.ancho*d.alto*4};
+  if(!e.capitulos){memoria.comun+=d.ancho*d.alto*4;peso.comun+=transferido(ruta)}
+ }
+ // Arte propio de cada escena: las entradas que nombran alguno de sus capítulos, las piezas de la escena y las claves
+ // de sus capas. Cada recurso cuenta una sola vez aunque lo pidan dos capítulos de la misma escena.
+ for(const [id,esc] of Object.entries(escenas)){
+  const caps=new Set([id,...rutas.filter(r=>(r.escena||r.id)===id).map(r=>r.id)]),claves=new Set();
+  for(const [k,e] of Object.entries(recursosArte))if(datos[k]&&e.capitulos?.some(c=>caps.has(c)))claves.add(k);
+  for(const k of esc.piezas||[])if(datos[k]&&recursosArte[k].capitulos)claves.add(k);
+  for(const c of esc.capas||[])for(const k of [c.src,...(c.claves||[])])if(k&&datos[k]&&recursosArte[k].capitulos)claves.add(k);
+  porEscena[id]=claves;
+  peso[id]=[...claves].reduce((a,k)=>a+datos[k].bytes,0);memoria[id]=[...claves].reduce((a,k)=>a+datos[k].memoria,0)
  }
  for(const [id,esc] of Object.entries(escenas)){
   if(id!=='portada'&&!ids.has(id))errores.push('escena '+id+': no hay capítulo con ese id');
@@ -103,16 +114,18 @@ export function validar({recursosArte,escenas,rutas,provisionales,atlas},carpeta
  // Peso y memoria según la sección 9 del contrato.
  const guiones=[...readFileSync(join(carpeta,'index.html'),'utf8').matchAll(/<script defer src="([^"?]+)/g)].map(m=>m[1]);
  let inicial=['index.html','estilo.css','fredoka-500.woff2','fredoka-600.woff2',...comun,...guiones].reduce((a,f)=>a+transferido(join(carpeta,f)),0);
- inicial+=(peso.comun||0)+(peso[rutas[0].id]||0);
+ inicial+=(peso.comun||0)+(peso[rutas[0].escena||rutas[0].id]||0);
  if(inicial>LIMITES.inicial)errores.push(`la carga inicial pesa ${(inicial/KB).toFixed(0)} KB y el límite es 900 KB`);
- for(const id of ids){
-  if((peso[id]||0)>LIMITES.capitulo)errores.push(`el arte de ${id} pesa ${((peso[id]||0)/KB).toFixed(0)} KB y el límite es 500 KB`);
-  if((memoria[id]||0)>LIMITES.memoriaCapitulo)errores.push(`el arte de ${id} ocupa ${((memoria[id]||0)/MB).toFixed(1)} MB en memoria y el límite es 32 MB`)
+ for(const id of Object.keys(escenas)){
+  if(id==='portada')continue;
+  const limite=id==='parque'?LIMITES.parque:LIMITES.capitulo;
+  if((peso[id]||0)>limite)errores.push(`el arte de la escena ${id} pesa ${((peso[id]||0)/KB).toFixed(0)} KB y el límite es ${limite/KB} KB`);
+  if((memoria[id]||0)>LIMITES.memoriaCapitulo)errores.push(`el arte de la escena ${id} ocupa ${((memoria[id]||0)/MB).toFixed(1)} MB en memoria y el límite es 32 MB`)
  }
  if(memoria.comun>LIMITES.memoriaComun)errores.push(`el arte común ocupa ${(memoria.comun/MB).toFixed(1)} MB en memoria y el límite es 24 MB`);
  const total=recorrer(carpeta,['fotos']).reduce((a,f)=>a+transferido(f),0);
  if(total>LIMITES.total)errores.push(`el juego pesa ${(total/MB).toFixed(2)} MB sin las fotos y el límite es 4,5 MB`);
- return {errores,inicial,total,memoria,peso}
+ return {errores,inicial,total,memoria,peso,porEscena}
 }
 function datosDe(env){
  return {
@@ -165,6 +178,35 @@ test('El validador detecta tamaños, hojas, anclas, capas y capítulos incorrect
   'capa y: tipo desconocido','capa y: no existe la capa provisional inventada','escena despertar: más de tres capas dinámicas','escena fantasma: no hay capítulo'])
   assert.ok(hay(t),'Falta el aviso «'+t+'» en '+JSON.stringify(errores));
  assert.ok(!errores.some(e=>e.startsWith('oak1:')),'oak1 es válido')
+});
+test('El presupuesto sigue la sección 9: 800 KB para el parque, 500 KB por capítulo y cada recurso una vez por escena',()=>{
+ // WebP de prueba con relleno: el validador cuenta los bytes del archivo y lee el tamaño de la cabecera.
+ const webp=(w,h,kb)=>{const b=Buffer.alloc(kb*1024);b.write('RIFF',0);b.writeUInt32LE(kb*1024-8,4);b.write('WEBPVP8X',8);b.writeUInt32LE(10,16);b.writeUIntLE(w-1,24,3);b.writeUIntLE(h-1,27,3);return b};
+ const tmp=mkdtempSync(join(tmpdir(),'arte-'));
+ for(const f of ['index.html','estilo.css','fredoka-500.woff2','fredoka-600.woff2','bosque.webp','equipo.webp'])writeFileSync(join(tmp,f),readFileSync(join(dir,f)));
+ for(const m of readFileSync(join(dir,'index.html'),'utf8').matchAll(/<script defer src="([^"?]+)/g))writeFileSync(join(tmp,m[1]),readFileSync(join(dir,m[1])));
+ mkdirSync(join(tmp,'arte','parque'),{recursive:true});mkdirSync(join(tmp,'arte','cap4-turbera'),{recursive:true});
+ for(const [n,kb] of [['a',300],['b',300],['c',150],['d',260],['e',260]])writeFileSync(join(tmp,'arte','parque',n+'.webp'),webp(64,64,kb));
+ writeFileSync(join(tmp,'arte','cap4-turbera','t.webp'),webp(64,64,260));
+ const env=cargar(),base=datosDe(env),con=registro=>{const d={...base,recursosArte:registro};return validar(d,tmp)};
+ const e=(n,capitulos,carpeta='parque')=>({src:`arte/${carpeta}/${n}.webp`,ancho:64,alto:64,capitulos});
+ // 750 KB en el parque: «a» la piden dos capítulos que comparten la escena y la escena la pide como pieza.
+ env.run(`escenas.parque.piezas=['a','c']`);
+ let r=con({a:e('a',['senderos','parque']),b:e('b',['parque']),c:e('c',[])});
+ assert.deepEqual(r.errores,[]);
+ assert.equal(r.peso.parque,750*1024);assert.deepEqual([...r.porEscena.parque].sort(),['a','b','c']);
+ assert.equal(r.peso.robledal,0,'una pieza del parque no cuenta para otro capítulo');
+ // 1010 KB en el parque pasan de 800 KB.
+ r=con({a:e('a',['senderos']),b:e('b',['parque']),c:e('c',[]),d:e('d',['senderos'])});
+ assert.ok(r.errores.some(t=>t.includes('escena parque pesa 1010 KB y el límite es 800 KB')),r.errores.join('; '));
+ // 520 KB en la turbera pasan de 500 KB; los mismos 520 KB entran en el parque.
+ r=con({t:e('t',['turbera'],'cap4-turbera'),d:e('d',['turbera'])});
+ assert.ok(r.errores.some(t=>t.includes('escena turbera pesa 520 KB y el límite es 500 KB')));
+ r=con({d:e('d',['parque']),e:e('e',['senderos'])});
+ assert.deepEqual(r.errores,[]);
+ // Una entrada con capitulos:[] que ninguna escena pide no se descarga con ningún capítulo.
+ env.run(`escenas.parque.piezas=[]`);
+ r=con({b:e('b',[])});assert.equal(r.peso.parque,0)
 });
 test('Las hojas de fotogramas avanzan, cierran el bucle y se quedan quietas con Reducir el movimiento',()=>{
  const env=cargar(),celda=x=>JSON.parse(env.run('JSON.stringify(recursos.celda('+x+'))'));

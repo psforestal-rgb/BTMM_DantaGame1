@@ -54,7 +54,7 @@ const lugaresParque=[
  ['casa','cabin',79,17,112,'guarda'],['flor','dalia',71,44,98,'dalia'],['otra','dalia2',84,54,87,'colibri'],
  ['pizote','coati',76,72,54,'pizote'],['mata','hojas',86,78,64],
  ['macolla','bambu',49,46,78,'bambu'],['baya','bayas',59,88,68,'frutos'],['helecho','fern1',38,90,50],['arbusto','arbusto',64,48,58],
- ['hoja','hoja',23,48,55,'roble'],['arbol','robleMusgoso',12,30,179,'roble'],['ave','quetzal',19,15,46,'quetzal'],
+ ['hoja','hoja',23,48,55,'roble'],['arbol','robleVeterano',12,30,180,'roble'],['ave','quetzal',19,15,46,'quetzal'],
  ['fruto','bellota',8,64,62,'bellota'],['refugio','oak2',5,88,150],['matorral','arbusto',17,80,52]
 ];
 const rutas=[

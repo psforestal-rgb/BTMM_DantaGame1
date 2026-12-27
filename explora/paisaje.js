@@ -16,7 +16,7 @@ function charSprite(id){
  c.getContext('2d').drawImage(bitmap,x,y,w,h,0,0,w,h);let item={canvas:c,w,h};sprites.set(id,item);return item
 }
 // Claves nuevas del arte que todavía no tienen dibujo propio: mientras no llega el WebP se usa este dibujo del atlas.
-const sustitutos={robleMusgoso:'oak1',visitanteCamara:'tour_cam',visitanteComida:'visitor',visitanteSaluda:'tour_wave'};
+const sustitutos={robleVeterano:'oak1',robleAdulto:'oak2',robleJoven:'oak1',visitanteCamara:'tour_cam',visitanteComida:'visitor',visitanteSaluda:'tour_wave'};
 const provisionalDe=k=>atlas[k]?k:sustitutos[k]||k;
 // Un recurso registrado en escenas.js reemplaza al provisional con la misma clave (salvo la danta).
 // estado elige las celdas de un personaje con hoja de fotogramas por estados (ver recursos.js).
@@ -81,11 +81,12 @@ function cerros(g,y,amp,color,fase,arb){
   let [x,v]=silueta[i];oval(g,x,v,4+ruido()*7,3+ruido()*7,color)
  }
 }
-function sombra(g,x,y,w,alfa=1){
- g.save();g.globalAlpha*=alfa;oval(g,x,y,w,w*.23,'#29594344');oval(g,x,y-1,w*.69,w*.15,'#244d3c32');g.restore()
+// tinta: color de sombra de la vegetación de la escena (paleta C en el parque); sin ella, el tono de siempre.
+function sombra(g,x,y,w,alfa=1,tinta){
+ g.save();g.globalAlpha*=alfa;oval(g,x,y,w,w*.23,tinta?tinta+'44':'#29594344');oval(g,x,y-1,w*.69,w*.15,tinta?tinta+'32':'#244d3c32');g.restore()
 }
-function arbol(g,k,x,y,h,flip=false){
- sombra(g,x,y,h*.43);arte(g,k,x,y,h,flip)
+function arbol(g,k,x,y,h,flip=false,tinta){
+ sombra(g,x,y,h*.43,1,tinta);arte(g,k,x,y,h,flip)
 }
 function camino(g,inicio,idx){
  const cx=inicio?(ancho?.7:.51):.5;
@@ -136,6 +137,10 @@ function capasOrdenadas(id){
 }
 // Lienzo que acepta cualquier operación sin dibujar. Permite consumir la misma secuencia de azar de una capa
 // provisional ya reemplazada, para que las demás capas provisionales no cambien de lugar.
+// Zona de la tesela que se compone (coordenadas de su grupo). Fuera de una tesela vale null y no se omite nada.
+let zonaTesela=null;
+// true si un dibujo con centro (x, y) y radio r cae fuera de la tesela: se salta el dibujo, no el azar.
+function fueraDeZona(x,y,r){const z=zonaTesela;return !!z&&(x+r<z[0]||x-r>z[2]||y<z[1]-r*.2||y-r*1.6>z[3])}
 const lienzoNulo=new Proxy(function(){},{get:(t,k)=>k===Symbol.toPrimitive?()=>0:lienzoNulo,apply:()=>lienzoNulo,set:()=>true});
 // Capas dibujadas por código. Reproducen la escena publicada hasta que llegue el arte definitivo.
 const capasProvisionales={
@@ -143,34 +148,42 @@ const capasProvisionales={
  astro(g,e){
   const home=e.home,sx=W*(home?(ancho?.77:.75):.74),sy=H*(home?.265:.19);
   const r=Math.min(W,H)*.075;
-  let halo=g.createRadialGradient(sx,sy,r*.4,sx,sy,r*3.1);halo.addColorStop(0,'#fff7b5da');halo.addColorStop(1,'#fff4b200');
+  // Con la paleta C el halo toma el ámbar de los acentos de luz.
+  const acento=e.colores?.acento;
+  let halo=g.createRadialGradient(sx,sy,r*.4,sx,sy,r*3.1);halo.addColorStop(0,acento?'#fbe2aada':'#fff7b5da');halo.addColorStop(1,acento?acento+'00':'#fff4b200');
   g.fillStyle=halo;g.fillRect(0,0,W,H*e.horizonte*1.4);oval(g,sx,sy,r,r,'#fff6bd')
  },
  nubes(g,e){for(let j=0;j<5;j++)arte(g,'cloud'+(1+j%3),W*(j/4+.057),H*(.09+e.horizonte*e.rng()*.48),S*(18+e.rng()*27))},
  lejania(g,e){g.save();g.globalAlpha=.66;arte(g,'mountains',W*.5,e.y+H*.061,Math.max(.18*W,H*(e.home?.234:.151)));g.restore()},
  cerros(g,e){
   const y=e.y;
-  cerros(g,y-H*.035,H*.068,e.home?'#70a5a0':'#7cad9d',2,false);
-  cerros(g,y+H*.024,H*.046,e.tema[4],3,true);
+  // Con la paleta C: laderas lejanas en bosque con bruma y la ladera media en el verde azulado del bosque.
+  cerros(g,y-H*.035,H*.068,e.colores?.lejos||(e.home?'#70a5a0':'#7cad9d'),2,false);
+  cerros(g,y+H*.024,H*.046,e.colores?.bosque||e.tema[4],3,true);
   cerros(g,y+H*.036,H*.035,degradado(g,y,H,...e.tema.slice(2,5)),8,false)
  },
  arboleda(g,e,c){
   for(let j=0;j<Math.min(61,Math.ceil(W/(37*S)));j++){
    let x=e.rng()*W,h=(24+e.rng()*29)*S;
-   if(c.especie==='bambu'){arte(g,'bambu',x,e.inicio,h*.63);continue}
-   g.save();g.globalAlpha=.66;arte(g,j%2?'oak1':'oak2',x,e.inicio+e.rng()*H*.028,h,!!(j%2));g.restore()
+   if(c.especie==='bambu'){if(!fueraDeZona(x,e.inicio,h))arte(g,'bambu',x,e.inicio,h*.63);continue}
+   const y=e.inicio+e.rng()*H*.028;if(fueraDeZona(x,y,h))continue;
+   g.save();g.globalAlpha=.66;arte(g,j%2?'oak1':'oak2',x,y,h,!!(j%2));g.restore()
   }
  },
- bruma(g,e){const v=degradado(g,e.y-H*.025,e.y+H*.08,'#faf3b100','#fff4c667','#f3edbe00');g.fillStyle=v;g.fillRect(0,e.y-H*.03,W,H*.13)},
+ bruma(g,e){
+  const b=e.colores?.bruma,v=b?degradado(g,e.y-H*.025,e.y+H*.08,b+'00',b+'8c',b+'00'):degradado(g,e.y-H*.025,e.y+H*.08,'#faf3b100','#fff4c667','#f3edbe00');
+  g.fillStyle=v;g.fillRect(0,e.y-H*.03,W,H*.13)
+ },
  camino(g,e,c){camino(g,e.home,c.fase??e.i)},
  pradera(g,e){
   const pc=Math.min(430,Math.floor(W*H/(S*S*900))),rng=e.rng,inicio=e.inicio;
   for(let j=0;j<pc;j++){
-   const x=rng()*W,t=rng(),yy=lerp(inicio+3,H,t),big=S*(.45+t*.83);
-   oval(g,x,yy,(2+rng()*12)*big,1.7*big,j%3===0?'#fff5bc59':'#39714c25');
-   if(j%7===0)arte(g,'grass'+(1+j%2),x,yy,(5+rng()*8)*big);
+   // Se consume el mismo azar aunque la mata quede fuera de la tesela que se compone.
+   const x=rng()*W,t=rng(),yy=lerp(inicio+3,H,t),big=S*(.45+t*.83),largo=(2+rng()*12)*big,dibuja=!fueraDeZona(x,yy,30*big);
+   if(dibuja)oval(g,x,yy,largo,1.7*big,j%3===0?(e.colores?'#dde4a659':'#fff5bc59'):(e.colores?e.colores.sombra+'25':'#39714c25'));
+   if(j%7===0){const h=(5+rng()*8)*big;if(dibuja)arte(g,'grass'+(1+j%2),x,yy,h)}
    if(j%13===0){
-    for(let l=0;l<3;l++){const q=x+rng()*15*big,u=yy-rng()*8*big;oval(g,q,u,big*2.5,big*2.3,['#ffde8a','#fff4e0','#f4bac3'][j%3]);oval(g,q,u,big,big,'#f7ae48')}
+    for(let l=0;l<3;l++){const q=x+rng()*15*big,u=yy-rng()*8*big;if(dibuja){oval(g,q,u,big*2.5,big*2.3,['#ffde8a','#fff4e0','#f4bac3'][j%3]);oval(g,q,u,big,big,e.colores?.acento||'#f7ae48')}}
    }
   }
  },
@@ -196,8 +209,8 @@ const capasProvisionales={
   for(let j=0;j<13;j++){
    const x=rng()<.5?X(-4+rng()*4):X(100+rng()*4),v=rng();
    if(c.omitir&&v>c.omitir[0]&&v<c.omitir[1])continue;
-   if(c.especie==='robles')arbol(g,j%2?'oak1':'oak2',x,Y(v*98),(64+73*rng())*S);
-   else arte(g,c.especie==='bambu'?'bambu':j%2?'fern2':'shrub1',x,Y(v*100),(37+rng()*28)*S)
+   if(c.especie==='robles'){const h=(64+73*rng())*S;if(!fueraDeZona(x,Y(v*98),h))arbol(g,j%2?'oak1':'oak2',x,Y(v*98),h,false,e.colores?.sombra)}
+   else{const h=(37+rng()*28)*S;if(!fueraDeZona(x,Y(v*100),h))arte(g,c.especie==='bambu'?'bambu':j%2?'fern2':'shrub1',x,Y(v*100),h)}
   }
  },
  marcoAncho(g){if(ancho&&W>rect.w+40*S)for(let j=0;j<2;j++)arbol(g,'oak2',j?W:0,Y(77),H*.55)},
@@ -220,7 +233,16 @@ const capasProvisionales={
  },
  primerPlano(g){frente(g)},
  // Relleno del suelo para mundos más altos que la pantalla: cubre lo que deja ver la cámara al bajar.
- suelo(g,e){const y=e.inicio*1.1-e.y*.1;g.fillStyle=degradado(g,y,H,e.tema[3],e.tema[4],e.tema[5]);g.fillRect(0,y,W,H-y)}
+ suelo(g,e){
+  const y=e.inicio*1.1-e.y*.1;g.fillStyle=degradado(g,y,H,e.tema[3],e.tema[4],e.tema[5]);g.fillRect(0,y,W,H-y);
+  // Penumbra bajo el robledal: crece sin saltos de un ambiente al otro y queda debajo de los senderos.
+  const p=e.colores?.penumbra;
+  if(p){
+   const a=X(p.desde),b=X(p.hasta),v=g.createLinearGradient(a,0,b,0),s=e.colores.sombra;
+   v.addColorStop(0,s+'00');v.addColorStop(1,s+Math.round(p.alfa*255).toString(16).padStart(2,'0'));
+   g.fillStyle=v;g.fillRect(0,y,W,H-y)
+  }
+ }
 };
 // Una capa con arte cargado usa el arte; si no, su versión provisional. Ver docs/contrato-arte.md, sección 3.
 function arteDeCapa(c){
@@ -287,7 +309,7 @@ function colocarCapa(g,c,e,t){
 // Capas dinámicas entre dos valores de z, dibujadas en cada cuadro.
 function capasDinamicas(desde,hasta){
  const id=idEscena(),esc=escenas[id],t=datos.reducir?0:tiempo;
- const e={home:!juega,i:juega?estado.ruta:0,tema:esc.paleta,horizonte:esc.horizonte,y:H*esc.horizonte,inicio:H*esc.horizonte+.049*H};
+ const e={home:!juega,i:juega?estado.ruta:0,tema:esc.paleta,colores:esc.colores,horizonte:esc.horizonte,y:H*esc.horizonte,inicio:H*esc.horizonte+.049*H};
  for(const c of capasOrdenadas(id))if(c.dinamica&&c.z>=desde&&c.z<hasta)pintarCapa(ctx,c,e,t)
 }
 function escenario(){
@@ -297,48 +319,220 @@ function escenario(){
  // En memoria: el arte de esta escena y el de la siguiente de Aventura.
  const sig=home?aventura[0]:aventura[aventura.indexOf(rutas[estado.ruta])+1];
  recursos.preparar(id,escenaDe(sig));
- const e={home,i:home?0:estado.ruta,tema:esc.paleta,rng:semillaAzar(esc.semilla),horizonte:esc.horizonte};
+ const e={home,i:home?0:estado.ruta,tema:esc.paleta,colores:esc.colores,rng:semillaAzar(esc.semilla),horizonte:esc.horizonte};
  e.y=H*e.horizonte;e.inicio=e.y+.049*H;
  componiendo=true;
  try{
-  if(!mundoGrande()){
-   for(const c of capasMundo)c.width=c.height=0;
-   for(const c of capasOrdenadas(id))if(!c.dinamica)pintarCapa(c.z>=200?capa:g,c,e,0)
-  }else componerMundo(id,g,capa,e)
+  reiniciarMosaico(id,{...e,semilla:esc.semilla});
+  if(!mundoGrande())for(const c of capasOrdenadas(id)){if(!c.dinamica)pintarCapa(c.z>=200?capa:g,c,e,0)}
+  else{
+   // Lo fijo (cielo y astro) va al fondo y lo de adelante al borde; el resto se compone por teselas.
+   const Wp=W,Hp=H,cx=cam.x,cy=cam.y;cam.x=cam.y=0;
+   try{
+    for(const c of capasOrdenadas(id)){
+     if(c.dinamica)continue;
+     const fc=c.z>=200?0:grupoDe(c),gr=fc?mosaico.grupos[GRUPOS.indexOf(fc)-1]:null;
+     W=gr?gr.ancho:Wp;H=fc===1?gr.alto:Hp;
+     pintarCapa(c.z>=200?capa:fc===0?g:lienzoNulo,c,e,0)
+    }
+   }finally{W=Wp;H=Hp;cam.x=cx;cam.y=cy}
+  }
  }finally{componiendo=false}
 }
 // Profundidad de cada capa: 0 queda fija, 1 se mueve con el suelo. Ver docs/contrato-arte.md, sección 13.
 const PROFUNDIDAD={cielo:0,astro:0,nubes:.3,lejania:.3,cerros:.3,arboleda:.6,bruma:.6};
-const GRUPOS=[0,.3,.6,1],capasMundo=[document.createElement('canvas'),document.createElement('canvas'),document.createElement('canvas')];
-// Los lienzos del mundo se componen con densidad 1,25 como máximo y, en pantallas grandes, con la que haga
-// falta para que entre los tres no pasen de unos 20 MB.
-function densidadMundo(){
- const area=GRUPOS.slice(1).reduce((a,f)=>a+(W+camMax()*f)*(H+camMaxY()*f),0);
- return Math.min(dpr,1.25,Math.sqrt(20*1048576/4/area))
-}
+const GRUPOS=[0,.3,.6,1];
 function grupoDe(c){
  const p=c.profundidad??PROFUNDIDAD[c.id]??1;
  return GRUPOS.reduce((a,b)=>Math.abs(b-p)<Math.abs(a-p)?b:a)
 }
-function componerMundo(id,g,capa,e){
- const Wp=W,Hp=H,cx=cam.x,cy=cam.y,max=camMax(),maxY=camMaxY(),d=densidadMundo();
- const destino={0:g};
- GRUPOS.slice(1).forEach((f,n)=>{
-  const c=capasMundo[n],ancho=W+max*f,alto=H+maxY*f;c.ancho=ancho;c.alto=alto;c.factor=f;
-  c.width=Math.round(ancho*d);c.height=Math.round(alto*d);
-  const k=c.getContext('2d');k.setTransform(d,0,0,d,0,0);k.clearRect(0,0,ancho,alto);destino[f]=k
- });
- cam.x=cam.y=0;
+/* Paisaje por tramos. En un mundo más grande que la pantalla, cada grupo de profundidad (0,3, 0,6 y 1) se divide
+   en teselas de 256 × 256 píxeles del lienzo. Solo se componen las que se ven y, en los momentos libres, las
+   vecinas; las lejanas se liberan y su lienzo se reutiliza. La memoria ya no depende del ancho del mundo.
+   - Cada tesela empieza en un píxel entero del lienzo y se compone con las mismas capas, el mismo azar y la misma
+     posición que el mundo entero: dos teselas vecinas coinciden en el borde, sin cortes al mover la cámara.
+   - Lleva un margen de 2 píxeles que no se muestra: al escalarla, el filtrado toma esos píxeles y no el vacío.
+   - La densidad sube hasta la de la pantalla (máximo 2) mientras las teselas visibles de los tres grupos quepan
+     en 14 MB; con las vecinas y los dos lienzos de reserva no se pasa de 22 MB. Lo lejano usa algo menos de
+     densidad que el suelo.
+   - El mapa de la pausa compone el suelo completo aparte, con poca densidad, solo mientras está abierto. */
+const TESELA=256,MARGEN=2,LADO=TESELA+2*MARGEN,DENSIDAD_GRUPO={.3:.65,.6:.8,1:1};
+const MB=1048576,VISIBLE_MAX=14*MB,TOTAL_MAX=22*MB;
+const mosaico={grupos:[],reserva:[],cuadro:0,bytes:0,compuestas:0,ms:0,id:null,base:null,pendiente:false};
+const bytesTesela=LADO*LADO*4;
+// Teselas que cubren la pantalla en un grupo con densidad d, en el peor caso de la cámara.
+function teselasVisibles(d,alto){
+ return (Math.ceil(W*d/TESELA)+1)*(Math.min(Math.ceil(Math.min(H,alto)*d/TESELA)+1,Math.ceil(alto*d/TESELA)))
+}
+function densidadMosaico(){
+ const altos=GRUPOS.slice(1).map(f=>f===1?H+camMaxY():H);
+ let d=Math.min(dpr,2);
+ while(d>.3&&GRUPOS.slice(1).reduce((a,f,n)=>a+teselasVisibles(d*DENSIDAD_GRUPO[f],altos[n]),0)*bytesTesela>VISIBLE_MAX)d*=.94;
+ return d
+}
+// mosaico.bytes cuenta las teselas y los lienzos de reserva.
+function soltarTesela(t){
+ if(mosaico.reserva.length<2)mosaico.reserva.push(t.lienzo);else{t.lienzo.width=t.lienzo.height=0;mosaico.bytes-=bytesTesela}
+}
+function reiniciarMosaico(id,base){
+ for(const gr of mosaico.grupos)for(const t of gr.teselas.values())soltarTesela(t);
+ mosaico.grupos=[];mosaico.id=id;mosaico.base=base;
+ if(!mundoGrande()){for(const c of mosaico.reserva)c.width=c.height=0;mosaico.reserva.length=0;mosaico.bytes=0;return}
+ const d=densidadMosaico();
+ mosaico.grupos=GRUPOS.slice(1).map(f=>{
+  const ancho=W+camMax()*f,alto=H+camMaxY()*f,dg=d*DENSIDAD_GRUPO[f],lado=TESELA/dg;
+  return {f,ancho,alto,d:dg,lado,columnas:Math.ceil(ancho/lado),filas:Math.ceil((f===1?alto:H)/lado),teselas:new Map()}
+ })
+}
+// Pinta en g las capas estáticas de un grupo con la cámara en el origen. Las demás capas se recorren sobre el lienzo
+// nulo para consumir la misma secuencia de azar: cada tesela queda igual que en el mundo compuesto de una vez.
+function pintarGrupo(g,f){
+ const Wp=W,Hp=H,cx=cam.x,cy=cam.y,e={...mosaico.base,rng:semillaAzar(mosaico.base.semilla)};
+ cam.x=cam.y=0;componiendo=true;
  try{
-  for(const c of capasOrdenadas(id)){
+  for(const c of capasOrdenadas(mosaico.id)){
    if(c.dinamica)continue;
-   if(c.z>=200){W=Wp;H=Hp;pintarCapa(capa,c,e,0);continue}
-   const f=grupoDe(c),lienzo=f?capasMundo[GRUPOS.indexOf(f)-1]:null;
-   // Solo el suelo usa el alto completo del mundo; lo lejano conserva la composición de la pantalla.
-   W=lienzo?lienzo.ancho:Wp;H=f===1?lienzo.alto:Hp;
-   pintarCapa(destino[f],c,e,0)
+   const fc=c.z>=200?0:grupoDe(c),gr=fc?mosaico.grupos[GRUPOS.indexOf(fc)-1]:null;
+   W=gr?gr.ancho:Wp;H=fc===1?gr.alto:Hp;
+   pintarCapa(fc===f&&c.z<200?g:lienzoNulo,c,e,0)
   }
- }finally{W=Wp;H=Hp;cam.x=cx;cam.y=cy}
+ }finally{W=Wp;H=Hp;cam.x=cx;cam.y=cy;componiendo=false}
+}
+function componerTesela(gr,i,j){
+ const t0=typeof performance!=='undefined'?performance.now():0;
+ let lienzo=mosaico.reserva.pop();
+ if(!lienzo){lienzo=document.createElement('canvas');mosaico.bytes+=bytesTesela}
+ if(lienzo.width!==LADO)lienzo.width=LADO;
+ if(lienzo.height!==LADO)lienzo.height=LADO;
+ const g=lienzo.getContext('2d');
+ g.setTransform(1,0,0,1,0,0);g.clearRect(0,0,LADO,LADO);
+ // El píxel (0,0) de la tesela es el píxel i·256−2 del grupo: siempre un número entero.
+ g.setTransform(gr.d,0,0,gr.d,MARGEN-i*TESELA,MARGEN-j*TESELA);
+ const z=[(i*TESELA-MARGEN)/gr.d,(j*TESELA-MARGEN)/gr.d,(i*TESELA+TESELA+MARGEN)/gr.d,(j*TESELA+TESELA+MARGEN)/gr.d];
+ g.beginPath();g.rect(z[0],z[1],z[2]-z[0],z[3]-z[1]);g.clip();
+ zonaTesela=z;
+ try{pintarGrupo(g,gr.f)}finally{zonaTesela=null}
+ g.setTransform(1,0,0,1,0,0);
+ const t={lienzo,uso:mosaico.cuadro};
+ gr.teselas.set(i+','+j,t);mosaico.compuestas++;
+ if(t0)mosaico.ms+=performance.now()-t0;
+ return t
+}
+// Un bloque de teselas vecinas (columnas i0 a i1, filas j0 a j1) se compone de una sola pasada en un lienzo pasajero
+// y se reparte en teselas: el mismo dibujo, recortado. Solo se crean las que faltan.
+function componerBloque(gr,i0,i1,j0,j1){
+ if(i0===i1&&j0===j1){if(!gr.teselas.has(i0+','+j0))componerTesela(gr,i0,j0);return}
+ const t0=typeof performance!=='undefined'?performance.now():0;
+ const ancho=(i1-i0+1)*TESELA+2*MARGEN,alto=(j1-j0+1)*TESELA+2*MARGEN,b=document.createElement('canvas');
+ b.width=ancho;b.height=alto;
+ const g=b.getContext('2d');
+ g.setTransform(gr.d,0,0,gr.d,MARGEN-i0*TESELA,MARGEN-j0*TESELA);
+ const z=[(i0*TESELA-MARGEN)/gr.d,(j0*TESELA-MARGEN)/gr.d,((i1+1)*TESELA+MARGEN)/gr.d,((j1+1)*TESELA+MARGEN)/gr.d];
+ g.beginPath();g.rect(z[0],z[1],z[2]-z[0],z[3]-z[1]);g.clip();
+ zonaTesela=z;
+ try{pintarGrupo(g,gr.f)}finally{zonaTesela=null}
+ for(let j=j0;j<=j1;j++)for(let i=i0;i<=i1;i++){
+  if(gr.teselas.has(i+','+j))continue;
+  let lienzo=mosaico.reserva.pop();
+  if(!lienzo){lienzo=document.createElement('canvas');mosaico.bytes+=bytesTesela}
+  if(lienzo.width!==LADO)lienzo.width=LADO;
+  if(lienzo.height!==LADO)lienzo.height=LADO;
+  const k=lienzo.getContext('2d');k.setTransform(1,0,0,1,0,0);k.clearRect(0,0,LADO,LADO);
+  k.drawImage(b,(i-i0)*TESELA,(j-j0)*TESELA,LADO,LADO,0,0,LADO,LADO);
+  gr.teselas.set(i+','+j,{lienzo,uso:mosaico.cuadro});mosaico.compuestas++
+ }
+ b.width=b.height=0;
+ if(t0)mosaico.ms+=performance.now()-t0
+}
+// Columnas y filas de un grupo a la vista con la cámara actual; margen en teselas agrega las vecinas.
+function rangoVisible(gr,margen=0){
+ const ox=cam.x*gr.f,oy=cam.y*gr.f,a=TESELA/gr.d;
+ return [Math.max(0,Math.floor(ox/a)-margen),Math.min(gr.columnas-1,Math.floor((ox+W-1e-6)/a)+margen),
+  Math.max(0,Math.floor(oy/a)-margen),Math.min(gr.filas-1,Math.floor((oy+H-1e-6)/a)+margen)]
+}
+function liberarLejanas(){
+ if(mosaico.bytes<=TOTAL_MAX)return;
+ const lista=[];
+ for(const gr of mosaico.grupos)for(const [k,t] of gr.teselas)if(t.uso<mosaico.cuadro)lista.push([t.uso,gr,k,t]);
+ lista.sort((a,b)=>a[0]-b[0]);
+ for(const [,gr,k,t] of lista){if(mosaico.bytes<=TOTAL_MAX)break;gr.teselas.delete(k);soltarTesela(t)}
+}
+// Libera la tesela usada hace más tiempo que ya no está a la vista ni junto a ella. Devuelve false si no hay.
+function liberarFuera(){
+ let peor=null;
+ for(const gr of mosaico.grupos){
+  const [i0,i1,j0,j1]=rangoVisible(gr,1);
+  for(const [k,t] of gr.teselas){
+   const [i,j]=k.split(',').map(Number);
+   if((i<i0||i>i1||j<j0||j>j1)&&(!peor||t.uso<peor[2].uso))peor=[gr,k,t]
+  }
+ }
+ if(!peor)return false;
+ peor[0].teselas.delete(peor[1]);soltarTesela(peor[2]);return true
+}
+function dibujarMosaico(g){
+ mosaico.cuadro++;
+ g.save();g.setTransform(1,0,0,1,0,0);
+ for(const gr of mosaico.grupos){
+  const [i0,i1,j0,j1]=rangoVisible(gr),ox=cam.x*gr.f,oy=cam.y*gr.f,a=TESELA/gr.d;
+  // Las teselas visibles que faltan se componen en el momento, juntas: nunca queda un hueco.
+  let faltan=null;
+  for(let j=j0;j<=j1;j++)for(let i=i0;i<=i1;i++)if(!gr.teselas.has(i+','+j)){
+   if(!faltan)faltan=[i,i,j,j];else{faltan[0]=Math.min(faltan[0],i);faltan[1]=Math.max(faltan[1],i);faltan[2]=Math.min(faltan[2],j);faltan[3]=Math.max(faltan[3],j)}
+  }
+  if(faltan)componerBloque(gr,...faltan);
+  for(let j=j0;j<=j1;j++)for(let i=i0;i<=i1;i++){
+   const t=gr.teselas.get(i+','+j);t.uso=mosaico.cuadro;
+   // Bordes redondeados al píxel de la pantalla: dos teselas vecinas comparten el mismo borde exacto.
+   const x0=Math.round((i*a-ox)*dpr),x1=Math.round(((i+1)*a-ox)*dpr),y0=Math.round((j*a-oy)*dpr),y1=Math.round(((j+1)*a-oy)*dpr);
+   g.drawImage(t.lienzo,MARGEN,MARGEN,TESELA,TESELA,x0,y0,x1-x0,y1-y0)
+  }
+ }
+ g.restore();
+ liberarLejanas();
+ if(!mosaico.pendiente)anticiparPronto()
+}
+// Compone vecinas mientras haya tiempo libre: primero las del suelo y las más cercanas a la vista.
+function anticipar(limite=6){
+ const t0=typeof performance!=='undefined'?performance.now():0;
+ let hechas=0;
+ for(const gr of [...mosaico.grupos].reverse()){
+  const [i0,i1,j0,j1]=rangoVisible(gr,1),centro=rangoVisible(gr);
+  const faltan=[];
+  for(let j=j0;j<=j1;j++)for(let i=i0;i<=i1;i++)if(!gr.teselas.has(i+','+j))
+   faltan.push([Math.max(centro[0]-i,i-centro[1],0)+Math.max(centro[2]-j,j-centro[3],0),i,j]);
+  faltan.sort((a,b)=>a[0]-b[0]);
+  // Las vecinas de una misma columna se componen juntas, la más cercana primero.
+  const columnas=[...new Set(faltan.map(f=>f[1]))];
+  for(const i of columnas){
+   const js=faltan.filter(f=>f[1]===i).map(f=>f[2]);
+   while(mosaico.bytes+js.length*bytesTesela-mosaico.reserva.length*bytesTesela>TOTAL_MAX)if(!liberarFuera())return hechas;
+   componerBloque(gr,i,i,Math.min(...js),Math.max(...js));
+   for(const j of js){const t=gr.teselas.get(i+','+j);if(t)t.uso=mosaico.cuadro-1}
+   hechas+=js.length;
+   if(t0&&performance.now()-t0>limite)return hechas
+  }
+ }
+ return hechas
+}
+function anticiparPronto(){
+ mosaico.pendiente=true;
+ const fn=d=>{mosaico.pendiente=false;if(mosaico.grupos.length)anticipar(d?.timeRemaining?Math.max(2,d.timeRemaining()-2):6)};
+ if(typeof requestIdleCallback==='function')requestIdleCallback(fn,{timeout:300});
+ else if(typeof setTimeout==='function')setTimeout(fn,30);else mosaico.pendiente=false
+}
+// Suelo completo para el mapa de la pausa: unos 3,5 MB como máximo, con la misma composición que las teselas.
+// Incluye los árboles grandes del bosque, que en el juego se dibujan en cada cuadro para pasar delante y detrás.
+function sueloCompleto(){
+ const gr=mosaico.grupos[GRUPOS.length-2];
+ if(!gr)return null;
+ const d=Math.min(1,Math.sqrt(3.5*MB/4/(gr.ancho*gr.alto))),c=document.createElement('canvas');
+ c.width=Math.round(gr.ancho*d);c.height=Math.round(gr.alto*d);c.ancho=gr.ancho;c.alto=gr.alto;
+ const g=c.getContext('2d');g.setTransform(d,0,0,d,0,0);
+ pintarGrupo(g,1);
+ const Wp=W,Hp=H,cx=cam.x,cy=cam.y;cam.x=cam.y=0;W=gr.ancho;H=gr.alto;componiendo=true;
+ try{if(typeof arbolesBosque==='function')arbolesBosque(g)}finally{W=Wp;H=Hp;cam.x=cx;cam.y=cy;componiendo=false}
+ return c
 }
 // La cámara sigue a la danta en cada eje con un margen central en el que no se mueve.
 function seguirEje(eje,pos,centro,lado,max,dt){
@@ -446,6 +640,18 @@ function portada(){
  if(ancho)arte(ctx,'coati',x+h*.71,y+h*.06,h*.29,true)
 }
 
+// Árboles y plantas: su sombra toma el verde profundo de la paleta de la escena, si la tiene.
+const esVegetal=k=>/^(roble|oak)/.test(k)||['arbusto','hojas','bambu','bayas','fern1','fern2','shrub1','shrub2','dalia','dalia2','roseta','hoja'].includes(k);
+/* Aguacatillo del quetzal (sección 18 del contrato). Mientras no esté registrado, el quetzal usa su propia rama.
+   Registrado, se dibuja con el pie del tronco en el lugar del quetzal y el quetzal se posa en el punto agarre
+   (fracciones del archivo, como el ancla) sin su rama: queda una sola rama bajo las patas. */
+const ALTO_AGUACATILLO=160;
+function aguacatillo(x,y){
+ const e=recursos.imagen('aguacatillo')&&recursos.entrada('aguacatillo');
+ if(!e||!Array.isArray(e.agarre))return null;
+ const h=S*ALTO_AGUACATILLO,w=h*e.ancho/e.alto,[ax,ay]=e.ancla||[.5,1],[fx,fy]=e.agarre;
+ return {h,w,cx:x+(.5-ax)*w,gx:x+(fx-ax)*w,gy:y+(fy-ay)*h}
+}
 function objetoVisible(o){
  if(rasgo('germinar')&&o[0]==='retoño'&&!libre&&estado.paso<2)return false;
  return true
@@ -455,11 +661,19 @@ function lienzoObjeto(o){
  if(k==='agua'&&ancho)h*=.78;
  // El quetzal posado ocupa una silueta vertical. El pie del área táctil
  // sigue en la misma coordenada del sendero, también en Vida libre.
- if(k==='quetzal')return {id,k,x,y,w:h*1.72,h:h*1.94,base:o};
+ if(k==='quetzal'){
+  // Con el aguacatillo registrado, el área táctil cubre el árbol y el quetzal posado en su rama.
+  const a=aguacatillo(x,y);
+  return a?{id,k,x,y,cx:a.cx,w:a.w,h:a.h,base:o}:{id,k,x,y,cx:x,w:h*1.72,h:h*1.94,base:o}
+ }
  if(rasgo('carretera')&&id==='canas'&&estado.paso>=2)k='mordido';
  const kp=provisionalDe(k);
  let r=recursos.proporcion(k)??(atlas[kp]?atlas[kp][2]/atlas[kp][3]:({agua:1.96,musgo:1.62,semilla:1.46,paso:1.31,brote:.93,roseta:1.6,dalia:.81,dalia2:.82,bambu:1.08,bayas:1.06,casaPoblado:1.46,torreTelecomunicaciones:.5}[k]||1));
- return {id,k,x,y,w:h*r,h,base:o}
+ // cx es el centro visible. Con un recurso de ancla desplazada (el roble veterano apoya el tronco en 0,42 del ancho)
+ // la copa queda corrida hacia un lado: el área táctil y la transparencia al pasar detrás siguen a la copa,
+ // mientras el apoyo y la distancia para encontrarlo siguen al pie del tronco.
+ const ax=recursos.imagen(k)?recursos.entrada(k).ancla?.[0]??.5:.5;
+ return {id,k,x,y,cx:x+(.5-ax)*h*r,w:h*r,h,base:o}
 }
 function objetos(){return rutas[estado.ruta].objetos.filter(objetoVisible).map(lienzoObjeto)}
 function anillo(x,y,w,h,c,peso){
@@ -482,9 +696,14 @@ function pintarObjeto(o,t){
   charca(ctx,x,y-h*.42,h*.86,h*.42);
   anillo(x,y-.42*h,(17+4*Math.sin(t*2))*S,6*S,'#ffffe5',1.1*S);
  }else if(k==='quetzal'){
-  quetzal.posar(ctx,x,y-h*.475,h,t)
+  // El quetzal se dibuja con 1,94 veces el tamaño del objeto (89 S en el parque), igual que antes.
+  const a=aguacatillo(x,y),hq=S*o.base[4]*1.94;
+  if(a){
+   sombra(ctx,x,y,a.w*.3,.65,escenas[idEscena()]?.colores?.sombra);
+   arte(ctx,'aguacatillo',x,y,a.h);quetzal.posar(ctx,a.gx,a.gy,hq,t,0,true)
+  }else quetzal.posar(ctx,x,y-hq*.475,hq,t)
  }else{
-  if(k!=='sloth')sombra(ctx,x,y,w*.42,.65);
+  if(k!=='sloth')sombra(ctx,(x+o.cx)/2,y,w*.42,.65,esVegetal(k)?escenas[idEscena()]?.colores?.sombra:undefined);
   const rot=['dalia','dalia2','hojas','bambu','bayas','arbusto'].includes(k)?Math.sin(t*1.4+x)*.032:0;
   if(k==='coati')x+=Math.sin(t*1.05)*7*S;
   if(k==='brote'&&florecer>0){
@@ -501,7 +720,7 @@ function pintarObjeto(o,t){
   const dx=vuela?(-.43+Math.cos(t*1.8)*.12):-.83;
   arte(ctx,Math.floor(t*15)%2?'hum2':'hum1',x+h*dx,y-h*(vuela?.98:.76)+Math.sin(4*t)*6*S,26*S,false,.1)
  }
- if(focus)brillos(x,y-h*.5,Math.max(h,w)*.63,t)
+ if(focus)brillos(o.cx,y-h*.5,Math.max(h,w)*.63,t)
 }
 function trafico(t){
  let v=datos.reducir?5:t;
@@ -560,15 +779,16 @@ function partida(){
   }
   ctx.globalAlpha=1
  };
- // La horqueta queda detrás de la danta, también al pasar junto al tronco.
- const posado=lista.find(o=>o.k==='quetzal');
+ // La horqueta queda detrás de la danta, también al pasar junto al tronco. El aguacatillo, en cambio, es un árbol
+ // y se ordena por su base como los demás.
+ const posado=aguacatillo(0,0)?null:lista.find(o=>o.k==='quetzal');
  if(posado)pintarObjeto(posado,t);
  const extra=dibujablesSector(),orden=extra.length?lista.concat(extra):lista;
  for(let o of orden.sort((a,b)=>a.y-b.y)){
   if(o===posado)continue;
   if(o.y>py+4&&tapir&&o.k!=='agua'){tapir();tapir=null}
   if(o.pintar){if(o.x>-o.w-60*S&&o.x<W+o.w+60*S)o.pintar();continue}
-  const tapa=o.y>py+4&&Math.abs(px-o.x)<o.w*.45&&py>o.y-o.h-20*S;
+  const tapa=o.y>py+4&&Math.abs(px-(o.cx??o.x))<o.w*.45&&py>o.y-o.h-20*S;
   ctx.save();if(tapa&&o.k!=='agua')ctx.globalAlpha=.53;
   pintarObjeto(o,t);ctx.restore()
  }
@@ -602,7 +822,7 @@ function pintar(){
  if(!listo)return;
  ctx.setTransform(dpr,0,0,dpr,0,0);
  ctx.drawImage(fondo,0,0,W,H);
- if(mundoGrande())for(const c of capasMundo)if(c.width)ctx.drawImage(c,-cam.x*c.factor,-cam.y*c.factor,c.ancho,c.alto);
+ if(mundoGrande()&&mosaico.grupos.length)dibujarMosaico(ctx);
  capasDinamicas(0,100);
  if(juega)partida();else{portada();capasDinamicas(100,210)}
  capasDinamicas(210,220);

@@ -196,7 +196,7 @@ function claroPuesto(g){
  g.save();g.globalAlpha=.55;oval(g,X(cx),Y(cy),X(cx+rx)-X(cx),Y(cy+ry)-Y(cy),'#c8e08f');g.restore();
  g.save();g.lineCap=g.lineJoin='round';
  const tierra=patron(g,'senderoTierra');
- for(const [ancho,color] of [[15,'#c9b48a'],[11,tierra||'#ecdcb2']]){
+ for(const [ancho,color] of [[15,terreno().colores?.borde||'#c9b48a'],[11,tierra||'#ecdcb2']]){
   g.lineWidth=ancho*S;g.strokeStyle=color;
   for(const l of terreno().trazados.claro){g.beginPath();l.forEach(([x,y],i)=>i?g.lineTo(X(x),Y(y)):g.moveTo(X(x),Y(y)));g.stroke()}
  }
@@ -217,40 +217,86 @@ function claroPuesto(g){
 function redSenderos(g){
  g.save();g.lineCap=g.lineJoin='round';
  const tierra=patron(g,'senderoTierra');
- for(const [ancho,color] of [[19,'#c9a96e'],[15,tierra||'#efd8a2']]){
+ // Con la paleta C el borde es ámbar oscuro: el sendero se lee sobre el pasto claro y sobre la penumbra.
+ for(const [ancho,color] of [[19,terreno().colores?.borde||'#c9a96e'],[15,tierra||'#efd8a2']]){
   g.lineWidth=ancho*S;g.strokeStyle=color;
   for(const l of terreno().trazados.senderos){g.beginPath();l.forEach(([x,y],i)=>i?g.lineTo(X(x),Y(y)):g.moveTo(X(x),Y(y)));g.stroke()}
  }
  g.restore()
 }
-// Bosque entre los senderos: árboles y arbustos que no tapan los senderos ni los objetos del capítulo.
-function distanciaTramo(px,py,a,b){
- const ax=X(a[0]),ay=Y(a[1]),bx=X(b[0]),by=Y(b[1]),dx=bx-ax,dy=by-ay,l=dx*dx+dy*dy;
+// Marco de referencia de un teléfono (mismas proporciones que reajustar en paisaje.js), en píxeles CSS.
+function marcoReferencia(w,h,m){
+ const an=w/h>=1.2,s=an?Math.min(h/477,w/740):Math.min(w/421,h/730),rw=Math.min(.954*w,h*1.76),rh=h*(an?.461:.516);
+ return {S:s,X:u=>rw*m.ancho*u/100,Y:v=>rh*m.alto*v/100}
+}
+function tramoEn(f,px,py,a,b){
+ const ax=f.X(a[0]),ay=f.Y(a[1]),dx=f.X(b[0])-ax,dy=f.Y(b[1])-ay,l=dx*dx+dy*dy;
  const q=l?clamp(((px-ax)*dx+(py-ay)*dy)/l,0,1):0;return Math.hypot(px-ax-q*dx,py-ay-q*dy)
 }
-function bosqueSenderos(g){
- const t=terreno(),red=t.trazados.senderos,objs=fase().objetos,[c0,c1]=[t.claro.cesped[0]-t.claro.cesped[2],t.providencia[1]];
- const puestos=[];
+/* Plan del bosque: posición en porcentajes del mundo, alto en unidades S, sentido y clave de cada árbol.
+   Se calcula una sola vez por escena y ruta, con un teléfono en horizontal y otro en vertical: cada árbol debe dejar
+   libres los senderos, los objetos y la Interamericana en las dos orientaciones. Así el bosque es el mismo al girar
+   el teléfono o al volver por el mismo sendero, y no depende de que el arte ya esté cargado. */
+const planesBosque=new Map();
+function planBosque(){
+ const t=terreno(),clave=idEscena()+'|'+fase().id;
+ if(planesBosque.has(clave))return planesBosque.get(clave);
+ const m=t.mundo||{ancho:1,alto:1},marcos=[marcoReferencia(873,393,m),marcoReferencia(393,873,m)];
+ const red=t.trazados.senderos,objs=fase().objetos,[c0,c1]=[t.claro.cesped[0]-t.claro.cesped[2],t.providencia[1]];
+ const plan=[];
  for(const franja of t.bosque){
   const rng=semillaAzar(franja.semilla),[x0,x1]=franja.x;
   // Primero los árboles grandes y después arbustos y helechos entre ellos.
   for(const [grande,cuantos] of [[true,franja.grandes],[false,franja.chicos]]){
    for(let k=0,n=0;k<cuantos*14&&n<cuantos;k++){
-    const u=x0+rng()*(x1-x0),v=14+rng()*84,x=X(u),y=Y(v);
-    // Hacia el norte los árboles quedan más lejos y se achican: ninguna copa tapa la Interamericana.
-    const h=Math.min((grande?95+rng()*60:34+rng()*26)*S,(y-Y(t.interamericana[1]+1))/.95);
-    if(u>c0&&u<c1||h<(grande?60:22)*S)continue;
-    // La copa también debe quedar fuera de los senderos, no solo la base del tronco.
+    const u=x0+rng()*(x1-x0),v=14+rng()*84,azar=rng(),flip=rng()<.5;
+    if(u>c0&&u<c1)continue;
+    // Robles aprobados: el joven al entrar al bosque y el adulto dentro del robledal, con su alto de referencia;
+    // hacia el norte quedan algo más lejos y bajan hasta un 18 %.
+    const roble=!grande?null:franja.joven&&u>=franja.joven[0]&&u<franja.joven[1]?'robleJoven':franja.roble||null;
+    const lejos=.82+.18*clamp((v-14)/60,0,1);
+    let hS=roble==='robleJoven'?112*lejos:roble==='robleAdulto'?153*lejos:grande?95+azar*60:34+azar*26;
+    // Ninguna copa tapa la Interamericana.
+    for(const f of marcos)hS=Math.min(hS,(f.Y(v)-f.Y(t.interamericana[1]+1))/.95/f.S);
+    if(hS<(grande?60:22))continue;
+    // La copa también debe quedar fuera de los senderos, no solo la base del tronco. Alrededor del quetzal queda
+    // lugar para el aguacatillo, y alrededor de los objetos grandes, para su copa.
     const alturas=grande?[0,.35,.7]:[0,.5];
-    const libre=red.every(l=>l.slice(1).every((p,i)=>alturas.every(q=>distanciaTramo(x,y-h*q,l[i],p)>(grande?h*.3:16*S))))&&
-     objs.every(o=>Math.hypot(X(o[2])-x,Y(o[3])-y)>(grande?70:36)*S)&&puestos.every(p=>Math.hypot(p[0]-x,p[1]-y)>(grande?60:24)*S);
-    if(libre){puestos.push([x,y,h,grande,rng()<.5]);n++}
+    const libre=marcos.every(f=>{
+     const x=f.X(u),y=f.Y(v),h=hS*f.S;
+     return red.every(l=>l.slice(1).every((p,i)=>alturas.every(q=>tramoEn(f,x,y-h*q,l[i],p)>(grande?h*.3:16*f.S))))&&
+      objs.every(o=>Math.hypot(f.X(o[2])-x,f.Y(o[3])-y)>(grande?Math.max(70,o[4]*.62,o[1]==='quetzal'?120:0):36)*f.S)&&
+      plan.every(p=>Math.hypot(f.X(p.u)-x,f.Y(p.v)-y)>(p.grande&&grande?60:24)*f.S)
+    });
+    if(libre){plan.push({u,v,hS,grande,flip,roble});n++}
    }
   }
  }
- for(const [x,y,h,grande,flip] of puestos.sort((a,b)=>a[1]-b[1])){
-  if(grande)arbol(g,flip?'oak1':'oak2',x,y,h,flip);else arte(g,flip?'shrub1':'fern2',x,y,h,flip)
+ plan.sort((a,b)=>a.v-b.v);
+ planesBosque.set(clave,plan);return plan
+}
+// Bosque entre los senderos: arbustos y helechos en la capa estática; los árboles grandes se ordenan en cada cuadro
+// con la danta y las visitas (ver dibujablesSector), para que la danta pase por delante y por detrás.
+function bosqueSenderos(g){
+ for(const p of planBosque()){
+  if(p.grande)continue;
+  const x=X(p.u),y=Y(p.v),h=p.hS*S;
+  if(x<-h*1.2||x>W+h*1.2||fueraDeZona(x,y,h*1.2))continue;
+  arte(g,p.flip?'shrub1':'fern2',x,y,h,p.flip)
  }
+}
+// Un roble sin arte registrado, o cuya carga falló, se dibuja con oak1 u oak2 en el mismo lugar, tamaño y sentido.
+const claveArbol=p=>p.roble&&recursos.imagen(p.roble)?p.roble:p.flip?'oak1':'oak2';
+function pintarArbolBosque(g,p,x,y,h){
+ const k=claveArbol(p),r=recursos.proporcion(k)??(atlas[k][2]/atlas[k][3]);
+ // La sombra no es más ancha que la copa: los robles aprobados son más angostos que oak1 y oak2.
+ sombra(g,x+(.5-(recursos.imagen(k)?recursos.entrada(k).ancla?.[0]??.5:.5))*h*r*(p.flip?-1:1),y,h*Math.min(.43,r*.5),1,terreno().colores?.sombra);
+ arte(g,k,x,y,h,p.flip)
+}
+// Todos los árboles grandes, para el mapa de la pausa.
+function arbolesBosque(g){
+ if(!terreno().bosque)return;
+ for(const p of planBosque())if(p.grande)pintarArbolBosque(g,p,X(p.u),Y(p.v),p.hS*S)
 }
 Object.assign(capasProvisionales,{interamericana,providencia:caminoProvidencia,claro:claroPuesto,senderos:redSenderos,bosque:bosqueSenderos});
 // Tránsito de la Interamericana de lado a lado del mundo, por los dos carriles.
@@ -292,6 +338,20 @@ function pintarVehiculoCamino(){
 // Elementos que se ordenan por profundidad junto con los objetos y la danta.
 function dibujablesSector(){
  const lista=[];
+ if(terreno().bosque){
+  const px=X(estado.x),py=Y(estado.y);
+  for(const p of planBosque()){
+   if(!p.grande)continue;
+   const x=X(p.u),y=Y(p.v),h=p.hS*S,k=claveArbol(p),w=h*(recursos.proporcion(k)??atlas[k][2]/atlas[k][3]);
+   if(x<-w||x>W+w||y<-20*S||y-h>H)continue;
+   const cx=x+(.5-(recursos.imagen(k)?recursos.entrada(k).ancla?.[0]??.5:.5))*w*(p.flip?-1:1);
+   lista.push({y,x,w,h,pintar:()=>{
+    // Igual que los objetos: si la danta queda detrás de la copa, el árbol se aclara para no perderla.
+    const tapa=y>py+4&&Math.abs(px-cx)<w*.45&&py>y-h-20*S;
+    ctx.save();if(tapa)ctx.globalAlpha=.53;pintarArbolBosque(ctx,p,x,y,h);ctx.restore()
+   }})
+  }
+ }
  if(rasgo('visitantes'))for(const v of visitantes)lista.push({y:Y(v.y),x:X(v.x),w:40*S,h:90*S,pintar:()=>pintarVisitante(v)});
  if(rasgo('providencia')&&vehiculoCamino)lista.push({y:Y(vehiculoCamino.y),x:X((terreno().providencia[0]+terreno().providencia[1])/2),w:50*S,h:40*S,pintar:pintarVehiculoCamino});
  return lista

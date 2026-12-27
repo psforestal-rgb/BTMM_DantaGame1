@@ -7,7 +7,7 @@
      ancho,alto tamaño real del archivo en píxeles (la prueba tools/arte.test.mjs lo comprueba)
      ancla      [fracción del ancho, fracción del alto] del punto que se apoya en el suelo; por defecto [.5,1]
      version    número que se sube cada vez que cambia el archivo
-     capitulos  ids de los capítulos que lo usan (sin este campo se considera común)
+     capitulos  ids de los capítulos que lo usan (sin este campo se considera común; [] solo si una escena lo pide)
      fotogramas {n,columnas,fps,bucle,reposo} si es una hoja de fotogramas de celdas iguales
      sonido     nota breve si el recurso necesita un sonido nuevo
    Ejemplo, sin activar:
@@ -21,6 +21,8 @@ const recursosArte={};
      horizonte  fracción del alto de pantalla donde está la línea del horizonte
      semilla    número fijo para que lo disperso quede siempre en el mismo lugar
      paleta     seis colores de la escena provisional: cielo alto, cielo bajo y cuatro verdes del suelo
+     colores    (opcional) tonos por plano de las capas provisionales: sombra, bosque, bruma, follaje, acento, lejos
+     piezas     (opcional) claves del registro que la escena necesita aunque su entrada tenga capitulos:[]
      capas      de atrás hacia adelante según z. z<100 detrás de los objetos y la danta, z>=200 delante.
    Cada capa tiene id, z y tipo (cielo, banda, textura, dispersos, zona o pantalla), y además src (clave de
    recursosArte), provisional (nombre de una capa dibujada por código en paisaje.js) o ambos: el recurso se usa
@@ -90,7 +92,20 @@ const escenas={
     Mide cinco pantallas de ancho y tres zonas de juego de alto. Las capas lejanas se desplazan menos que el suelo
     (profundidad 0,3 y 0,6; ver docs/contrato-arte.md, sección 13). Todas las coordenadas del terreno están en
     porcentajes del mundo: abscisas de oeste a este y ordenadas desde la Interamericana hacia el sur. */
- parque:{horizonte:.245,semilla:103,mundo:{ancho:5,alto:3},paleta:['#9fc4d9','#fff0c4','#bcd57f','#7fb373','#4d8a68','#3a7560'],
+ parque:{horizonte:.245,semilla:103,mundo:{ancho:5,alto:3},
+  // Paleta C · Explorador naturalista (docs/identidad-visual): los seis tonos que usa el motor salen de los cinco
+  // colores de referencia. Cielo: bruma arriba y ámbar con 60 % de papel #fffbed abajo. Suelo, de claro a oscuro:
+  // follaje con 20 % de papel, follaje con 15 % y 50 % de bosque, y bosque con 30 % de sombra.
+  paleta:['#8dbdcf','#f7d8ab','#c3d16f','#a1bc56','#74a165','#2a6964'],
+  // Colores por plano. No hay filtro sobre el lienzo: cada capa provisional usa el tono de su plano y los personajes
+  // conservan sus colores. lejos es bosque con 50 % de bruma y borde, el borde de los senderos, ámbar con 40 % de
+  // sombra. penumbra oscurece el suelo de forma gradual hacia el robledal (de la abscisa desde a la abscisa hasta)
+  // sin tocar los senderos, que se pintan encima.
+  colores:{sombra:'#143e32',bosque:'#347b7a',bruma:'#8dbdcf',follaje:'#b4c750',acento:'#eaa449',lejos:'#619ca5',borde:'#947b40',
+   penumbra:{desde:36,hasta:20,alfa:.16}},
+  // Piezas del registro que pide la escena aunque su entrada no nombre el capítulo (ver recursos.clavesDe).
+  // Mientras no estén registradas o si falla la carga, el bosque y el árbol de referencia usan oak1 y oak2.
+  piezas:['robleJoven','robleAdulto','robleVeterano'],
   interamericana:[2,8],limiteDanta:10.5,
   providencia:[88.4,92],
   // Los ambientes cambian de nombre en la pantalla sin pausa: hasta qué abscisa llega cada uno.
@@ -110,7 +125,8 @@ const escenas={
    {tipo:'respeta',trazado:'senderos',n:1,inicio:.55},{tipo:'alimenta',trazado:'senderos',n:1,inicio:.18},
    {tipo:'respeta',trazado:'senderos',n:2,inicio:.92},{tipo:'respeta',trazado:'claro',n:0,inicio:.3,figura:'visitanteSaluda'}],
   // Árboles del bosque por franjas: el robledal es denso y los senderos más abiertos.
-  bosque:[{x:[1,29],grandes:22,chicos:16,semilla:733},{x:[29,70],grandes:12,chicos:24,semilla:734}],
+  // roble: clave de los árboles grandes de la franja. joven: entre esas abscisas los grandes son robles jóvenes.
+  bosque:[{x:[1,29],grandes:22,chicos:16,semilla:733,roble:'robleAdulto'},{x:[29,70],grandes:12,chicos:24,semilla:734,joven:[29,37]}],
   capas:[
   ...capasComunes,
   {id:'arboleda',z:50,tipo:'dispersos',provisional:'arboleda',especie:'robles'},
