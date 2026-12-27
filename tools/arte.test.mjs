@@ -168,12 +168,59 @@ test('El terreno conserva la escala, respeta los topes por pieza y reutiliza cad
   assert.equal(pedidos.filter(u=>u===e.src+'?v='+e.version).length,1,k);
  }
 });
-test('Las piezas del parque caben juntas en 800 KB antes de integrar la escena',()=>{
+test('El premio del robledal es transparente y se puede pedir desde el álbum sin precarga',async()=>{
+ const {ctx,run}=cargar(),rec=run('recursos'),k='insigniaGuardianRobles',e=rec.entrada(k);
+ assert.deepEqual([e.ancho,e.alto,...e.ancla],[256,256,.5,.5]);
+ assert.ok(run('Object.keys(escenas)').every(id=>!rec.clavesDe(id).has(k)));
+ const b=readFileSync(join(dir,e.src));
+ assert.ok(b.length<=35*KB);
+ assert.equal(b.toString('ascii',12,16),'VP8X');
+ assert.ok(b[20]&0x10,'canal alfa');
+ const urls=[];
+ ctx.Image=class{set src(url){urls.push(url);this.onload()}};
+ const [a,c]=await Promise.all([rec.cargar(k),rec.cargar(k)]);
+ assert.ok(a);assert.equal(a,c);
+ assert.deepEqual(urls,[e.src+'?v='+e.version]);
+});
+test('Las tres visitas comparten las poses de marcha, reposo, foto y mano extendida',()=>{
+ const {run}=cargar(),rec=run('recursos');
+ const estados={camina:[0,3],reposo:[4],foto:[5],ofrece:[6],retrocede:[0,3]};
+ for(const k of ['visitanteCamara','visitanteComida','visitanteSaluda']){
+  const e=rec.entrada(k),f=e.fotogramas;
+  assert.deepEqual([e.ancho,e.alto,...e.ancla],[768,576,.5,1],k);
+  assert.deepEqual([f.n,f.columnas,f.fps,f.reposo,f.bucle],[8,4,8,4,true]);
+  assert.deepEqual(structuredClone(f.estados),estados);
+  assert.equal(rec.clavesDe('portada').has(k),false,k);
+  assert.ok(statSync(join(dir,e.src)).size<=45*KB,k);
+  const celda=i=>[i%4*192,Math.floor(i/4)*288,192,288];
+  assert.deepEqual([...rec.celda(e,0,true)],celda(4));
+  // El motor de Vida libre selecciona subrangos. En la rama de arte
+  // la misma hoja se puede revisar por el índice de cada celda.
+  for(let i=0;i<8;i++)assert.deepEqual([...rec.celda(e,i/8,false)],celda(i));
+  if(run('!!escenas.parque')){
+   for(const [nombre,[inicio,fin=inicio]] of Object.entries(estados)){
+    for(let i=0;i<9;i++){
+     assert.deepEqual([...rec.celda(e,i/8,false,nombre)],celda(inicio+i%(fin-inicio+1)));
+     assert.deepEqual([...rec.celda(e,i/8,true,nombre)],celda(inicio));
+    }
+   }
+  }
+ }
+ for(const [k,w,h] of [['comidaVisitante',96,64],['iconoFoto',64,64]]){
+  const e=rec.entrada(k);
+  assert.deepEqual([e.ancho,e.alto,...e.ancla],[w,h,.5,.5]);
+  assert.equal(rec.clavesDe('portada').has(k),false,k);
+  assert.ok(statSync(join(dir,e.src)).size<=3*KB,k);
+ }
+});
+test('El parque con las visitas, el jardín y la lupa cabe en 800 KB antes de integrar la escena',()=>{
  const rec=cargar().run('recursos');
  // Esta rama de arte también se prueba sin el recorrido. Al combinarla con
  // la rama de código, incluimos las piezas adicionales de la escena una sola vez.
  const piezas=new Set(['robleJoven','robleAdulto','robleVeterano','aguacatillo',
-  'pastoParque','senderoTierra','lastreProvidencia','interamericanaTramo']);
+  'pastoParque','senderoTierra','lastreProvidencia','interamericanaTramo',
+  'visitanteCamara','visitanteComida','visitanteSaluda','iconoFoto','comidaVisitante',
+  ...Object.keys(rec.entrada('robleVeterano').epifitas),'detalleOrquideaMosca']);
  for(const k of rec.clavesDe('parque'))if(rec.entrada(k).capitulos)piezas.add(k);
  const archivos=new Set([...piezas].map(k=>rec.entrada(k).src));
  const peso=[...archivos].reduce((n,src)=>n+statSync(join(dir,src)).size,0);
@@ -219,10 +266,10 @@ test('Las epífitas del roble se cargan a pedido y mantienen su apoyo en la cort
  }
  assert.equal(cargas,claves.length);
 });
-test('Las tres epífitas renovadas evitan las imágenes antiguas de la caché',async()=>{
+test('Las cuatro epífitas renovadas evitan las imágenes antiguas de la caché',async()=>{
  const {ctx,run}=cargar(),rec=run('recursos'),pedidos=[];
  ctx.Image=class{set src(url){pedidos.push(url);this.onload()}};
- const nuevas=['bromeliaTanque','orquideaEpifita','musgoRama'];
+ const nuevas=['bromeliaTanque','orquideaEpifita','musgoRama','helechoEpifito'];
  for(const k of nuevas){
   const e=rec.entrada(k);
   assert.ok(e.version>=2,k);

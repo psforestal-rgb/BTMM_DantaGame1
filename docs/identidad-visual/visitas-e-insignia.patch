@@ -1,0 +1,100 @@
+diff --git a/explora/escenas.js b/explora/escenas.js
+--- a/explora/escenas.js
++++ b/explora/escenas.js
+@@ -182,5 +182,6 @@
+   // texturas del terreno se piden una sola vez para Vida libre y Los senderos.
+   piezas:['robleJoven','robleAdulto','robleVeterano','aguacatillo',
+-   'pastoParque','senderoTierra','lastreProvidencia','interamericanaTramo'],
++   'pastoParque','senderoTierra','lastreProvidencia','interamericanaTramo',
++   'visitanteCamara','visitanteComida','visitanteSaluda','iconoFoto','comidaVisitante'],
+   // Al volver al roble veterano en Vida libre se abre El jardín del roble con sus cuatro epífitas.
+   bajoDemanda:[...bosqueEscondido.plantas.map(p=>p[0]),bosqueEscondido.detalle],
+diff --git a/explora/sector.js b/explora/sector.js
+--- a/explora/sector.js
++++ b/explora/sector.js
+@@ -323,6 +323,8 @@
+  sombra(ctx,x,y,h*.3,.6);
+  // Estado de la hoja de fotogramas: reposo cuando espera o mira a la danta sin moverse.
+- const quieto=v.pausa>0||(v.estado==='camina'&&v.cerca>0)||(v.estado==='acerca'&&!v.vel);
+- arte(ctx,v.figura,x,y,h,v.mirada<0,0,quieto?'reposo':v.estado==='acerca'?'camina':v.estado);
++ const accion=v.estado==='foto'||v.estado==='ofrece';
++ const quieto=!accion&&(datos.reducir||v.pausa>0||(v.estado==='camina'&&v.cerca>0)||(v.estado==='acerca'&&!v.vel));
++ const pose=quieto?'reposo':v.estado==='acerca'?'camina':v.estado;
++ arte(ctx,v.figura,x,y,h,v.mirada<0,0,pose);
+  if(v.estado==='foto'){
+   // La foto se indica con un ícono, sin destello.
+diff --git a/explora/bosque.js b/explora/bosque.js
+--- a/explora/bosque.js
++++ b/explora/bosque.js
+@@ -357,5 +357,5 @@
+  }
+  // Insignia: el WebP insigniaGuardianRobles cuando exista; mientras tanto, una bellota en un círculo de la paleta C.
+- function pintarInsignia(cv,id,D){
++ async function pintarInsignia(cv,id,D){
+   const g=lienzo(cv,D,D),k='insigniaGuardianRobles';
+   if(id==='guardianRobles'&&recursos.imagen(k)){g.translate(D/2,D/2);recursos.dibujar(g,k,D,0,true);return}
+@@ -363,5 +363,14 @@
+   g.fillStyle='#347b7a';g.beginPath();g.arc(D/2,D/2,D/2-6,0,TAU);g.fill();
+   g.strokeStyle=TINTA;g.lineWidth=2;g.beginPath();g.arc(D/2,D/2,D/2-1,0,TAU);g.stroke();
+-  arte(g,'bellota',D/2,D*.8,D*.6)
++  arte(g,'bellota',D/2,D*.8,D*.6);
++  // El premio y el álbum usan el mismo lienzo estático. Al terminar la copia
++  // se puede liberar el WebP, incluso si se cerró la vista mientras cargaba.
++  if(id!=='guardianRobles'||!recursos.entrada(k))return;
++  try{
++   const [img]=await recursos.pedir([k]);
++   if(!img||cv.isConnected===false)return;
++   const destino=lienzo(cv,D,D);
++   destino.translate(D/2,D/2);recursos.dibujar(destino,k,D,0,true)
++  }finally{recursos.soltar([k])}
+  }
+  function abrir2(titulo,volver){abrir(titulo,volver,'bosque')}
+diff --git a/tools/explora.test.mjs b/tools/explora.test.mjs
+--- a/tools/explora.test.mjs
++++ b/tools/explora.test.mjs
+@@ -1189,4 +1189,45 @@
+   for(const k of PLANTAS)bosque.hallar(k);assert.ok(bosque.seguir());assert.equal(preguntas,2)`)
+ });
++test('El premio y el álbum comparten la descarga y sueltan la insignia tras copiarla',async()=>{
++ const env=mundo(390,844);
++ await env.run(`(async()=>{
++  const k='insigniaGuardianRobles',pedidos=[],copias=[];
++  recursosArte[k]={src:'arte/insignias/guardian-de-los-robles.webp',ancho:256,alto:256,ancla:[.5,.5],version:1,capitulos:[]};
++  globalThis.Image=class{set src(url){pedidos.push(url);this.onload()}};
++  const crear=d=>({style:{},isConnected:true,getContext:()=>({setTransform(){},clearRect(){},beginPath(){},arc(){},fill(){},stroke(){},
++   translate(){},drawImage(img,sx,sy,sw,sh,x,y,w,h){copias.push([d,w,h])}})});
++  arte=()=>{};
++  assert.ok(!recursos.clavesDe('portada').has(k)&&!recursos.clavesDe('parque').has(k));
++  const abrir=d=>bosque.pintarInsignia(crear(d),'guardianRobles',d);
++  const premio=abrir(64),album=abrir(44);
++  assert.ok(recursos.retenida(k));
++  await Promise.all([premio,album]);
++  assert.equal(pedidos.length,1);assert.deepEqual(copias,[[64,64,64],[44,44,44]]);
++  assert.ok(!recursos.retenida(k)&&!recursos.imagen(k));
++  const cv=crear(64);const pendiente=bosque.pintarInsignia(cv,'guardianRobles',64);
++  cv.isConnected=false;await pendiente;
++  assert.equal(copias.length,2);assert.ok(!recursos.retenida(k));
++  globalThis.Image=class{set src(url){this.onerror()}};globalThis.console={warn(){}};
++  await abrir(44);assert.equal(copias.length,2);assert.ok(!recursos.retenida(k))
++ })()`)
++});
++test('El parque reserva las acciones de foto y merienda aun en reposo y con movimiento reducido',()=>{
++ mundo(390,844).run(`
++  iniciar(R('parque'),true);
++  for(const k of ['visitanteCamara','visitanteComida','visitanteSaluda','iconoFoto','comidaVisitante'])assert.ok(terreno().piezas.includes(k),k);
++  const v=visitantes[0],vistas=[];estado.x=v.x;estado.y=v.y;centrarCamara();
++  sombra=()=>{};recursos.imagen=()=>({});arte=(g,k,x,y,h,f,r,e)=>vistas.push([k,e,f]);
++  v.pausa=1;v.mirada=-1;datos.reducir=true;
++  for(const estadoVisita of ['camina','acerca','retrocede','foto','ofrece']){
++   v.estado=estadoVisita;vistas.length=0;pintarVisitante(v);
++   const pose=['foto','ofrece'].includes(estadoVisita)?estadoVisita:'reposo';
++   assert.deepEqual(vistas[0],[v.figura,pose,true]);
++   if(pose==='foto')assert.equal(vistas[1][0],'iconoFoto');
++   if(pose==='ofrece')assert.equal(vistas[1][0],'comidaVisitante')
++  }
++  datos.reducir=false;v.pausa=v.cerca=0;v.mirada=1;v.estado='camina';vistas.length=0;
++  pintarVisitante(v);assert.deepEqual(vistas[0],[v.figura,'camina',false])
++ `)
++});
+ test('La insignia Guardián de los robles se otorga una sola vez y Vida libre no la regala',()=>{
+  mundo(390,844).run(fixturaBosque+`

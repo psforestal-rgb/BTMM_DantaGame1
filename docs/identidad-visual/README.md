@@ -83,28 +83,56 @@ El límite acordado es **800 KB** de arte propio del parque. Como en las pruebas
 | --- | ---: | ---: | ---: |
 | Tres robles y aguacatillo | 261 992 | 255,85 | 544,15 |
 | Árboles y cuatro texturas | 317 850 | 310,40 | 489,60 |
-| Si se abren también las cuatro epífitas y la lupa | 377 204 | 368,36 | 431,64 |
+| Con las tres visitas, la cámara y el pan | 451 642 | 441,06 | 358,94 |
+| Con el jardín y la lupa bajo demanda | 511 352 | 499,37 | 300,63 |
 
-La última fila reserva 59 354 bytes para el detalle bajo demanda. Para conservar los árboles aprobados y dejar margen, proponemos apuntar a 410 KB en las entregas pendientes del parque. Se repartirían 135 KB entre las tres visitas, 6 KB entre la cámara y la merienda, 30 KB para el estacionamiento, 54 KB para las seis vistas de vehículos y 185 KB para los cuatro planos de fondo. Con el jardín y la lupa quedarían 21,64 KB libres. Son objetivos para las próximas ilustraciones. Los pesos de la tabla se midieron en los archivos actuales.
+El total incluye cada archivo una sola vez. El jardín y la lupa suman 59 710 bytes. Las 18 imágenes del parque ocupan 10,57 MiB en RGBA. El robledal usa **254 922 bytes, 248,95 de 500 KB**. Las insignias pertenecen a la interfaz común y se piden al mostrarlas.
+
+Quedan 30 KB previstos para el estacionamiento, 54 KB para las seis vistas de vehículos y 185 KB para los cuatro planos de fondo. Si todos llegan a su máximo, el parque ocuparía 768,37 KB y quedarían 31,63 KB libres. Se conserva la resolución original de los tres robles y del aguacatillo.
 
 ### Integración con Vida libre y Los senderos
 
-La lámina muestra dos encuadres del lienzo del juego en una copia local que combina esta rama con el [PR de código n.º 5 en `8007b04`](https://github.com/psforestal-rgb/BTMM_DantaGame1/tree/8007b048d1e05044e9f51b1b46db5de7d2aed53b) y el [parche de integración probado](suelo-parque.patch). La rama de arte registra los WebP con `capitulos: []`. El parche está en la documentación para que quien mantiene el motor pueda revisar los cambios en su propia rama. Los fondos, visitantes, vehículos, cabaña y parqueo siguen usando los dibujos de esa versión del motor.
+La lámina original combina esta rama con el [PR de código n.º 5 en `8007b04`](https://github.com/psforestal-rgb/BTMM_DantaGame1/tree/8007b048d1e05044e9f51b1b46db5de7d2aed53b). El [parche de suelo](suelo-parque.patch) queda como referencia histórica. El PR n.º 5 [ya integró las texturas y apartó la dalia del estacionamiento en `0d3be23`](https://github.com/psforestal-rgb/BTMM_DantaGame1/commit/0d3be23c058e176baf134fa1809f0749f953e25d). Aplicar otra vez ese parche duplicaría el trabajo.
 
 1. En `escenas.parque.piezas`, pedir las cuatro claves una sola vez para ambos modos. Quedan fuera de la portada. Si falta una imagen, conservar su representación provisional.
 2. En la capa `suelo` (z 60), aplicar `patron(g,'pastoParque')` al 60 % entre el degradado y la penumbra. Usar el origen del mundo y la misma superficie que el degradado. Así se conserva la transición de luz hacia los robles. La textura de pasto cubre 256 píxeles CSS por lado y las de tierra y lastre cubren 128. Los bordes siguen a cargo del motor.
 3. Rellenar el asfalto de una sola vez con `repeat-x`, ajustando los dos ejes al alto de la vía. Dibujar tiras contiguas por separado dejaba ver una línea del pasto al coincidir los extremos entre píxeles. La posición de los carriles y el límite de movimiento de la danta se mantienen.
 4. Componer el terreno en las teselas estáticas y reutilizarlo en el mapa de pausa. El suelo carece de animación y sonido. Agrega cero poses y conserva el apoyo de la danta, la marcha y el ajuste de movimiento reducido.
 
-Para reproducir la prueba, desde la raíz de una copia temporal que reúna las dos ramas, comprobar primero que el motor aún necesita estos cambios. Aplicar el parche una sola vez.
+Se revisaron los bordes de los WebP tras decodificarlos y se simularon desplazamientos, giro de pantalla y consulta del mapa en Canvas con 320 × 568, 360 × 800 y 390 × 844 píxeles CSS y sus orientaciones horizontales. Al girar se mantuvieron la posición y el sentido de marcha, sin volver a solicitar las cuatro texturas. Queda por comprobar la fluidez en Android físico.
+
+## Guardián de los robles y visitantes
+
+<a href="muestras/guardian-y-visitantes.webp"><img src="muestras/guardian-y-visitantes.webp" width="432" alt="La lupa muestra la hoja enrollada en el roble veterano. Una bellota bordada distingue la insignia. En el sendero hay una persona con cámara, otra que ofrece pan y otra que saluda."></a>
+
+La parte superior usa la pregunta y la lupa del capítulo 3. La parte inferior reúne las poses a mayor tamaño para compararlas. En la partida, los visitantes caminan por los senderos o por el paseo del puesto. Quien fotografía se queda a distancia. La mano de quien ofrece comida está vacía en la ilustración y el motor añade el pan durante el intento. La tercera persona levanta la mano mientras camina y también lleva cámara. Las tres figuras mantienen las botas sobre la misma línea de apoyo.
+
+| Recurso | Clave | Píxeles | Bytes | Máximo |
+| --- | --- | --- | ---: | ---: |
+| [Guardián de los robles](../../explora/arte/insignias/guardian-de-los-robles.webp) | `insigniaGuardianRobles` | 256 × 256 | 25 064 | 35 KB |
+| [Cámara](../../explora/arte/parque/visitante-camara.webp) | `visitanteCamara` | 768 × 576 | 43 296 | 45 KB |
+| [Merienda](../../explora/arte/parque/visitante-comida.webp) | `visitanteComida` | 768 × 576 | 42 984 | 45 KB |
+| [Saludo](../../explora/arte/parque/visitante-saluda.webp) | `visitanteSaluda` | 768 × 576 | 42 382 | 45 KB |
+| [Ícono de foto](../../explora/arte/parque/icono-foto.webp) | `iconoFoto` | 64 × 64 | 2 918 | 3 KB |
+| [Pan](../../explora/arte/parque/comida-visitante.webp) | `comidaVisitante` | 96 × 64 | 2 212 | 3 KB |
+
+Las tres hojas suman 125,65 KB y los dos objetos, 5,01 KB. Cada hoja tiene ocho celdas de 192 × 288 píxeles en dos filas, con ancla en los pies `[0.5, 1]`. El motor refleja cada figura según su dirección y dibuja la sombra. Las celdas 0 a 3 forman el ciclo de caminar y retroceder a 8 cuadros por segundo. La 4 es el reposo, la 5 la foto y la 6 la mano extendida. La 7 queda de reserva con un saludo. La insignia y los objetos usan ancla central.
+
+La insignia lleva una bellota, hojas y montañas con el borde cosido de la colección. Se muestra a 64 píxeles CSS al ganar y a 44 en el álbum. El parche conserva la bellota provisional mientras se solicita el archivo, si falta o si falla la descarga. Una vez copiada la insignia al lienzo estático, se libera el recurso. El código de premios y las marcas de Vida libre se conservan.
+
+### Cómo probar la integración
+
+La rama de arte registra las piezas con `capitulos: []`. El [parche de visitas e insignia](visitas-e-insignia.patch) activa los cinco recursos del parque, preserva las acciones estáticas con movimiento reducido y carga el premio al abrirlo. Está preparado para `integracion/vida-libre` en `0d3be23`. Para comprobarlo en una copia temporal que reúna los PR 4 y 5, ejecutar una sola vez desde la raíz del repositorio.
 
 ```sh
-git apply --check docs/identidad-visual/suelo-parque.patch
-git apply docs/identidad-visual/suelo-parque.patch
+git apply --check docs/identidad-visual/visitas-e-insignia.patch
+git apply docs/identidad-visual/visitas-e-insignia.patch
 npm test
 ```
 
-Se revisaron los bordes de los WebP tras decodificarlos y se simularon desplazamientos, giro de pantalla y consulta del mapa en Canvas con 320 × 568, 360 × 800 y 390 × 844 píxeles CSS y sus orientaciones horizontales. Al girar se mantuvieron la posición y el sentido de marcha, sin volver a solicitar las cuatro texturas. Queda por comprobar la fluidez en Android físico. En la vista horizontal del puesto, una planta coincide con el parqueo provisional. Conviene revisar ese espacio al ilustrar el estacionamiento.
+La prueba conjunta pasó 105 pruebas antes del parche y 107 después. También pasaron 79 en esta rama, 83 con la base de desarrollo `18812d4` y 94 en la rama de código con el parche y sin los WebP del PR 4. No se añaden dependencias, descargas en la portada, destellos, sonidos ni poses de la danta. Los visitantes comparten sus hojas entre las instancias del parque.
+
+En una simulación de Canvas con los WebP reales se revisaron las 24 celdas, el premio, el álbum, el movimiento reducido y el giro entre 390 × 844 y 844 × 390. La pregunta se dibujó a seis anchos entre 280 y 740 píxeles CSS. A 320, el helecho mide 27,7 píxeles de alto y se puede seleccionar el árbol completo. Falta comprobar la lectura con niños, los controles táctiles, el audio y la fluidez en Android físico.
 
 ## Robles de Talamanca
 
@@ -124,7 +152,7 @@ Los tres diseños aprobados comparten el contorno oscuro de la danta. El joven t
 
 **Integración en Explora.** Las tres piezas del [registro](../../explora/escenas.js) son WebP transparentes, estáticas y sin textos ni sombras incorporadas. En conjunto ocupan 195 212 bytes y unos 2,20 MiB al decodificarse en RGBA. No requieren sonido ni poses nuevas. Se conservan `oak1` y `oak2` para las escenas existentes. La lámina de arriba es solo una referencia de arte.
 
-Por ahora las entradas tienen `capitulos: []` y ninguna capa las solicita. Al colocar los árboles, declarar las claves que use cada capa o incluir los identificadores de los capítulos correspondientes para que [recursos.preparar](../../explora/recursos.js) conserve las imágenes necesarias. Dejar al motor el dibujo de la sombra y la ordenación por la base. En la lámina, la pista usa el rectángulo de origen `[169, 212, 187, 187]` en píxeles de `robleVeterano` (x, y, ancho, alto). Se puede reutilizar ese recorte del mismo recurso, reflejado si corresponde.
+Las entradas tienen `capitulos: []`. En la combinación con el PR 5, la escena solicita los árboles por su campo `piezas` y el motor resuelve la sombra y la ordenación por la base. La primera lámina ilustraba la pista con un recorte del árbol. Para la pregunta actual se dibuja `helechoEpifito` sobre la horqueta y se muestra la misma planta en la lupa.
 
 **Revisión visual.** Se compararon las siluetas con la danta original en dos composiciones independientes de Canvas de 390 × 844 y 844 × 390 píxeles. Se comprobó el apoyo con y sin reflejo horizontal. Tras integrar el capítulo, queda revisar el encuadre con la palanca en ambos lados, la zona táctil, las oclusiones al caminar y la fluidez en un Android físico.
 
@@ -136,18 +164,18 @@ En el capítulo 3, cuando el niño reconoce el roble veterano, la guardaparque l
 
 | Dibujo | Clave | Píxeles | Punto de apoyo en la planta | Posición y alto en el roble | Bytes |
 | --- | --- | --- | --- | --- | ---: |
-| [Helecho](../../explora/arte/comun/helecho-epifito.webp) | `helechoEpifito` | 137 × 120 | `[0.50, 0.57]` | `[276, 308, 119]` | 11 376 |
+| [Helecho](../../explora/arte/comun/helecho-epifito.webp) | `helechoEpifito` | 137 × 120 | `[0.50, 0.57]` | `[276, 308, 119]` | 11 732 |
 | [Bromelia](../../explora/arte/comun/bromelia-tanque.webp) | `bromeliaTanque` | 143 × 120 | `[0.50, 0.75]` | `[283, 167, 107]` | 12 188 |
 | [Orquídea mosca](../../explora/arte/comun/orquidea-epifita.webp) | `orquideaEpifita` | 178 × 102 | `[0.50, 0.885]` | `[431, 340, 63]` | 12 230 |
 | [Musgo](../../explora/arte/comun/musgo-rama.webp) | `musgoRama` | 178 × 120 | `[0.50, 0.62]` | `[127, 290, 70]` | 12 186 |
 
-La bromelia tiene varias capas de hojas alrededor del agua. La cepa de orquídeas se extiende sobre la rama derecha y luce cuatro flores pequeñas a distintas alturas. El musgo cubre casi el mismo ancho de corteza, con una altura un 29 % menor y brotes individuales mucho más finos. Estas tres piezas pasan a la versión 2. El helecho conserva su dibujo, su posición y su versión.
+La bromelia tiene varias capas de hojas alrededor del agua. La cepa de orquídeas se extiende sobre la rama derecha y luce cuatro flores pequeñas a distintas alturas. El musgo cubre casi el mismo ancho de corteza, con una altura un 29 % menor y brotes individuales mucho más finos. Las cuatro plantas están en la versión 2. El verde frío de las frondas y la espiral clara distinguen el helecho de los penachos de los otros dos robles. El cambio suma 356 bytes. Se mantienen el tamaño y el ancla. Las plantas pintadas en el veterano quedan debajo de las piezas del jardín. Las dos láminas de estudio anteriores muestran la primera versión del helecho. La muestra de Guardián de los robles usa la actual.
 
 **Integración para Claude Duet**
 
 1. Conservar el roble original durante la caminata. En la vista ampliada, solicitar las cuatro claves de [`robleVeterano.epifitas`](../../explora/escenas.js) con [`recursos.cargar`](../../explora/recursos.js). Las entradas tienen `capitulos: []` y quedan fuera de la precarga. Mantener el dibujo base mientras cargan y si falla alguna imagen.
 2. Cada terna indica `[x, y, alto]` en píxeles desde la esquina superior izquierda del roble de 670 × 540. Transformar el roble y las plantas en conjunto, con el mismo reflejo y la misma escala. En las coordenadas del dibujo, trasladar el contexto a `(x, y)` y usar `recursos.dibujar` con ese alto. La función ya descuenta el ancla de la planta. Las partes colgantes quedan por debajo del apoyo. Usar una sola sombra en la raíz del roble.
-3. Componer el detalle una vez al cargar o cambiar el tamaño. Las piezas ocupan 47 980 bytes y suman 292 464 bytes en RGBA. Son estáticas y silenciosas, tienen la misma vista con movimiento reducido y agregan cero poses de la danta. La lámina y sus ampliaciones son material de referencia y quedan fuera de los recursos del juego.
+3. Componer el detalle una vez al cargar o cambiar el tamaño. Las piezas ocupan 48 336 bytes y suman 292 464 bytes en RGBA. Son estáticas y silenciosas, tienen la misma vista con movimiento reducido y agregan cero poses de la danta. La lámina y sus ampliaciones son material de referencia y quedan fuera de los recursos del juego.
 4. En la caminata, permitir seleccionar el árbol entero. En el detalle, mantener las zonas de toque de al menos 44 × 44 píxeles CSS y ofrecer las cuatro opciones con nombre en HTML. Conservar la selección y las marcas al girar la pantalla. Al cerrar la vista, volver a la misma posición del paisaje. La propuesta se puede usar como ampliación de *El bosque escondido*.
 5. En la ficha de la orquídea se selecciona la cepa completa. Mantener las flores pequeñas en la rama. La lupa apunta al centro de la flor superior, a un 35,6 % del ancho y un 10,8 % del alto de la ilustración. Al abrir esa ficha, solicitar [`detalleOrquideaMosca`](../../explora/arte/interfaz/detalle-orquidea-mosca.webp), un recorte de la misma flor de 168 × 168 píxeles y 11 374 bytes, con ancla central. Dibujarlo dentro de un círculo de 84 píxeles CSS de diámetro. Si falta, conservar la vista completa de la cepa.
 

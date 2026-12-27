@@ -15,10 +15,18 @@
      colibri:{src:'arte/cap1-despertar/colibri.webp',ancho:512,alto:256,ancla:[.5,.6],version:1,capitulos:['despertar'],
       fotogramas:{n:2,columnas:2,fps:15,bucle:true,reposo:0},sonido:'zumbido suave al acercarse'}
    Estas claves nunca se reemplazan: danta, gp_1_visera, gp_2_rubia, gp_3_rizada y gp_4_gorro. */
+// Las tres visitas comparten la misma secuencia. La celda 7 queda como saludo de reserva.
+function hojaVisitante(src){
+ return {src,ancho:768,alto:576,ancla:[.5,1],version:1,capitulos:[],
+  fotogramas:{n:8,columnas:4,fps:8,bucle:true,reposo:4,
+   estados:{camina:[0,3],reposo:[4],foto:[5],ofrece:[6],retrocede:[0,3]}}}
+}
 const recursosArte={
  // La libreta puede solicitarla con recursos.cargar al mostrar el premio.
  // Sin precarga por capítulo mientras la recompensa esté en revisión.
  insigniaExploradorBosque:{src:'arte/insignias/explorador-del-bosque.webp',
+  ancho:256,alto:256,ancla:[.5,.5],version:1,capitulos:[]},
+ insigniaGuardianRobles:{src:'arte/insignias/guardian-de-los-robles.webp',
   ancho:256,alto:256,ancla:[.5,.5],version:1,capitulos:[]},
  // Piezas de la matriz de Vida libre. Las posiciones del boceto están en
  // docs/identidad-visual/vida-libre.json. Se cargarán al integrar cada sector.
@@ -38,6 +46,14 @@ const recursosArte={
   ancho:256,alto:256,version:1,capitulos:[]},
  interamericanaTramo:{src:'arte/parque/interamericana-tramo.webp',
   ancho:1024,alto:128,version:1,capitulos:[]},
+ // El motor refleja las figuras, proyecta la sombra y agrega la comida sobre la mano vacía.
+ visitanteCamara:hojaVisitante('arte/parque/visitante-camara.webp'),
+ visitanteComida:hojaVisitante('arte/parque/visitante-comida.webp'),
+ visitanteSaluda:hojaVisitante('arte/parque/visitante-saluda.webp'),
+ iconoFoto:{src:'arte/parque/icono-foto.webp',
+  ancho:64,alto:64,ancla:[.5,.5],version:1,capitulos:[]},
+ comidaVisitante:{src:'arte/parque/comida-visitante.webp',
+  ancho:96,alto:64,ancla:[.5,.5],version:1,capitulos:[]},
  // El ancla sigue el pie del tronco, incluso en el veterano de copa asimétrica.
  robleJoven:{src:'arte/comun/roble-joven.webp',
   ancho:198,alto:336,ancla:[.48,1],version:1,capitulos:[]},
@@ -53,7 +69,7 @@ const recursosArte={
   }},
  // El ancla se apoya en la corteza. Algunas hojas cuelgan por debajo.
  helechoEpifito:{src:'arte/comun/helecho-epifito.webp',
-  ancho:137,alto:120,ancla:[.5,.57],version:1,capitulos:[]},
+  ancho:137,alto:120,ancla:[.5,.57],version:2,capitulos:[]},
  bromeliaTanque:{src:'arte/comun/bromelia-tanque.webp',
   ancho:143,alto:120,ancla:[.5,.75],version:2,capitulos:[]},
  // Cepa de orquídeas mosca de altura, inspirada en Telipogon costaricensis.
