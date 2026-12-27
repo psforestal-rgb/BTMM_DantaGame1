@@ -60,6 +60,28 @@ Las tres piezas son WebP transparentes, sin texto ni sombra pintada. El ancla es
 
 **Prueba de aceptación propuesta.** Salir del puesto, tomar el sendero y bordear la turbera. Abrir el mapa y cerrarlo, volver al robledal por el mismo sendero y girar el teléfono. Comprobar que la charca conserva su orilla, que el camino sigue unido y que los objetos cercanos al cambio de ambiente aparecen una sola vez. Repetir en sentido inverso, con la palanca en el otro lado y con «Reducir el movimiento». Al retomar Aventura, comprobar la partida guardada.
 
+## Robles de Talamanca
+
+Los tres diseños aprobados comparten el contorno oscuro de la danta. El joven tiene el tronco delgado, el adulto se abre en una horqueta alta y el veterano extiende una rama baja hacia un lado. La forma de la copa permite distinguirlos aun con los colores atenuados por la neblina. Los nombres describen las siluetas del juego. La [ficha de roble](../../explora/senderos.js) toma como referencia *Quercus costaricensis*. Las ilustraciones son interpretaciones para el juego y carecen de valor diagnóstico para estimar la edad de un árbol o identificar la especie en el campo.
+
+[![Roble joven, adulto y veterano con la danta original. Una lupa muestra un helecho que crece en la horqueta del veterano.](robles.webp)](robles.webp)
+
+**Una pista para El bosque escondido.** La guardaparque muestra el detalle ampliado y pregunta «¿En cuál de los robles se esconde este helecho?». Al acertar, puede decir «¡Lo encontraste! Este helecho crece sobre la rama del roble». Si hace falta una pista, invita a mirar donde se juntan las ramas. Se puede aceptar un toque en todo el árbol para que el niño no tenga que acertar en una hoja diminuta. Es una propuesta para el capítulo 3 de Aventura.
+
+| Pieza y archivo | Clave | Alto sugerido | Píxeles | Ancla del tronco | Bytes |
+| --- | --- | ---: | ---: | --- | ---: |
+| [Joven](../../explora/arte/comun/roble-joven.webp) | `robleJoven` | 112 S | 198 × 336 | `[0.48, 1]` | 27 116 |
+| [Adulto](../../explora/arte/comun/roble-adulto.webp) | `robleAdulto` | 153 S | 325 × 459 | `[0.47, 1]` | 50 486 |
+| [Veterano](../../explora/arte/comun/roble-veterano.webp) | `robleVeterano` | 180 S | 670 × 540 | `[0.42, 1]` | 117 610 |
+
+**Ubicación en Vida libre.** El joven puede marcar el paso del claro al bosque. El adulto da continuidad al robledal y el veterano puede servir de referencia al regresar. Conservar la posición y la orientación de cada árbol en ambos sentidos del recorrido. En el veterano, dejar espacio hacia el lado de la rama baja. Al reflejarlo, mantener el eje de giro en la raíz. Reservar al aguacatillo la rama de apoyo para el quetzal.
+
+**Integración en Explora.** Las tres piezas del [registro](../../explora/escenas.js) son WebP transparentes, estáticas y sin textos ni sombras incorporadas. En conjunto ocupan 195 212 bytes y unos 2,20 MiB al decodificarse en RGBA. No requieren sonido ni poses nuevas. Se conservan `oak1` y `oak2` para las escenas existentes. La lámina de arriba es solo una referencia de arte.
+
+Por ahora las entradas tienen `capitulos: []` y ninguna capa las solicita. Al colocar los árboles, declarar las claves que use cada capa o incluir los identificadores de los capítulos correspondientes para que [recursos.preparar](../../explora/recursos.js) conserve las imágenes necesarias. Dejar al motor el dibujo de la sombra y la ordenación por la base. En la lámina, la pista usa el rectángulo de origen `[169, 212, 187, 187]` en píxeles de `robleVeterano` (x, y, ancho, alto). Se puede reutilizar ese recorte del mismo recurso, reflejado si corresponde.
+
+**Revisión visual.** Se compararon las siluetas con la danta original en dos composiciones independientes de Canvas de 390 × 844 y 844 × 390 píxeles. Se comprobó el apoyo con y sin reflejo horizontal. Tras integrar el capítulo, queda revisar el encuadre con la palanca en ambos lados, la zona táctil, las oclusiones al caminar y la fluidez en un Android físico.
+
 ## El despertar
 
 Tres propuestas para elegir cómo se verá el Cerro de la Muerte al amanecer. La guardaparque de visera espera junto al puesto. La danta encuentra al colibrí junto a las flores rojas. La primera acción del niño es descubrir cómo seguirlo.

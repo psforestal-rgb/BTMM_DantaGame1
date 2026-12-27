@@ -27,7 +27,14 @@ const recursosArte={
  accesoRestringido:{src:'arte/comun/acceso-restringido.webp',
   ancho:126,alto:192,ancla:[.5,1],version:1,capitulos:[]},
  casaPoblado:{src:'arte/comun/casa-poblado.webp',
-  ancho:360,alto:246,ancla:[.5,1],version:1,capitulos:[]}
+  ancho:360,alto:246,ancla:[.5,1],version:1,capitulos:[]},
+ // El ancla sigue el pie del tronco, incluso en el veterano de copa asimétrica.
+ robleJoven:{src:'arte/comun/roble-joven.webp',
+  ancho:198,alto:336,ancla:[.48,1],version:1,capitulos:[]},
+ robleAdulto:{src:'arte/comun/roble-adulto.webp',
+  ancho:325,alto:459,ancla:[.47,1],version:1,capitulos:[]},
+ robleVeterano:{src:'arte/comun/roble-veterano.webp',
+  ancho:670,alto:540,ancla:[.42,1],version:1,capitulos:[]}
 };
 
 /* escenas: la portada y cada capítulo, con el mismo id que su ruta en senderos.js.

@@ -148,6 +148,19 @@ test('Las piezas de Vida libre tienen base, transparencia y carga independiente'
   assert.equal(run(`Object.keys(escenas).some(id=>recursos.clavesDe(id).has('${clave}'))`),false);
  }
 });
+test('Los tres robles conservan su apoyo, escala y transparencia sin precarga general',()=>{
+ const {run}=cargar();
+ const robles=[['robleJoven',112,.48],['robleAdulto',153,.47],['robleVeterano',180,.42]];
+ for(const [clave,altoS,pie] of robles){
+  const e=run(`recursos.entrada('${clave}')`);
+  assert.ok(e,clave);
+  assert.deepEqual([...e.ancla],[pie,1],clave);
+  assert.equal(e.alto,3*altoS,clave);
+  const bytes=readFileSync(join(dir,e.src)),tipo=bytes.toString('ascii',12,16);
+  assert.ok((tipo==='VP8X' && bytes[20]&0x10) || (tipo==='VP8L' && bytes[24]&0x10),clave);
+  assert.equal(run(`recursos.clavesDe('portada').has('${clave}')`),false,clave);
+ }
+});
 test('La danta y las guardaparques no se pueden reemplazar ni desde el registro',()=>{
  const env=cargar();
  env.run(`recursosArte.danta={src:'arte/comun/x.webp',ancho:4,alto:4};recursosArte.gp_2_rubia={src:'arte/comun/x.webp',ancho:4,alto:4}`);
