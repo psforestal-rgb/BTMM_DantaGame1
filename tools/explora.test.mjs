@@ -1368,7 +1368,13 @@ test('Los fondos del parque usan su WebP solo si la clave está registrada y las
   for(const k of claves){
    const c=por(capa[k]);
    assert.equal(c.clave,k);assert.equal(c.anticipar,false);assert.ok(c.provisional,'conserva su dibujo provisional');
-   if(esperadas.has(k))assert.equal(c.src,k);else assert.ok(!('src' in c),k+' no debe tener src');
+   if(esperadas.has(k)){
+    assert.equal(c.src,k);
+    // La fila del horizonte y el foco que declara la entrada pasan a la capa, donde los lee el motor.
+    const e=recursosArte[k];
+    assert.equal(c.lineaHorizonte,e.lineaHorizonte??fondosParque[capa[k]].lineaHorizonte);
+    assert.deepEqual(c.foco,e.foco??fondosParque[capa[k]].foco)
+   }else assert.ok(!('src' in c),k+' no debe tener src');
    assert.equal(recursos.clavesDe('parque').has(k),esperadas.has(k));
    assert.ok(!recursos.clavesDe('parque',true).has(k),'no se anticipa desde El despertar');
    for(const id of ['portada','despertar','robledal'])assert.ok(!recursos.clavesDe(id).has(k))
@@ -1386,6 +1392,7 @@ test('Los fondos del parque usan su WebP solo si la clave está registrada y las
   for(const k of claves)assert.ok(!piezas.includes(k)&&!(escenas.parque.bajoDemanda||[]).includes(k))`);
  comprobar(undefined);
  comprobar({cerrosParque:FONDOS.cerrosParque});
+ comprobar({cerrosParque:{...FONDOS.cerrosParque,lineaHorizonte:300,foco:[.5,.8]},arboledaParque:FONDOS.arboledaParque});
  comprobar(FONDOS)
 });
 test('Carga completa, parcial, tardía y fallida de los fondos: cada plano llega por su cuenta y lo demás no se mueve',async()=>{

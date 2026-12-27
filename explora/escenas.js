@@ -49,16 +49,22 @@ const capasComunes=[
    La capa recibe src únicamente si esa clave está registrada, porque el validador rechaza un src sin registro: con la
    rama de código sola se ven los dibujos provisionales y, en una entrega parcial, cada plano que llega reemplaza solo
    al suyo. anticipar:false evita descargarlos mientras se juega El despertar; se piden al entrar al parque.
-   lineaHorizonte es la fila del archivo que se apoya en el horizonte, contada desde arriba. Los valores son la
-   propuesta para ChatGPT y se cambian por la fila real de cada WebP cuando llegue; alto, altoMinS y dy también se
-   pueden ajustar aquí sin tocar el motor. extender alarga la última fila de los cerros hasta el suelo. */
+   lineaHorizonte es la fila del archivo que se apoya en el horizonte, contada desde arriba. Si la entrada del registro
+   declara lineaHorizonte o foco, la capa toma ese valor, porque lo fija quien dibuja el archivo; el motor siempre lo
+   lee en la capa. La lejanía usa la fila 226 y el alto que ChatGPT indicó con su WebP (PR 4, commit 85802c9); las
+   filas de los cerros y la arboleda son una propuesta hasta que lleguen sus archivos. alto, altoMinS y dy se ajustan
+   aquí sin tocar el motor. extender alarga la última fila de los cerros hasta el suelo. */
 const fondosParque={
  cielo:{id:'cielo',z:0,tipo:'cielo',provisional:'cielo',clave:'cieloParque',foco:[.5,1]},
- lejania:{id:'lejania',z:30,tipo:'banda',provisional:'lejania',clave:'lejaniaParque',alto:.16,altoMinS:88,dy:0,lineaHorizonte:448,repetir:true},
+ lejania:{id:'lejania',z:30,tipo:'banda',provisional:'lejania',clave:'lejaniaParque',alto:.25,altoMinS:90,dy:0,lineaHorizonte:226,repetir:true},
  cerros:{id:'cerros',z:40,tipo:'banda',provisional:'cerros',clave:'cerrosParque',alto:.12,altoMinS:66,dy:0,lineaHorizonte:256,repetir:true,extender:true},
  arboleda:{id:'arboleda',z:50,tipo:'banda',provisional:'arboleda',especie:'robles',clave:'arboledaParque',alto:.04,altoMinS:56,dy:.056,lineaHorizonte:240,repetir:true}
 };
-const fondoParque=id=>{const c=fondosParque[id];return {...c,anticipar:false,...(Object.hasOwn(recursosArte,c.clave)?{src:c.clave}:{})}};
+const fondoParque=id=>{
+ const c=fondosParque[id],e=Object.hasOwn(recursosArte,c.clave)?recursosArte[c.clave]:null;
+ if(!e)return {...c,anticipar:false};
+ return {...c,anticipar:false,src:c.clave,...(e.lineaHorizonte!=null?{lineaHorizonte:e.lineaHorizonte}:{}),...(e.foco?{foco:[...e.foco]}:{})}
+};
 // Capas provisionales de un capítulo. Las opciones reproducen la escena publicada sin cambiar un píxel.
 // camino:false deja la escena sin sendero (la carretera no lleva ningún camino hacia el asfalto).
 function escenaProvisional({arboleda='robles',marco='helechos',marcoAncho=true,camino={},extra=[],niebla=null}={}){
