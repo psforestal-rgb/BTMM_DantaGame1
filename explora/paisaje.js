@@ -57,7 +57,12 @@ function reajustar(){
  let w=Math.min(.954*W,H*1.76);
  rect={x:(W-w)/2,w,y:H*(ancho?.374:.33),h:H*(ancho?.461:.516)};
  // Mantener libres los objetos del borde inferior aunque cambie la orientación.
- if(juega&&datos.mando!=='tocar'){
+ if(juega&&ancho&&rasgo('carretera')){
+  // En horizontal se aprovecha la franja entre el cuaderno y la palanca para
+  // que el refugio no quede reducido a una línea por debajo del tráfico.
+  const margen=Math.min(W*.21,Math.max(112,Math.min(160,H*.32)));
+  rect={x:margen,w:W-2*margen,y:H*.314,h:H*.607}
+ }else if(juega&&datos.mando!=='tocar'){
   const limite=$('palanca').getBoundingClientRect?.().top;
   if(limite>rect.y)rect.h=Math.min(rect.h,Math.max(H*.32,limite-rect.y-4))
  }
@@ -429,6 +434,8 @@ const capasProvisionales={
  portadaFlora(g){floraPortada(g)},
  charca(g,e,c){charca(g,X(c.x),Y(c.y),c.rx*rect.w,c.ry*rect.h);for(let k=0;k<4;k++)arte(g,'musgo',X(1+10*k),Y(23+6*e.rng()),(32+e.rng()*14)*S)},
 
+ solVia(g,e){g.save();g.translate(-W*.085,-H*.061);capasProvisionales.astro(g,e);g.restore()},
+ frenteVia(g){bordeVia(g)},
  carretera(g){carretera(g)},
  marco(g,e,c){
   const rng=e.rng;
@@ -528,7 +535,7 @@ function colocarCapa(g,c,e,t){
   // En un teléfono apaisado se evita que se repita varias veces la misma cumbre (escalaAncha, en la turbera y el páramo).
   const panoramica=ancho&&c.escalaAncha;
   const h=Math.max(H*(c.alto??.15),S*(c.altoMinS??0))*(panoramica||1),k=h/sh;
-  const anchoBanda=panoramica?Math.min(Math.max(sw*k,W),sw*k*1.49):sw*k;
+  const anchoBanda=c.continua?Math.max(W,sw*k):panoramica?Math.min(Math.max(sw*k,W),sw*k*1.49):sw*k;
   // La banda se apoya por su fila de horizonte, sin usar el ancla de la entrada.
   const arriba=H*e.horizonte+H*(c.dy??0)-(c.lineaHorizonte??sh)*k;
   // d es la densidad del lienzo (la de la tesela al componer el parque). El ancho de cada copia y su comienzo caen
@@ -815,12 +822,107 @@ function floraPortada(g){
  arte(g,'puya',W*(ancho?.9:.92),H*.88,tallo);
 }
 // La Interamericana del capítulo 6, con postes en las dos orillas. No tiene túnel ni paso de fauna.
+// El asfalto, los dos márgenes y los vehículos usan la misma curva. Su borde inferior
+// siempre queda al norte de Y(58), con espacio antes del límite de la danta en Y(62).
+function trazadoVia(x){
+ const a=TAU*(x/W-.08),r=.095*rect.h;
+ return {r,centro:Y(45)+r*.24*Math.cos(a),pendiente:-r*.24*TAU/W*Math.sin(a)}
+}
+function bordeVia(g){
+ g.fillStyle=degradado(g,H*.83,H,'#143e3200','#143e327d');g.fillRect(0,H*.83,W,H*.18);
+ const rng=semillaAzar(732),f=recursos.imagen('orillaCarretera')?'orillaCarretera':'fern1';
+ for(let i=0;i<2;i++){
+  const dir=i?1:-1;
+  for(let j=0;j<7;j++)arte(g,f,i*W-dir*j*S*26,H+S*(12+rng()*18),(99-j*11)*S,!!(j%2))
+ }
+}
 function carretera(g){
- const a=Y(38),b=Y(56),m=(a+b)/2;
- g.fillStyle='#817d86';g.fillRect(0,a,W,b-a);g.fillStyle='#dedbbd';
- for(let y of [a,b]){g.fillRect(0,y-S*2,W,4*S);linea(g,0,y+(m-y)*.25,W,y+(m-y)*.25,'#ffffec',1.9*S)}
- g.setLineDash([14*S,13*S]);linea(g,0,m,W,m,'#ffdf7a',2.7*S);g.setLineDash([]);
- for(let j=1;j<10;j++)for(let y of [a,b]){let x=X(j*10);linea(g,x,y,x,y-10*S,'#f6f4e1',4*S);linea(g,x,y-8*S,x,y-10*S,'#293f4b',4*S)}
+ const rng=semillaAzar(462),f=recursos.imagen('orillaCarretera')?'orillaCarretera':'fern1';
+ const asfalto=recursos.imagen('interamericanaTramo'),{r}=trazadoVia(0),paso=Math.max(4,S*10);
+ const arbol=recursos.imagen('robleAdulto')?'robleAdulto':'oak2';
+ g.save();
+ // La arboleda se funde con el claro sin una franja recta en el horizonte.
+ const copa=escenas.carretera.capas.find(c=>c.id==='arboleda');
+ const banda=recursos.imagen(copa.src)&&recursos.entrada(copa.src);
+ const alto=Math.max(H*copa.alto,S*copa.altoMinS)*(ancho?copa.escalaAncha:1);
+ const yBosque=H*(escenas.carretera.horizonte+copa.dy)+(banda?alto*(1-copa.lineaHorizonte/banda.alto):0);
+ g.fillStyle=degradado(g,yBosque-H*.055,yBosque+H*.074,'#153d3000','#25493374','#8da75700');
+ g.fillRect(0,yBosque-H*.055,W,H*.13);
+ for(let j=0;j<97;j++){
+  const x=W*j/96,h=(.012+rng()*.019)*H;
+  arte(g,f,x,yBosque+(.004+rng()*.013)*H,h,!!(j%2))
+ }
+ // El talud de enfrente deja a la vista la otra danta y su planta.
+ for(let j=0;j<32;j++){
+  const x=W*(j+rng()*.53)/31;
+  if(Math.abs(x-X(48))<43*S)continue;
+  const h=S*(13+rng()*21),y=H*.31+rng()*H*.035;
+  if(x<W*.24||x>W*.73||rng()<.36)arte(g,f,x,y,h,rng()<.5)
+ }
+ for(let i=0;i<2;i++){
+  const x=i?W:0;
+  arte(g,arbol,x+(i?-9:6)*S,Y(27),(i?151:184)*S,!!i);
+  for(let j=0;j<9;j++)arte(g,f,x+(i?-1:1)*rng()*W*.06,Y(10+22*rng()),S*(15+37*rng()),!!(j%2))
+ }
+ // La sombra de los robles de los costados enmarca el claro.
+ for(let i=0;i<2;i++){
+  const x=i*W,y=Y(12),z=Math.min(W*.31,134*S);
+  const luz=g.createRadialGradient(x,y,z*.05,x,y,z);
+  luz.addColorStop(0,'#163f3675');luz.addColorStop(1,'#163f3600');
+  g.fillStyle=luz;g.fillRect(x-z,y-z,z*2,z*2)
+ }
+ // El fondo de grava amortigua el borde de la textura. Las bandas rectas de asfalto
+ // se inclinan siguiendo la tangente y se guardan con el resto del fondo estático.
+ function franja(color,grosor,distancia=0,guiones=[]){
+  g.beginPath();g.strokeStyle=color;g.lineWidth=grosor;g.setLineDash(guiones);
+  for(let j=-1;j<=81;j++){const x=j*W/80;g.lineTo(x,trazadoVia(x).centro+distancia)}
+  g.stroke();g.setLineDash([])
+ }
+ franja('#a78e64',2*r+13*S);franja('#ddc48f',2*r+10*S);franja('#566065',2*r+S);
+ if(asfalto){
+  const ancho=16*r,n=Math.max(12,Math.ceil(ancho/paso)),dx=ancho/n;
+  for(let j=0;j*dx<W;j++){
+   const x=j*dx,y=trazadoVia(x).centro,dy=trazadoVia(x+dx).centro-y;
+   g.save();g.transform(1,dy/dx,0,1,x,y);
+   g.drawImage(asfalto,(j%n)*asfalto.width/n,0,asfalto.width/n,asfalto.height,0,-r,dx+1/dpr,2*r);g.restore()
+  }
+ }else{
+  for(let lado of [-1,1])franja('#fff8dc',1.65*S,lado*.82*r);
+  franja('#fed36b',2*S,0,[13*S,12*S])
+ }
+ for(let i=0;i<2;i++){
+  const lado=i?1:-1;
+  for(let j=0;j<10;j++){
+   const x=(j+.4)*W/10,y=trazadoVia(x).centro+lado*(r+3*S);
+   if(Math.abs(x-W*.824)<22*S)continue;
+   linea(g,x,y,x,y-8*S,'#fff3d8',3*S);linea(g,x,y-5*S,x,y-8*S,'#39403e',3*S)
+  }
+  for(let j=0;j<45;j++){
+   const x=W*rng(),y=trazadoVia(x).centro+lado*(r+S*(6+7*rng()));
+   const h=(i?4+6*rng():7+17*rng())*S;
+   if(i||Math.abs(x-W*.824)>h*1.7)arte(g,f,x,y,h,!!(j%2))
+  }
+ }
+ const x=W*.824,v=trazadoVia(x).centro-r-S*5,h=Math.min(67*S,rect.h*.235);
+ sombra(g,x,v,h*.22,.56);linea(g,x,v,x,v-h*.72,'#644d38',3.5*S);
+ if(recursos.imagen('avisoDanta'))arte(g,'avisoDanta',x,v-h*.4,h*.72);
+ else{
+  g.save();g.translate(x,v-.75*h);g.rotate(Math.PI/4);
+  g.fillStyle='#ffcf46';g.strokeStyle='#383733';g.lineWidth=S*1.7;
+  g.fillRect(-h*.24,-h*.24,h*.48,h*.48);g.strokeRect(-h*.24,-h*.24,h*.48,h*.48);
+  g.restore();arte(g,'danta',x,v-h*.602,h*.28)
+ }
+ // Claros y mechones del talud, fuera de los hallazgos. Se pintan una vez.
+ for(let j=0;j<46;j++){
+  const x=rng()*W,y=Y(94)+(H-Y(94))*rng(),h=(3+12*rng())*S;
+  if(y<Y(104)&&x>W*.16&&x<W*.83)continue;
+  arte(g,f,x,y,h,!!(j%2))
+ }
+ for(let i=0;i<2;i++)for(let j=0;j<16;j++){
+  const x=i*W+(i?-1:1)*W*rng()*.056,y=Y(93)+rng()*(H-Y(93));
+  arte(g,f,x,y,(16+55*rng())*S,!!(j%2))
+ }
+ g.restore()
 }
 /* Agua visible de la charca de baño, en píxeles de pantalla: la elipse {cx, cy, a, b}. Sale de la zona de la charca de la
    composición (espacioCharca), la misma que dibuja el fondo con charcaTurbera o con el contorno provisional. Si la
@@ -957,6 +1059,17 @@ function lienzoObjeto(o){
    return {id,k,x,y,cx:x+(.5-ax)*w,w,h,imagen,base:o}
   }
  }
+ if(idEscena()==='carretera'){
+  // El ancla sigue sobre el punto de llegada. La libreta conserva el tipo original.
+  const p=vegetacionVia[id];
+  if(id==='canas'&&estado.paso>=2)k='mordido';
+  if(p&&recursos.imagen(p[0])){
+   const imagen=p[0],[ax,ay]=recursos.entrada(imagen).ancla||[.5,1];
+   h=Math.min(S*p[1],rect.h*(id==='espera'?.571:id==='fruta'?.244:.351));
+   const w=h*recursos.proporcion(imagen);
+   return {id,k,x,y,cx:x+(.5-ax)*w,cy:y+(.5-ay)*h,w,h,imagen,base:o}
+  }
+ }
  if(k==='agua'&&ancho)h*=.78;
  // El quetzal posado ocupa una silueta vertical. El pie del área táctil
  // sigue en la misma coordenada del sendero, también en Vida libre.
@@ -966,7 +1079,6 @@ function lienzoObjeto(o){
   const a=aguacatillo(x,y,h*1.94);
   return {id,k,x,y,cx:x,w:h*1.72,h:h*1.94,base:o,...(a?{yOrden:a.ry,oclusion:{cx:a.cx,w:a.w,h:a.h,y:a.ry}}:{})}
  }
- if(rasgo('carretera')&&id==='canas'&&estado.paso>=2)k='mordido';
  const kp=provisionalDe(k);
  let r=recursos.proporcion(k)??(atlas[kp]?atlas[kp][2]/atlas[kp][3]:({agua:1.96,musgo:1.62,semilla:1.46,paso:1.31,brote:.93,roseta:1.6,dalia:.81,dalia2:.82,bambu:1.08,bayas:1.06,casaPoblado:1.46,torreTelecomunicaciones:.5}[k]||1));
  // cx es el centro visible. Con un recurso de ancla desplazada (el roble veterano apoya el tronco en 0,42 del ancho)
@@ -1021,6 +1133,10 @@ function pintarObjeto(o,t){
   if(k==='brote'&&florecer>0){
    h*=.4+.6*smoothstep(0,1.4,1.4-florecer)
   }
+  if(k==='mordido'&&o.imagen){
+   // El bocado recorta solo las puntas de las cañas centrales. El pie de la planta no se desplaza.
+   ctx.beginPath();ctx.rect(x-w,y-h*1.1,2*w,h*1.35);ctx.moveTo(x+w*.23,y-h*.96);ctx.arc(x+w*.06,y-h*.96,w*.17,0,TAU);ctx.clip('evenodd')
+  }
   arte(ctx,o.imagen||k,x,y,h,k==='coati'||k==='danto',o.imagen?0:rot);ctx.globalAlpha=1;
  }
  if(k==='cabin'){
@@ -1034,13 +1150,20 @@ function pintarObjeto(o,t){
  }
  if(focus)brillos(o.cx,y-h*.5,Math.max(h,w)*.63,t)
 }
+// El modelo depende del viaje completo. Solo cambia con el carro fuera del cuadro.
+function carroVia(carril,t){
+ const ida=carril===1,largo=W+200*S;
+ const avance=datos.reducir?100*S+W*(ida?.363:.42):t*(ida?100:77)*S+100*S+W*(ida?.196:.421);
+ const vuelta=Math.floor(avance/largo),dx=avance-vuelta*largo-100*S,x=ida?dx:W-dx;
+ const {centro,r,pendiente}=trazadoVia(x),h=Math.min(42*S,1.15*r);
+ const k=ida?(vuelta%2?'veh_sinac_r':'veh_car_yellow'):'veh_car_blue';
+ return {k,x,y:centro+(ida?.653:-.326)*r,h,flip:!ida,giro:Math.atan(pendiente)*(ida?1:-1)}
+}
 function trafico(t){
- let v=datos.reducir?5:t;
- for(let k=0;k<2;k++){
-  let dir=k?1:-1,dx=(v*(k?100:77)*S+(k?.51:.96)*W)%(W+200*S)-100*S;
-  const y=Y(k?55:44),h=Math.min(46*S,rect.h*.185);
-  const name=k?(Math.floor(v/9)%2?'veh_sinac_r':'veh_car_yellow'):'veh_car_blue';
-  arte(ctx,name,k?dx:W-dx,y,h,dir<0)
+ for(let i=0;i<2;i++){
+  const {k,x,y,h,flip,giro}=carroVia(i,t);
+  if(x<-h||x>W+h)continue;
+  sombra(ctx,x,y,h*.72,.65);arte(ctx,k,x,y,h,flip,giro)
  }
 }
 function huella(g,x,y,a,r,color){

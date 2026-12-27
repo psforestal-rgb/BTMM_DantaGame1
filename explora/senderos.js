@@ -107,9 +107,11 @@ const rutas=[
  ['altura','Buscá la chusquea en la neblina','¿Qué bambú crece en el páramo?','Los tallos delgados tienen nudos y un manojo de hojas al final.','Ya conocés la vegetación del páramo.'],
  ['otra','Buscá la puya entre la neblina','Encontrá la roseta de hojas con espinas','Sus hojas salen juntas de un mismo centro.','Una puya del páramo. La danta sigue su camino entre la chusquea.']],
  final:['mirador','Una página de la libreta','Imaginá que tu familia quiere ver el amanecer desde la torre. ¿Qué les proponés?','Verlo juntos desde la bahía.','Caminar por el páramo hasta la torre.','La torre no tiene sendero público y en el páramo no se entra.','Vieron el amanecer desde la bahía. La danta siguió tranquila entre la chusquea.']},
- // Capítulo 6 provisional: la carretera (antes «Rumbo al páramo»). La danta se queda del lado del bosque: ningún objetivo
- // la lleva al asfalto. En la Ruta 2 no hay pasos de fauna. Microjuego pendiente: ¡Ahora conducís vos!
- {id:'carretera',aventura:6,provisional:true,rasgos:['carretera'],nombre:'La carretera',arte:'veh_suv',luz:'tarde',inicio:[52,90],objetos:[
+ // Capítulo 6: la carretera (antes «Rumbo al páramo»). La danta se queda del lado del bosque, al sur del asfalto (y ≥ 62):
+ // ningún objetivo la lleva a la vía y la otra danta solo se observa desde lejos. En la Ruta 2 no hay pasos de fauna.
+ // Microjuego: ¡Ahora conducís vos! (explora/conducir.js). Su segunda decisión es la pregunta de la velocidad de final,
+ // así que al terminar la actividad se cierra el capítulo sin repetirla; final sigue dando la ficha camino y el cierre.
+ {id:'carretera',aventura:6,rasgos:['carretera'],microjuego:'conducir',nombre:'La carretera',arte:'veh_suv',luz:'tarde',inicio:[52,90],objetos:[
  ['espera','oak2',76,85,122],['canas','bambu',30,80,108,'bambu'],['roseta','roseta',16,21,82],
  ['par','danto',48,7,60,'danta'],['fruta','bayas',10,73,58,'frutos']],
  pasos:[
@@ -259,8 +261,44 @@ const vigilantesParamo={
  fuentes:['bomberos','mncrPlantas'],
  insignia:'vigilanteParamo'
 };
+/* ¡Ahora conducís vos!, microjuego del capítulo 6. Chaleco, la guardaparque de la orilla limpia, propone un viaje
+   imaginario desde la libreta: quien juega ayuda a la persona adulta que maneja. Nadie conduce un vehículo real, nadie
+   baja a la carretera y la danta no come residuos ni comida de personas. No hay carreras, frenazos, choques, bocinas ni
+   premios por velocidad. La estructura de los momentos es la de vigilantesParamo.
+   Fuentes: fuentesCarretera. El boletín del SINAC documenta las señales de danta en la Interamericana Sur; la ficha de
+   atropellos de Costa Rica Silvestre, la velocidad recomendada y el riesgo de tirar basura orgánica en la orilla; la de
+   alimentación, por qué no se alimenta a la fauna silvestre. */
+const fuentesCarretera={
+ sinac2017:['SINAC (2017). Boletín de octubre, página 8. Señales de cruce de dantas en la Ruta 2, sector Cerro de la Muerte (km 62 a 98), para prevenir atropellos; la viceministra pidió reducir la velocidad al verlas.','https://www.sinac.go.cr/ES/Boletines%20Prensa/Boletines%202017/Bolet%C3%ADn%20OCTUBRE.pdf#page=8','leída'],
+ crsAtropellos:['MINAE · Costa Rica Silvestre. Serie Vecinos Silvestres: Promoviendo caminos amigables con la fauna silvestre. Bajar la velocidad en zonas con bosque; ante una señal de cruce de fauna, menos de 60 km/h durante los siguientes 500 m; no lanzar basura orgánica al borde de la carretera.','https://costaricasilvestre.go.cr/wp-content/uploads/2022/06/17_Ficha_atropellos.pdf','leída'],
+ crsAlimentacion:['MINAE · Costa Rica Silvestre. Serie Vecinos Silvestres: Alimentación de la fauna silvestre. «Ofrecer alimento a la fauna silvestre altera su comportamiento natural».','https://costaricasilvestre.go.cr/wp-content/uploads/2022/01/15_Ficha_alimentacion_silvestre.pdf','leída']
+};
+const conducirCarretera={
+ guarda:'limpieza',
+ invitacion:'¡Hola! Soy Chaleco. Imaginemos un viaje en carro: vos ayudás a la persona que maneja a decidir.',
+ reintento:'Mirá la pista y probá otra vez.',
+ cierre:'¡Gracias por ayudar! Con atención, despacio y sin dejar basura, el camino es más seguro para la danta y para nosotros.',
+ momentos:[
+  {id:'senal',antes:'Antes de la curva vemos una señal.',pregunta:'¿Qué nos avisa esta señal?',
+   opciones:[['dantas','Puede haber dantas cerca'],['curva','Viene una curva'],['parqueo','Hay dónde estacionar']],
+   pista:'Mirá el dibujo dentro del rombo amarillo.',
+   bien:'¡Así es! La señal avisa que puede haber dantas cerca. Hay que ir con más cuidado.'},
+  {id:'velocidad',pregunta:'Vemos una danta junto al bosque. ¿Qué hacemos?',
+   opciones:[['despacio','Bajamos la velocidad y prestamos atención'],['rapido','Aceleramos para pasar pronto'],['foto','Paramos en la calle para tomarle una foto']],
+   pista:'Más despacio hay tiempo para ver y reaccionar.',
+   bien:'¡Muy bien! Vamos despacio por nuestro carril y la danta sigue tranquila en el bosque.',
+   adulto:'Para la persona adulta: en zonas con bosque conviene bajar la velocidad, y ante una señal de cruce de fauna la ficha de Costa Rica Silvestre pide ir a menos de 60 km/h durante los siguientes 500 metros.'},
+  {id:'merienda',antes:'Terminamos la merienda en el carro.',pregunta:'¿Dónde guardamos la envoltura?',
+   opciones:[['mochila','En la mochila, para llevarla'],['orilla','La dejamos en la orilla'],['ventana','La tiramos por la ventana']],
+   pista:'La basura viaja con nosotros hasta un basurero.',
+   bien:'¡Eso es! La envoltura va en la mochila y la orilla queda limpia.',
+   adulto:'Para la persona adulta: la basura orgánica en la orilla puede atraer animales a la calzada, y la comida de las personas no es alimento para la fauna silvestre.'}
+ ],
+ fuentes:['sinac2017','crsAtropellos','crsAlimentacion'],
+ insignia:'protectorCaminos'
+};
 // Insignias que se pueden ganar. Cada una se otorga una sola vez.
-const insignias={guardianRobles:'Guardián de los robles',detectiveFauna:'Detective de fauna',vigilanteParamo:'Vigilante del páramo'};
+const insignias={guardianRobles:'Guardián de los robles',detectiveFauna:'Detective de fauna',vigilanteParamo:'Vigilante del páramo',protectorCaminos:'Protector de los caminos'};
 const ensayos=[
  ['dalia','dah1.png','puy2.jpg','¿Dónde están las dalias?','Buscá flores lilas agrupadas al final de tallos altos.'],
  ['puya','puy1.jpg','blue2.jpg','¿Cuál planta forma una roseta?','En la puya las hojas largas parten de la base.'],

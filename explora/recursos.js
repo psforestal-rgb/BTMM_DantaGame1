@@ -73,6 +73,8 @@ const recursos=(()=>{
  function clavesDe(id,anticipo){
   const set=new Set();
   for(const k of Object.keys(recursosArte))if(entrada(k)&&usaCapitulo(recursosArte[k],id))set.add(k);
+  // Una escena puede compartir el roble y la textura con el parque sin anticipar sus piezas.
+  if(anticipo&&escenas[id]?.anticipar===false)return set;
   for(const k of escenas[id]?.piezas||[]){
    const e=entrada(k);
    if(e&&(!anticipo||e.anticipar!==false))set.add(k)

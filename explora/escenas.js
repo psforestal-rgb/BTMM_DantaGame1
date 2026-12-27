@@ -77,6 +77,13 @@ function planoTurbera(id,z,tipo,provisional,ajustes={}){
 // Plantas de los objetivos y del borde: id del objeto, clave del WebP y alto en unidades S con la nueva ilustración.
 const plantasTurbera={cojin:['cojinTurbera',46],puya:['puyaTurbera',131],macolla:['chusqueaTurbera',86],
  borde:['arbustoTurbera',58],helecho:['helechoTurbera',42]};
+// Las plantas del bosque conservan su clave lógica para la libreta y la partida.
+const vegetacionVia={espera:['robleAdulto',143],canas:['chusqueaTurbera',85],fruta:['frutosCarretera',62],roseta:['puyaParamo',85]};
+function planoCarretera(id,z,tipo,provisional,ajustes={}){
+ const k=id+'Carretera',r=Object.hasOwn(recursosArte,k)?recursosArte[k]:null;
+ return {id,z,tipo,provisional,anticipar:false,...ajustes,...(r?{src:k}:{}),
+  ...(r?.lineaHorizonte!=null?{lineaHorizonte:r.lineaHorizonte}:{}),...(r?.foco?{foco:[...r.foco]}:{})}
+}
 // Capas provisionales de un capítulo. Las opciones reproducen la escena publicada sin cambiar un píxel.
 // camino:false deja la escena sin sendero (la carretera no lleva ningún camino hacia el asfalto).
 function escenaProvisional({arboleda='robles',marco='helechos',marcoAncho=true,camino={},extra=[],niebla=null}={}){
@@ -141,10 +148,23 @@ const escenas={
    {id:'niebla',z:200,tipo:'banda',provisional:'niebla',dinamica:true,opacidad:.115},
    {id:'motas',z:210,tipo:'pantalla',provisional:'motas',dinamica:true},
    {id:'primerPlano',z:220,tipo:'pantalla',provisional:'frenteTurbera'}]},
- // Capítulo 6: la carretera (escena de «Rumbo al páramo» sin el túnel ni el camino que llevaba al asfalto).
- carretera:{horizonte:.245,semilla:100,paleta:['#8fc2dc','#fce5bb','#c6d975','#93b86b','#668e74','#45745d'],
-  capas:escenaProvisional({arboleda:'bambu',marco:'bambu',marcoAncho:false,camino:false,
-   extra:[{id:'carretera',z:90,tipo:'zona',provisional:'carretera'}]})},
+ // Capítulo 6. Las dos dantas permanecen en orillas opuestas de la Interamericana.
+ carretera:{horizonte:.22,semilla:100,paleta:['#8fc2dc','#fce5bb','#c6d975','#93b86b','#668e74','#45745d'],
+  colores:{sombra:'#143e32',bosque:'#347b7a',bruma:'#ffe4b8',acento:'#eaa449',lejos:'#779ca8'},
+  anticipar:false,piezas:['robleAdulto','interamericanaTramo','orillaCarretera','avisoDanta','frutosCarretera','puyaParamo','chusqueaTurbera'],
+  bajoDemanda:['mochilaCarretera','insigniaProtectorCaminos'],
+  capas:[
+   planoCarretera('cielo',0,'cielo','cielo',{altoCielo:.265}),
+   {id:'astro',z:10,tipo:'pantalla',provisional:'solVia'},
+   planoCarretera('lejania',30,'banda','lejania',{alto:.124,continua:true,altoMinS:51,dy:0,escalaAncha:1.1}),
+   planoCarretera('cerros',40,'banda','cerros',{alto:.124,continua:true,altoMinS:50,dy:.034,escalaAncha:1.04,extender:true}),
+   planoCarretera('suelo',48,'textura','pisoTurbera',{franja:[.264,1],degradado:['#aeac51','#bfba72','#98b66e','#326857'],opacidad:.55}),
+   planoCarretera('arboleda',50,'banda','arboleda',{alto:.089,continua:true,altoMinS:42,dy:.063,escalaAncha:1.22,especie:'robles'}),
+   {id:'bruma',z:55,tipo:'pantalla',provisional:'bruma'},
+   {id:'carretera',z:90,tipo:'zona',provisional:'carretera'},
+   {id:'niebla',z:200,tipo:'banda',provisional:'niebla',dinamica:true,opacidad:.082},
+   {id:'motas',z:210,tipo:'pantalla',provisional:'motas',dinamica:true},
+   {id:'primerPlano',z:220,tipo:'pantalla',provisional:'frenteVia'}]},
  jardinera:{horizonte:.245,semilla:101,paleta:['#a29ccc','#ffe2ba','#bac877','#759e73','#597967','#346555'],
   capas:escenaProvisional({marco:'robles',camino:{fase:4}})},
  // El páramo. La torre se dibuja en el horizonte, fuera de la superficie de juego.

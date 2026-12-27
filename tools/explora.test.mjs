@@ -40,11 +40,14 @@ function mundo(W,H,datos={},{registro}={}){
   let vistasBarro=0;barro.mostrar=()=>{vistasBarro++;panel.open=true};
   // Y con Vigilantes del páramo (capítulo 5).
   let vistasVigia=0;vigilantes.mostrar=()=>{vistasVigia++;panel.open=true};
+  // Y con ¡Ahora conducís vos! (capítulo 6).
+  let vistasConducir=0;conducir.mostrar=()=>{vistasConducir++;panel.open=true};
   // Resuelve el microjuego del capítulo actual sin errores (o con los que ya se hayan hecho).
   function resolverMicro(){
    if(fase().microjuego==='bosque'){bosque.elegir('robleVeterano');for(const [k] of bosqueEscondido.plantas)bosque.hallar(k);return bosque.seguir()}
    if(fase().microjuego==='barro'){for(let i=0;i<9&&!barro.completo();i++){barro.elegir(barro.micro().huella);barro.siguiente()}if(barro.micro()?.huella)barro.siguiente();return barro.seguir()}
    if(fase().microjuego==='vigilantes'){for(let i=0;i<9&&!vigilantes.completo();i++){if(!vigilantes.micro().resuelto)vigilantes.elegir(vigilantes.correcta);vigilantes.siguiente()}return vigilantes.seguir()}
+   if(fase().microjuego==='conducir'){for(let i=0;i<9&&!conducir.completo();i++){if(!conducir.micro().resuelto)conducir.elegir(conducir.correcta);conducir.siguiente()}return conducir.seguir()}
    return false
   }
   function sim(seconds){for(let i=0;i<seconds*60;i++)avanzar(1/60)}
@@ -72,6 +75,8 @@ for(const [w,h] of [[320,568],[390,844],[844,390],[1363,936]])for(const peq of [
  assert.equal(aventura.length,7);
  const jugables=[...aventura,...rutas.filter(r=>!r.aventura&&!r.soloLibre)];assert.equal(jugables.length,8);
  const extra={despertar:['pizote'],senderos:['ave'],robledal:['ave'],jardinera:['animal']};
+ // Preguntas finales esperadas: la de La carretera va dentro de ¡Ahora conducís vos! y no se abre aparte.
+ let esperadas=0;
  jugables.forEach((r,n)=>{
   iniciar(rutas.indexOf(r));
   for(const id of extra[r.id]||[])visita(id);
@@ -84,27 +89,36 @@ for(const [w,h] of [[320,568],[390,844],[844,390],[1363,936]])for(const peq of [
   }
   // En El robledal, antes de la decisión final: El bosque escondido y El jardín del roble.
   if(r.microjuego==='bosque'){
-   sim(3);assert.equal(preguntas,n,'el microjuego va antes de la decisión final');assert.equal(estado.micro.fase,'robles');
+   sim(3);assert.equal(preguntas,esperadas,'el microjuego va antes de la decisión final');assert.equal(estado.micro.fase,'robles');
    assert.equal(bosque.elegir('robleJoven'),'pista');assert.equal(bosque.elegir('robleVeterano'),'bien');
    for(const [k] of bosqueEscondido.plantas)bosque.hallar(k);
    assert.ok(bosque.seguir());panel.open=false
   }
   // En La turbera, antes de la decisión final: Detectives del barro, con un error y su pista.
   if(r.microjuego==='barro'){
-   sim(3);assert.equal(preguntas,n,'el microjuego va antes de la decisión final');assert.equal(estado.micro.fase,'huellas');
+   sim(3);assert.equal(preguntas,esperadas,'el microjuego va antes de la decisión final');assert.equal(estado.micro.fase,'huellas');
    const m=estado.micro;assert.equal(m.opciones.length,${peq}?2:3);
    assert.equal(barro.elegir(m.opciones.find(k=>k!==m.huella)),'pista');
    assert.ok(resolverMicro());panel.open=false
   }
   // En El páramo, antes de la decisión final: Vigilantes del páramo, con un error en el aviso y su pista.
   if(r.microjuego==='vigilantes'){
-   sim(3);assert.equal(preguntas,n,'el microjuego va antes de la decisión final');assert.equal(estado.micro.fase,'momentos');
+   sim(3);assert.equal(preguntas,esperadas,'el microjuego va antes de la decisión final');assert.equal(estado.micro.fase,'momentos');
    const m=estado.micro;assert.equal(m.opciones.length,${peq}?2:3);
    vigilantes.elegir(vigilantes.correcta);vigilantes.siguiente();vigilantes.elegir(vigilantes.correcta);vigilantes.siguiente();
    assert.equal(vigilantes.elegir(m.opciones.find(k=>k!==vigilantes.correcta)),'pista');assert.equal(m.paso,2);
    assert.ok(resolverMicro());panel.open=false;assert.ok(datos.insignias.includes('vigilanteParamo'))
   }
-  assert.equal(preguntas,n+1);
+  // En La carretera: ¡Ahora conducís vos!, con un error en la señal; al terminar se cierra el capítulo sin otra pregunta.
+  if(r.microjuego==='conducir'){
+   sim(3);assert.equal(preguntas,esperadas);assert.equal(estado.micro.fase,'momentos');
+   const m=estado.micro;assert.equal(m.opciones.length,${peq}?2:3);
+   assert.equal(conducir.elegir(m.opciones.find(k=>k!==conducir.correcta)),'pista');
+   assert.ok(resolverMicro());panel.open=false;assert.ok(datos.insignias.includes('protectorCaminos'));
+   assert.equal(preguntas,esperadas,'la decisión de la velocidad no se repite');
+   assert.equal(datos.hechas.length,n+1);assert.ok(datos.hechas.includes(r.id));assert.ok(datos.album.includes('camino'));return
+  }
+  esperadas++;assert.equal(preguntas,esperadas);
   completar();assert.equal(datos.hechas.length,n+1);assert.ok(datos.hechas.includes(r.id))
  });
  const ganables=Object.keys(fichas).filter(id=>!laminasRetiradas.has(id));
@@ -122,6 +136,64 @@ test('Continuar y explorar sin reemplazar la aventura',()=>{
  env.run("iniciar(0,false,true);assert.equal(estado.paso,1);visita('otra');assert.equal(estado.paso,2);iniciar(R('turbera'),true);sim(12);guardar();assert.equal(datos.partida.ruta,'despertar');assert.equal(datos.partida.paso,2)");
  assert.equal(datos['danta.run.v1'],'partida anterior')
 })
+test('La carretera mantiene los carros en dos carriles, sin cambios de modelo a la vista',()=>{
+ for(const [w,h] of [[320,568],[568,320],[390,844],[844,390],[1363,936]]){
+  mundo(w,h).run(`(()=>{
+   iniciar(R('carretera'));datos.reducir=false;
+   if(ancho){assert.ok(rect.h>H*.6);assert.ok(rect.x>=.16*Math.min(W,H))}
+   assert.equal(arteDeCapa(escenas.carretera.capas.find(c=>c.id==='carretera')),false);
+   for(let i=0;i<2;i++){
+    const modelos=new Set();let ultimo=null;
+    for(let j=0;j<1200;j++){
+     const c=carroVia(i,j/20),{centro,r}=trazadoVia(c.x);
+     assert.ok(centro+r<Y(58));assert.ok(centro-r>Y(30));
+     assert.equal(c.flip,i===0);assert.ok(i?c.y>centro:c.y<centro);
+     for(const dx of [-.7*c.h,.7*c.h]){
+      const y=c.y+dx*Math.tan(c.flip?-c.giro:c.giro)-trazadoVia(c.x+dx).centro;
+      assert.ok(i?y>0&&y<r:y<0&&y>-r)
+     }
+     if(c.x<-c.h||c.x>W+c.h){ultimo=null;continue}
+     if(ultimo){assert.equal(c.k,ultimo.k);assert.ok(i?c.x>ultimo.x:c.x<ultimo.x)}
+     modelos.add(c.k);ultimo=c
+    }
+    if(i)assert.ok(modelos.has('veh_sinac_r')&&modelos.has('veh_car_yellow'))
+   }
+   datos.reducir=true;
+   for(let i=0;i<2;i++){
+    const c=carroVia(i,0);assert.deepEqual(c,carroVia(i,85));assert.ok(c.x>c.h&&c.x<W-c.h)
+   }
+  })()`)
+ }
+});
+test('El refugio, las cañas y los frutos siguen al sur, con la otra danta observable desde el bosque',()=>{
+ const claves=['cieloCarretera','lejaniaCarretera','cerrosCarretera','arboledaCarretera','sueloCarretera',
+  'frutosCarretera','avisoDanta','orillaCarretera','robleAdulto','interamericanaTramo','chusqueaTurbera','puyaParamo'];
+ const extra=['mochilaCarretera','insigniaProtectorCaminos'];
+ const registro=Object.fromEntries([...claves,...extra].map(k=>[k,{src:'arte/cap6-carretera/'+k+'.webp',ancho:110,alto:130,ancla:[.48,.95],capitulos:[],anticipar:false}]));
+ for(const [w,h] of [[320,568],[568,320],[390,844],[844,390]]){
+  mundo(w,h,{},{registro}).run(`(()=>{
+   const antes=recursos.clavesDe('carretera',true),alEntrar=recursos.clavesDe('carretera');
+   for(const k of ${JSON.stringify(claves)})assert.ok(alEntrar.has(k)&&!antes.has(k),k);
+   for(const k of ${JSON.stringify(extra)})assert.ok(!alEntrar.has(k)&&!antes.has(k)&&escenas.carretera.bajoDemanda.includes(k),k);
+   assert.ok(!escenas.carretera.capas.some(c=>c.id==='camino'));
+   datos.mando='tocar';iniciar(R('carretera'));
+   const listas=new Set(),original=recursos.imagen;
+   recursos.imagen=k=>listas.has(k)?{}:null;
+   for(const id of ['espera','canas','fruta']){
+    const porId=()=>objetos().find(o=>o.id===id),simple=porId(),k=vegetacionVia[id][0];
+    assert.ok(!simple.imagen&&simple.y>=Y(62));
+    listas.add(k);const o=porId();
+    assert.equal(o.imagen,k);assert.equal(o.k,simple.k);assert.equal(o.y,simple.y);
+    assert.equal(encontrar(o.cx,o.cy).id,id);
+    ir(o.cx,o.cy,true);sim(4);assert.ok(estado.y>=62);assert.equal(estado.paso,['espera','canas','fruta'].indexOf(id)+1)
+   }
+   assert.equal(objetos().find(o=>o.id==='canas').k,'mordido');recursos.imagen=original;
+   iniciar(R('carretera'),true);const par=objetos().find(o=>o.id==='par'),y=estado.y;
+   ir(par.cx,par.y-par.h*.49,true);assert.equal(estado.y,y);assert.equal(destino,null);assert.ok(datos.album.includes('danta'));
+   cerrar();ir(X(51),Y(46),true);sim(2);assert.ok(estado.y>=62)
+  })()`)
+ }
+});
 test('Movilidad reducida y visita libre a la carretera sin túnel ni objetivos sobre el asfalto',()=>{
  const env=mundo(320,568);
  env.run(`datos.reducir=true;iniciar(R('carretera'),true);
@@ -293,9 +365,10 @@ for(const [w,h] of [[320,568],[390,844],[568,320],[844,390],[1363,936]])for(cons
      assert.equal(mando.dedo,null)
     }
     if(r.microjuego)resolverMicro();
-    completar()
+    // ¡Ahora conducís vos! ya cierra el capítulo.
+    if(r.microjuego!=='conducir')completar()
    }
-   assert.equal(datos.hechas.length,7);assert.equal(preguntas,7)`)
+   assert.equal(datos.hechas.length,7);assert.equal(preguntas,6)`)
  })
 }
 
@@ -657,7 +730,7 @@ test('Aventura sigue el orden acordado con ids estables, escenas y rasgos; el t�
   assert.equal(new Set(rutas.map(r=>r.id)).size,rutas.length);
   for(const r of rutas){assert.ok(escenas[escenaDe(r)],r.id);assert.ok(r.rasgos.every(x=>conocidos.includes(x)),r.id)}
   for(const id of Object.keys(escenas))for(const c of escenas[id].capas)if(c.provisional)assert.ok(capasProvisionales[c.provisional],id+' '+c.id);
-  assert.deepEqual(rutas.filter(r=>r.provisional).map(r=>r.id),['senderos','carretera','poblado']);
+  assert.deepEqual(rutas.filter(r=>r.provisional).map(r=>r.id),['senderos','poblado']);
   assert.deepEqual(rutas.filter(r=>!r.aventura).map(r=>r.id),['jardinera','parque']);
   // El capítulo 2 y Vida libre comparten el mismo terreno y las mismas piezas.
   const s=rutas[R('senderos')],p=rutas[R('parque')];
@@ -1539,7 +1612,7 @@ test('Los fondos del parque usan su WebP solo si la clave está registrada y las
   assert.deepEqual(p.filter(c=>c.z<60).map(c=>[c.id,c.z]),[['cielo',0],['astro',10],['nubes',20],['lejania',30],['cerros',40],['arboleda',50],['bruma',55]]);
   // Las demás escenas no reciben ningún fondo ni ninguna clave nueva.
   for(const [id,e] of Object.entries(escenas))if(id!=='parque')for(const c of e.capas){
-   assert.ok(!claves.includes(c.src)&&!c.clave,id+' '+c.id);if(c.id==='arboleda')assert.equal(c.tipo,['turbera','paramo'].includes(id)?'banda':'dispersos')
+   assert.ok(!claves.includes(c.src)&&!c.clave,id+' '+c.id);if(c.id==='arboleda')assert.equal(c.tipo,['turbera','paramo','carretera'].includes(id)?'banda':'dispersos')
   }
   const piezas=escenas.parque.piezas;assert.equal(new Set(piezas).size,piezas.length,'sin claves repetidas en piezas');
   for(const k of claves)assert.ok(!piezas.includes(k)&&!(escenas.parque.bajoDemanda||[]).includes(k))`);
@@ -2152,5 +2225,140 @@ test('Vigilantes del páramo pide el humo solo en el aviso, lo suelta al salir y
   vigilantes.cerrarLibre();assert.ok(!recursos.retenida('humoParamo'));
   // Las demás escenas no piden ninguna clave del páramo.
   for(const id of ['parque','turbera','robledal','portada'])for(const k of ['humoParamo','insigniaVigilanteParamo'])assert.ok(!recursos.clavesDe(id).has(k),id+' '+k)
+ })()`)
+});
+
+/* Capítulo 6: La carretera y ¡Ahora conducís vos! */
+test('¡Ahora conducís vos!: tres decisiones tras los hallazgos, la de la velocidad cierra el capítulo sin repetirse',()=>{
+ for(const peques of [true,false])for(const [w,h] of [[320,568],[568,320],[844,390]])mundo(w,h).run(fixturaVigia+`(()=>{
+  datos.peques=${peques};datos.mando='tocar';datos.puntos=4;
+  const r=rutas[R('carretera')];assert.equal(r.microjuego,'conducir');assert.equal(r.aventura,6);assert.deepEqual(r.inicio,[52,90]);
+  assert.ok(!r.provisional);assert.equal(r.luz,'tarde');assert.deepEqual(r.pasos.map(p=>p[0]),['espera','canas','fruta']);
+  assert.equal(r.final[0],'camino');
+  // La segunda decisión es la de la velocidad, con la misma respuesta correcta que la pregunta final.
+  const mo=conducirCarretera.momentos;assert.deepEqual(mo.map(m=>m.id),['senal','velocidad','merienda']);
+  assert.ok(/velocidad/.test(mo[1].opciones[0][1])&&/velocidad/i.test(r.final[3]));assert.notEqual(mo[1].pregunta,r.final[2]);
+  assert.ok(!mo[0].opciones.some(([,t])=>/cruz/i.test(t)),'la señal no indica un lugar para cruzar');
+  iniciar(R('carretera'));conducir.azar=semillaAzar(3);
+  for(const id of ['espera','canas','fruta'])visita(id);
+  sim(3);assert.equal(estado.paso,3);assert.equal(conducir.modo,'aventura');assert.equal(preguntas,0);
+  const m=estado.micro;let anterior=-1;
+  for(let paso=0;paso<3;paso++){
+   assert.equal(m.paso,paso);assert.equal(m.opciones.length,${peques}?2:3);
+   const orden=[...m.opciones],lugar=m.opciones.indexOf(conducir.correcta);assert.notEqual(lugar,anterior);anterior=lugar;
+   assert.equal(conducir.elegir(m.opciones.find(k=>k!==conducir.correcta)),'pista');
+   assert.deepEqual(m.opciones,orden,'las opciones no se mueven mientras se responde');
+   assert.equal(datos.puntos,4);assert.equal(m.paso,paso);
+   assert.equal(conducir.elegir(conducir.correcta),'bien');assert.equal(conducir.elegir(conducir.correcta),'','sin doble toque');
+   assert.equal(datos.insignias.includes('protectorCaminos'),paso===2);
+   assert.ok(conducir.siguiente());assert.equal(m.resuelto,false)
+  }
+  assert.ok(conducir.completo());const hechas=datos.hechas.length;
+  assert.ok(conducir.seguir());assert.equal(preguntas,0,'no hay otra pregunta final');
+  assert.ok(datos.hechas.includes('carretera'));assert.equal(datos.hechas.length,hechas+1);assert.ok(datos.album.includes('camino'));
+  // Sigue el poblado.
+  assert.equal(datos.partida.ruta,'poblado');
+  // Repetir el capítulo no da otra insignia; una partida que se reanuda ya terminada cierra sin abrir la actividad.
+  iniciar(R('carretera'));for(const id of ['espera','canas','fruta'])visita(id);sim(3);resolverMicro();
+  assert.equal(datos.insignias.filter(k=>k==='protectorCaminos').length,1);assert.equal(preguntas,0)
+ })()`)
+});
+test('¡Ahora conducís vos!: guardado, reanudación y limpieza de datos; la danta sigue al sur del asfalto al reanudar y al girar',()=>{
+ const datos={};
+ mundo(390,844,datos).run(fixturaVigia+`(()=>{
+  datos.peques=false;iniciar(R('carretera'));for(const id of ['espera','canas','fruta'])visita(id);sim(3);
+  conducir.elegir(conducir.correcta);conducir.siguiente();conducir.elegir(estado.micro.opciones.find(k=>k!==conducir.correcta));guardar()
+ })()`);
+ mundo(844,390,datos).run(fixturaVigia+`(()=>{
+  assert.equal(datos.partida.micro.paso,1);iniciar(0,false,true);assert.equal(fase().id,'carretera');assert.equal(conducir.modo,'aventura');
+  assert.equal(estado.micro.intentos,1);assert.equal(conducir.elegir(conducir.correcta),'bien')
+ })()`);
+ for(const [micro,esperado] of [
+  [{fase:'momentos',paso:2,resuelto:true,opciones:['orilla','mochila'],intentos:2,ultima:1},{fase:'momentos',paso:2,resuelto:true,opciones:['orilla','mochila'],intentos:2,ultima:1}],
+  [{fase:'momentos',paso:0,opciones:['curva','parqueo']},{fase:'momentos',paso:0,resuelto:false,opciones:[],intentos:0,ultima:-1}],
+  [{fase:'huellas',paso:0},undefined]]){
+  mundo(390,844,{'huellas.explora.2':JSON.stringify({partida:{ruta:'carretera',paso:3,x:50,y:70,dir:1,micro}})})
+   .run(`assert.deepEqual(datos.partida.micro,${JSON.stringify(esperado)})`)
+ }
+ // Una partida antigua con la danta sobre el asfalto vuelve al sur, y ni la palanca ni el giro la llevan a la vía.
+ for(const [w,h] of [[320,568],[844,390]])mundo(w,h,{'huellas.explora.2':JSON.stringify({partida:{ruta:'carretera',paso:1,x:40,y:30,dir:1}})}).run(`(()=>{
+  assert.ok(datos.partida.y>=62);elegirMando('derecha');iniciar(0,false,true);assert.ok(estado.y>=62);
+  apuntar('pointerdown',0,-200);for(let i=0;i<240;i++){avanzar(1/60);assert.ok(estado.y>=62)}apuntar('pointerup');
+  reajustar();centrarCamara();assert.ok(estado.y>=62);for(let i=0;i<60;i++)avanzar(1/60);assert.ok(estado.y>=62)
+ })()`)
+});
+test('En Vida libre el refugio o la pausa abren ¡Ahora conducís vos! aparte, sin premios, y al salir vuelven la danta, la cámara y los controles',()=>{
+ const datos={};
+ for(const [w,h] of [[390,844],[844,390]])mundo(w,h,datos).run(fixturaVigia+`(()=>{
+  datos.mando='tocar';iniciar(R('despertar'));visita('flor');guardar();
+  const partida=JSON.stringify(datos.partida),insignias=JSON.stringify(datos.insignias);
+  iniciar(R('carretera'),true);espera=0;estado.x=40;estado.y=80;estado.dir=-1;const camara=[cam.x,cam.y];
+  // La otra danta se observa desde este lado: tocarla no mueve a la protagonista.
+  const par=objetos().find(o=>o.id==='par');ir(par.cx,par.y-par.h*.49,true);assert.equal(destino,null);assert.equal(estado.y,80);cerrar();
+  // El roble del refugio, al sur del asfalto, abre la actividad con los binoculares.
+  const roble=objetos().find(o=>o.id==='espera');assert.ok(roble.base[3]>=62);
+  teclas.add('ArrowUp');inspeccion(roble);assert.equal(conducir.modo,'libre');assert.ok(datos.conducirLibre);
+  while(!conducir.completo()){if(!conducir.micro().resuelto)conducir.elegir(conducir.correcta);conducir.siguiente()}
+  assert.equal(JSON.stringify(datos.insignias),insignias,'Vida libre no da insignias');
+  conducir.seguir();
+  assert.equal(conducir.modo,'');assert.deepEqual([estado.x,estado.y,estado.dir],[40,80,-1]);assert.deepEqual([cam.x,cam.y],camara);
+  assert.equal(teclas.size,0);assert.equal(destino,null);assert.equal(mando.dedo,null);
+  assert.equal(JSON.stringify(datos.partida),partida,'la partida de Aventura no cambia');assert.equal(datos.conducirLibre.paso,0);
+  // A mitad de camino se conserva el avance de Vida libre.
+  conducir.abrir('libre');conducir.elegir(conducir.correcta);conducir.siguiente();conducir.cerrarLibre();
+  assert.equal(datos.conducirLibre.paso,1);conducir.abrir('libre');assert.equal(conducir.micro().paso,1);conducir.cerrarLibre();
+  // Llegar caminando al roble también la abre, sin dejar la orilla del bosque.
+  ir(roble.cx,roble.y-roble.h*.4,true);sim(6);assert.ok(estado.y>=62);assert.equal(conducir.modo,'libre');conducir.cerrarLibre();
+  datos.conducirLibre=null
+ })()`)
+});
+test('¡Ahora conducís vos!: dibujos sin WebP en ambas orientaciones, carro en su carril, danta fuera de la vía y quietos con Reducir el movimiento',()=>{
+ for(const [w,h] of [[320,568],[844,390]])mundo(w,h).run(fixturaVigia+`(()=>{
+  const lienzo=()=>${grabadora()};
+  iniciar(R('carretera'));recursos.imagen=()=>null;arte=(g,k,x,y,h)=>g.drawImage(k,x,y,h);
+  for(const mo of conducirCarretera.momentos)for(const [id] of mo.opciones)for(const [cw,ch] of [[104,78],[92,66]]){
+   const g=lienzo();conducir.pintarOpcion(g,cw,ch,id);assert.ok(g.llamadas.length>8,id);
+   // La danta nunca come residuos ni comida: ninguna opción la dibuja junto a la envoltura.
+   if(['mochila','orilla','ventana'].includes(id))assert.ok(!g.llamadas.some(l=>l[0]==='drawImage'&&l[1]==='danto'),id)
+  }
+  for(let paso=0;paso<3;paso++)for(const pista of [false,true])for(const resuelto of [false,true]){
+   const g=lienzo(),r=conducir.pintarLamina(g,300,190,{paso,resuelto,opciones:['x','y'],intentos:pista?1:0},pista);
+   assert.ok(g.llamadas.length>10);
+   if(r?.carro){const [,yc]=r.carro,[y0,y1]=r.via;assert.ok(yc>(y0+y1)/2&&yc<=y1,'carro en el carril de su sentido');assert.ok(r.danta[1]>y1+20,'danta en el bosque')}
+  }
+  // El carro avanza al acertar la velocidad, salvo con Reducir el movimiento, que deja la lámina quieta.
+  const x=a=>{const g=lienzo();return conducir.pintarLamina(g,300,190,{paso:1,resuelto:true,opciones:['x','y'],intentos:0},false,a).carro[0]};
+  assert.ok(x(0)<x(1));assert.equal(x(undefined),x(undefined));
+  let pintada=false;const cv={style:{},getContext:()=>{pintada=true;return lienzo()}};conducir.pintarInsignia(cv,'protectorCaminos',64);assert.ok(pintada)
+ })()`)
+});
+test('La carretera dibuja los carros antes que los objetos y pide la mochila solo en la merienda y el final',()=>{
+ const registro={mochilaCarretera:{src:'arte/cap6-carretera/m.webp',ancho:220,alto:226,ancla:[.5,.958],capitulos:[],anticipar:false},
+  insigniaProtectorCaminos:{src:'arte/cap6-carretera/p.webp',ancho:256,alto:256,ancla:[.5,.5],capitulos:[],anticipar:false}};
+ mundo(390,844,{},{registro}).run(fixturaVigia+`(()=>{
+  recursos.cargar=k=>Promise.resolve(null);
+  iniciar(R('carretera'));
+  // Orden de dibujo: los dos carros van debajo del roble, de las plantas y de las dos dantas.
+  // El contexto simulado del documento no dibuja: se completa con métodos vacíos solo para recorrer partida().
+  for(const k of ['save','restore','beginPath','ellipse','fill','stroke','fillRect','strokeRect','moveTo','lineTo','arc','rect','clip','translate',
+   'scale','rotate','drawImage','setLineDash','quadraticCurveTo','bezierCurveTo','closePath','transform','fillText'])ctx[k]??=()=>{};
+  ctx.createRadialGradient??=ctx.createLinearGradient??=()=>({addColorStop(){}});ctx.createLinearGradient??=()=>({addColorStop(){}});
+  const orden=[];const arteReal=arte;arte=(g,k,...a)=>{if(g===ctx)orden.push(k)};
+  const dantaReal=danta;danta=()=>orden.push('protagonista');
+  for(const t of [0,3,7.5]){orden.length=0;tiempo=t;partida();
+   const carros=orden.map((k,i)=>/^veh_/.test(k)?i:-1).filter(i=>i>=0),resto=orden.map((k,i)=>/^veh_/.test(k)?-1:i).filter(i=>i>=0);
+   assert.ok(carros.length>=1&&Math.max(...carros)<Math.min(...resto),'carros antes que los objetos')}
+  arte=arteReal;danta=dantaReal;
+  for(const id of ['espera','canas','fruta'])visita(id);sim(3);
+  assert.deepEqual(conducir.pedidas,[]);conducir.elegir(conducir.correcta);conducir.siguiente();
+  assert.deepEqual(conducir.pedidas,[]);conducir.elegir(conducir.correcta);conducir.siguiente();
+  assert.deepEqual(conducir.pedidas,['mochilaCarretera']);assert.ok(recursos.retenida('mochilaCarretera'));
+  assert.ok(!recursos.retenida('insigniaProtectorCaminos'));
+  conducir.elegir(conducir.correcta);conducir.siguiente();assert.deepEqual(conducir.pedidas,['mochilaCarretera'],'el final muestra la mochila');
+  conducir.seguir();assert.ok(!recursos.retenida('mochilaCarretera'));
+  datos.conducirLibre={fase:'momentos',paso:2,resuelto:false,opciones:[],intentos:0,ultima:-1};
+  iniciar(R('carretera'),true);conducir.abrir('libre');assert.ok(recursos.retenida('mochilaCarretera'));conducir.cerrarLibre();
+  assert.ok(!recursos.retenida('mochilaCarretera'));
+  for(const id of ['parque','turbera','paramo','robledal','portada'])for(const k of Object.keys(${JSON.stringify(registro)}))assert.ok(!recursos.clavesDe(id).has(k),id+' '+k)
  })()`)
 });

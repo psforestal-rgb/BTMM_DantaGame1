@@ -16,37 +16,16 @@
    Todo se dibuja quieto: no hay deriva de niebla, destellos ni humo en movimiento, con Reducir el movimiento o sin él.
    Las plantas usan las piezas de la escena (chusqueaParamo, puyaParamo, rocaParamo…), que ya están cargadas mientras
    se juega el páramo; el humo se pide al llegar al aviso y se suelta al dejarlo, y la insignia se pide solo al pintarla.
-   Sin un WebP se usa el respaldo dibujado por código y la actividad siempre se puede terminar. */
+   Sin un WebP se usa el respaldo dibujado por código y la actividad siempre se puede terminar.
+   El estado, las vistas y Vida libre son los de momentosLibreta (explora/libreta.js); aquí quedan los datos y los dibujos. */
 const vigilantes=(()=>{
- const V=vigilantesParamo,N=V.momentos.length;
+ const V=vigilantesParamo;
  const TINTA='#322e3f',ACENTO='#eaa449';
- let modo='',regreso=null,pedidas=[],vista=null,errores=new Set(),resultado='';
- let azar=Math.random;
- const enLibre=()=>modo==='libre';
- const nuevo=()=>({fase:'momentos',paso:0,resuelto:false,opciones:[],intentos:0,ultima:-1});
- function micro(){return enLibre()?datos.vigiaLibre:estado.micro||null}
  const momento=m=>V.momentos[m?.paso]||null;
- const completo=()=>{const m=micro();return !!m&&m.paso>=N};
- const abierto=m=>!!m&&m.paso<N&&!m.resuelto&&m.opciones.length>0;
- const correcta=m=>momento(m)?.opciones[0][0];
-
- /* Las opciones del momento: la correcta y una o dos de las otras, con la correcta en un lugar distinto del anterior. */
- function nuevaRonda(m){
-  const mo=momento(m);if(!mo)return;
-  const otras=mo.opciones.slice(1).map(o=>o[0]);
-  for(let i=otras.length-1;i>0;i--){const j=Math.floor(azar()*(i+1))%(i+1);[otras[i],otras[j]]=[otras[j],otras[i]]}
-  const n=datos.peques?2:3,opciones=otras.slice(0,n-1);
-  const lugares=[...Array(n).keys()].filter(i=>i!==m.ultima),lugar=lugares[Math.floor(azar()*lugares.length)%lugares.length];
-  opciones.splice(lugar,0,mo.opciones[0][0]);
-  Object.assign(m,{opciones,intentos:0,ultima:lugar,resuelto:false});errores=new Set()
- }
 
  /* Dibujos. Todos reciben el contexto y el tamaño en píxeles CSS y se apoyan en las piezas de la escena con respaldo. */
  const planta=(g,k,x,y,h,espejo=false)=>mataParamo(g,k,x,y,h,espejo);
- function anillo(g,x,y,rx,ry=rx){
-  g.save();g.lineWidth=4;g.strokeStyle='#143e32b0';g.beginPath();g.ellipse(x,y,rx,ry,0,0,TAU);g.stroke();
-  g.setLineDash([7,6]);g.lineWidth=2.4;g.strokeStyle=ACENTO;g.stroke();g.restore()
- }
+ const anillo=anilloLibreta;
  // Neblina normal del amanecer: dos velos claros, quietos.
  function neblina(g,w,h,alfa=.28){
   g.save();g.globalAlpha=alfa;g.fillStyle=degradado(g,h*.25,h*.75,'#f4f1ecaa','#f4f1ec00');g.fillRect(0,0,w,h);
@@ -188,7 +167,7 @@ const vigilantes=(()=>{
  }
  // Insignia: el WebP insigniaVigilanteParamo o, sin él, la chusquea al amanecer en un círculo de la paleta C.
  async function pintarInsignia(cv,id,D){
-  const g=lienzo(cv,D,D),k='insigniaVigilanteParamo';
+  const g=lienzoLibreta(cv,D,D),k='insigniaVigilanteParamo';
   if(recursos.imagen(k)){g.translate(D/2,D/2);recursos.dibujar(g,k,D,0,true);return}
   g.fillStyle=ACENTO;g.beginPath();g.arc(D/2,D/2,D/2-1,0,TAU);g.fill();
   g.save();g.beginPath();g.arc(D/2,D/2,D/2-6,0,TAU);g.clip();
@@ -199,194 +178,20 @@ const vigilantes=(()=>{
   try{
    const [img]=await recursos.pedir([k]);
    if(!img||cv.isConnected===false)return;
-   const destino=lienzo(cv,D,D);destino.translate(D/2,D/2);recursos.dibujar(destino,k,D,0,true)
+   const destino=lienzoLibreta(cv,D,D);destino.translate(D/2,D/2);recursos.dibujar(destino,k,D,0,true)
   }finally{recursos.soltar([k])}
  }
 
- // El humo se pide solo en el momento del aviso y se suelta al dejarlo.
- function pedir(lista){
-  lista=[...new Set(lista)];
-  const quitar=pedidas.filter(k=>!lista.includes(k)),nuevas=lista.filter(k=>!pedidas.includes(k));
-  pedidas=[...lista];
-  if(quitar.length)recursos.soltar(quitar);
-  return recursos.pedir(nuevas).then(()=>{vista?.dibujar?.()})
+ // El resumen del final no repite el humo: el aviso se muestra con la persona adulta.
+ function pintarResumen(g,w,h,id){
+  if(id==='avisar'){cielo(g,w,h,.32);suelo(g,w,h,.31);sombra(g,w*.42,h*.95,h*.2);arte(g,'tour_wave',w*.42,h*.95,h*.66)}
+  else pintarOpcion(g,w,h,id)
  }
- function soltarTodo(){if(pedidas.length)recursos.soltar(pedidas);pedidas=[]}
- const clavesVista=()=>momento(micro())?.id==='avisar'?['humoParamo']:[];
-
- /* Estado. Estas funciones no dibujan: las vistas las llaman y las pruebas también. */
- function empezar(m='aventura'){
-  if(m==='libre'){
-   modo='libre';
-   regreso={x:estado.x,y:estado.y,dir:estado.dir,cx:cam.x,cy:cam.y,W,H};
-   if(!datos.vigiaLibre||datos.vigiaLibre.fase==='hecho')datos.vigiaLibre=nuevo();
-  }else{
-   modo='aventura';
-   estado.micro??=nuevo();
-   if(estado.micro.fase==='hecho'){modo='';pregunta();return}
-  }
-  const actual=micro();
-  if(actual.paso<N&&!actual.resuelto&&!actual.opciones.length)nuevaRonda(actual);
-  errores=new Set();resultado='';guardar();
-  pedir(clavesVista());
-  api.mostrar();
-  if(datos.voz){const mo=momento(actual);voz(mo?(actual.paso?'':V.invitacion+' ')+(mo.antes?mo.antes+' ':'')+mo.pregunta:V.cierre)}
- }
- // Elegir una opción. Devuelve 'bien', 'pista' o '' si no corresponde. Un error solo suma un intento y da la pista.
- function elegir(id){
-  const m=micro();
-  if(!m||m.fase!=='momentos'||!abierto(m)||!m.opciones.includes(id))return '';
-  const mo=momento(m);
-  if(id===correcta(m)){
-   m.resuelto=true;resultado='bien';
-   // La insignia es del capítulo: una sola vez, aunque se juegue otra vez. En Vida libre no hay premios.
-   if(!enLibre()&&m.paso===N-1&&!datos.insignias.includes(V.insignia))datos.insignias.push(V.insignia);
-   guardar();efecto(m.paso===N-1?'ave':'acierto');
-   if(datos.voz)voz(mo.bien+(mo.adulto?' '+mo.adulto:''));
-   return 'bien'
-  }
-  m.intentos=Math.min(99,(m.intentos|0)+1);errores.add(id);resultado='pista';guardar();efecto('pista');
-  if(datos.voz)voz(mo.pista+' '+V.reintento);
-  return 'pista'
- }
- // Después del acierto: el momento siguiente, o el cierre con la insignia al terminar el tercero.
- function siguiente(){
-  const m=micro();
-  if(!m||m.paso>=N||!m.resuelto)return false;
-  m.paso++;m.resuelto=false;m.opciones=[];m.intentos=0;
-  if(m.paso<N)nuevaRonda(m);
-  guardar();pedir(clavesVista());api.mostrar();
-  if(datos.voz){const mo=momento(m);voz(mo?(mo.antes?mo.antes+' ':'')+mo.pregunta:V.cierre)}
-  return true
- }
- // Terminar. En Aventura sigue la decisión final de la libreta; en Vida libre se vuelve a caminar.
- function seguir(){
-  const m=micro();
-  if(enLibre()){
-   if(m&&completo())datos.vigiaLibre=nuevo();
-   cerrarLibre();return true
-  }
-  if(!m||!completo())return false;
-  m.fase='hecho';guardar();soltarTodo();modo='';vista=null;
-  pregunta();return true
- }
- function cerrarLibre(){
-  const r=regreso;soltarTodo();modo='';vista=null;regreso=null;
-  if(r){
-   estado.x=r.x;estado.y=r.y;estado.dir=r.dir;
-   if(r.W===W&&r.H===H){cam.x=r.cx;cam.y=r.cy}else centrarCamara()
-  }
-  cerrar();guardar();pintar()
- }
- function salir(){soltarTodo();modo='';vista=null;casa()}
-
- /* Vistas. Cada una se arma una vez y vista.dibujar() rehace los lienzos al cargar una imagen o girar. */
- const anchoDe=el=>el.clientWidth||Math.min(innerWidth*.9,480)||320;
- const vertical=()=>!(innerWidth>innerHeight&&innerHeight<560);
- function lienzo(cv,w,h){
-  const r=Math.min(devicePixelRatio||1,2);
-  cv.width=Math.max(1,Math.round(w*r));cv.height=Math.max(1,Math.round(h*r));
-  cv.style.width=w+'px';cv.style.height=h+'px';
-  const g=cv.getContext('2d');g.setTransform(r,0,0,r,0,0);g.clearRect(0,0,w,h);g.lineJoin=g.lineCap='round';return g
- }
- function conversacion(padre,texto){
-  const habla=nodo('div','habla','',padre);
-  personaje(V.guarda,habla);
-  const globo=nodo('p','globo',texto,habla);globo.setAttribute('aria-live','polite');
-  return {habla,globo}
- }
- const titulo='Vigilantes del páramo';
- function salida(raiz){
-  const l=enLibre();
-  return boton(l?'Volver a caminar':'Guardar y salir',l?cerrarLibre:salir,'texto',raiz,l?'play':'home')
- }
- const altoLamina=()=>vertical()?Math.min(230,Math.max(150,innerHeight*.27)):Math.min(300,Math.max(150,innerHeight*.56));
- function vistaMomento(){
-  const m=micro(),mo=momento(m),textos=Object.fromEntries(mo.opciones);
-  abrir(titulo,enLibre()?cerrarLibre:null,'vigia');
-  const raiz=nodo('div','bosque barro vigia');
-  const {globo}=conversacion(raiz,(m.paso?'':V.invitacion+' ')+(mo.antes?mo.antes+' ':'')+mo.pregunta);
-  const lam=nodo('div','lamina','',raiz);
-  const cv=nodo('canvas','','',lam);cv.setAttribute('role','img');cv.setAttribute('aria-label',mo.pregunta);
-  const lado=nodo('div','lado','',raiz);
-  const cuenta=nodo('p','meta','Momento '+(m.paso+1)+' de '+N,lado);cuenta.setAttribute('role','status');
-  const opciones=nodo('div','opciones n'+m.opciones.length,'',lado),dibujos={};
-  const aviso=nodo('p','pista','',lado);aviso.setAttribute('role','status');
-  const mostrarPista=()=>{aviso.textContent=mo.pista+' '+V.reintento;aviso.hidden=false};
-  if(m.intentos>0)mostrarPista();else aviso.hidden=true;
-  for(const id of m.opciones){
-   const b=boton('',()=>{
-    const r=elegir(id);
-    if(r==='bien'){api.mostrar();return}
-    if(r==='pista'){b.classList.add('mira');mostrarPista();globo.textContent=V.reintento;vista.dibujar()}
-   },'animal'+(errores.has(id)?' mira':''),opciones);
-   b.setAttribute('aria-label',textos[id]);b.dataset.opcion=id;
-   const c=nodo('canvas','','',b);c.setAttribute('aria-hidden','true');dibujos[id]=c;
-   nodo('span','',textos[id],b)
-  }
-  salida(raiz);
-  vista={dibujar(){
-   const h=altoLamina(),w=Math.min(anchoDe(lam),h*1.6);
-   pintarLamina(lienzo(cv,w,h),w,h,m,m.intentos>0);
-   for(const id of m.opciones){const [cw,ch]=vertical()?[104,78]:[92,66];pintarOpcion(lienzo(dibujos[id],cw,ch),cw,ch,id)}
-  }};
-  vista.dibujar()
- }
- function vistaAcierto(){
-  const m=micro(),mo=momento(m),ultimo=m.paso===N-1;
-  abrir(titulo,enLibre()?cerrarLibre:null,'vigia');
-  const raiz=nodo('div','bosque barro vigia acierto');
-  conversacion(raiz,mo.bien);
-  const lam=nodo('div','lamina','',raiz);
-  const cv=nodo('canvas','','',lam);cv.setAttribute('role','img');cv.setAttribute('aria-label',mo.bien);
-  const lado=nodo('div','lado','',raiz);
-  if(mo.adulto)nodo('p','leccion adulto',mo.adulto,lado);
-  const sigue=boton(ultimo?'Ver el final':'Seguir',siguiente,'principal',lado,'play');
-  setTimeout(()=>sigue.focus?.(),0);
-  salida(raiz);
-  vista={dibujar(){const h=altoLamina(),w=Math.min(anchoDe(lam),h*1.6);pintarLamina(lienzo(cv,w,h),w,h,m,false)}};
-  vista.dibujar()
- }
- function vistaFin(){
-  const l=enLibre();
-  abrir(titulo,l?cerrarLibre:null,'vigia');
-  const raiz=nodo('div','bosque barro vigia fin');
-  conversacion(raiz,V.cierre);
-  const fin=nodo('div','lado final','',raiz);
-  if(datos.insignias.includes(V.insignia)){
-   const ins=nodo('div','insignia','',fin);
-   const c=nodo('canvas','','',ins);c.setAttribute('aria-hidden','true');pintarInsignia(c,V.insignia,64);
-   nodo('p','',(l?'Tu insignia: ':'¡Insignia! ')+insignias[V.insignia],ins)
-  }
-  const lista=nodo('div','opciones vistas','',fin),dibujos=[];
-  for(const mo of V.momentos){
-   const d=nodo('div','animal visto','',lista),c=nodo('canvas','','',d);c.setAttribute('aria-hidden','true');dibujos.push([mo.opciones[0][0],c]);
-   nodo('span','',{observar:'Mirar desde la bahía',descubrir:'La chusquea',avisar:'Avisar'}[mo.id],d)
-  }
-  const sigue=boton(l?'Volver a caminar':'Seguir',seguir,'principal',fin,'play');
-  setTimeout(()=>sigue.focus?.(),0);
-  vista={dibujar(){
-   for(const [id,c] of dibujos){
-    const [cw,ch]=[92,66],g=lienzo(c,cw,ch);
-    // El resumen no repite el humo: el aviso se muestra con la persona adulta y el globo.
-    if(id==='avisar'){cielo(g,cw,ch,.32);suelo(g,cw,ch,.31);sombra(g,cw*.42,ch*.95,ch*.2);arte(g,'tour_wave',cw*.42,ch*.95,ch*.66)}
-    else pintarOpcion(g,cw,ch,id)
-   }
-  }};
-  vista.dibujar()
- }
- const api={
-  abrir:empezar,elegir,siguiente,seguir,salir,cerrarLibre,micro,completo,pintarInsignia,pintarOpcion,pintarLamina,
-  get modo(){return modo},get pedidas(){return [...pedidas]},get resultado(){return resultado},get errores(){return [...errores]},
-  get correcta(){return correcta(micro())},
-  set azar(fn){azar=fn},
-  // Arma la vista que corresponde al estado. Las pruebas la reemplazan para no tocar el documento.
-  mostrar(){
-   const m=micro();
-   if(!m){vista=null;return}
-   if(abierto(m))vistaMomento();else if(m.paso<N&&m.resuelto)vistaAcierto();else vistaFin()
-  },
-  reajustar(){if(modo&&panel.open)vista?.dibujar?.()}
- };
- return api
+ const api=momentosLibreta({datos:V,titulo:'Vigilantes del páramo',tipo:'vigia',claveLibre:'vigiaLibre',
+  // El humo se pide solo en el momento del aviso y se suelta al dejarlo.
+  clavesVista:m=>momento(m)?.id==='avisar'?['humoParamo']:[],
+  pintarOpcion,pintarLamina,pintarResumen,pintarInsignia,
+  resumen:{observar:'Mirar desde la bahía',descubrir:'La chusquea',avisar:'Avisar'},
+  alTerminar:()=>pregunta()});
+ return Object.assign(api,{pintarInsignia,pintarOpcion,pintarLamina})
 })();
