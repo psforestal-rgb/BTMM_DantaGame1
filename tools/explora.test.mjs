@@ -874,6 +874,38 @@ test('Las piezas del recorrido entran en su lugar al registrarse y lo provisiona
   recursos.imagen=()=>null;recursos.dibujar=dibujarReal;
   const p=lienzo();capasProvisionales.senderos(p);assert.equal(p.llamadas.filter(l=>l[0]==='createPattern').length,0)`)
 });
+test('El sotobosque se apoya en el pasto, se repite con el suelo y no se anticipa desde El despertar',()=>{
+ const registro={sotobosqueParque:{src:'arte/parque/sotobosque-parque.webp',ancho:1536,alto:108,ancla:[0,60/108],anticipar:false,capitulos:[]}};
+ for(const [w,h] of [[320,568],[390,844],[844,390],[1363,936]])mundo(w,h,{},{registro}).run(`
+  const k='sotobosqueParque',img={},r=recursos.entrada(k);
+  assert.ok(recursos.clavesDe('parque').has(k)&&!recursos.clavesDe('parque',true).has(k));
+  for(const id of ['portada','despertar','robledal'])assert.ok(!recursos.clavesDe(id).has(k),id);
+  const dibujar=()=>{
+   const g=${grabadora()},crear=g.createPattern;g.createPattern=(i,m)=>{crear(i,m);return {}};
+   capasProvisionales.suelo(g,{inicio:.294*H,y:.245*H,tema:terreno().paleta,colores:terreno().colores});
+   return g.llamadas.filter(l=>['createPattern','fillRect','translate','scale'].includes(l[0]))
+  };
+  for(const id of ['parque','senderos']){
+   iniciar(R(id),id==='parque');cam.x=cam.y=0;
+   assert.equal(idEscena(),'parque');
+   recursos.imagen=()=>null;
+   const sin=dibujar();
+   assert.equal(sin.filter(l=>l[0]==='fillRect').length,2,'queda el suelo con penumbra');
+   recursos.imagen=id=>id===k?img:null;
+   const traza=dibujar(),llamadas=k=>traza.filter(l=>l[0]===k);
+   assert.deepEqual(llamadas('createPattern'),[['createPattern',img,'repeat-x']]);
+   const [,x,y]=llamadas('translate')[0],[,a,b]=llamadas('scale')[0];
+   const [suelo,banda,sombra]=llamadas('fillRect');
+   assert.equal(x,rect.x);assert.equal(a,b);assert.ok(Math.abs(a*r.ancho-rect.w)<1e-6);
+   assert.ok(Math.abs(y+60*a-suelo[2])<1e-6,'fila 60 al inicio del pasto');
+   assert.ok(y+a*r.alto<Y(terreno().interamericana[0]),'la franja deja libre la vía');
+   assert.ok(Math.abs(x+banda[1]*a)<1e-6&&Math.abs(banda[3]*a-W)<1e-6);
+   assert.deepEqual(sombra,suelo,'la penumbra conserva su extensión');
+   datos.reducir=true;cam.x=130;cam.y=70;assert.deepEqual(dibujar(),traza);
+   zonaTesela=[0,y+a*r.alto+1,256,H];assert.deepEqual(dibujar(),sin);zonaTesela=null;
+  }
+ `)
+});
 test('El bosque del parque es el mismo al girar el teléfono, al volver y con o sin los robles, y deja libres los senderos',()=>{
  mundo(844,390).run(`
   iniciar(R('parque'),true);

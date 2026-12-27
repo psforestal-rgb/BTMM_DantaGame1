@@ -133,7 +133,7 @@ const escenas={
   // quetzal su propia rama y el suelo, los caminos y la Interamericana sus dibujos provisionales. Las cuatro
   // texturas del terreno se piden una sola vez para Vida libre y Los senderos.
   piezas:['robleJoven','robleAdulto','robleVeterano','aguacatillo',
-   'pastoParque','senderoTierra','lastreProvidencia','interamericanaTramo',
+   'pastoParque','sotobosqueParque','senderoTierra','lastreProvidencia','interamericanaTramo',
    'visitanteCamara','visitanteComida','visitanteSaluda','iconoFoto','comidaVisitante',
    'estacionamientoParque','vehiculoFrente1','vehiculoEspalda1','vehiculoFrente2','vehiculoEspalda2',
    'vehiculoFrente3','vehiculoEspalda3'],

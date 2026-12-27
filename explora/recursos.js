@@ -69,12 +69,14 @@ const recursos=(()=>{
  }
  const usaCapitulo=(e,id)=>!e.capitulos||e.capitulos.includes(id);
  // Claves que necesita un capítulo: las suyas, las comunes, las piezas de su escena y las que nombran sus capas.
- // anticipo: se piden para la escena siguiente; entonces se omiten las capas con anticipar:false (los fondos del
- // parque no se descargan mientras se juega El despertar).
+ // En el anticipo de la siguiente escena se omiten las piezas y capas con anticipar:false.
  function clavesDe(id,anticipo){
   const set=new Set();
   for(const k of Object.keys(recursosArte))if(entrada(k)&&usaCapitulo(recursosArte[k],id))set.add(k);
-  for(const k of escenas[id]?.piezas||[])if(entrada(k))set.add(k);
+  for(const k of escenas[id]?.piezas||[]){
+   const e=entrada(k);
+   if(e&&(!anticipo||e.anticipar!==false))set.add(k)
+  }
   for(const c of escenas[id]?.capas||[]){
    if(anticipo&&c.anticipar===false)continue;
    if(c.src&&entrada(c.src))set.add(c.src);

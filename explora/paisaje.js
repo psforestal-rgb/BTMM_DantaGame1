@@ -240,6 +240,7 @@ const capasProvisionales={
   if(pasto){
    g.save();g.globalAlpha*=.60;g.fillStyle=pasto;g.fillRect(0,y,W,H-y);g.restore()
   }
+  if(g!==lienzoNulo&&idEscena()==='parque')pintarSotobosque(g,y);
   // Penumbra bajo el robledal: crece sin saltos de un ambiente al otro y queda debajo de los senderos.
   const p=e.colores?.penumbra;
   if(p){
@@ -249,6 +250,19 @@ const capasProvisionales={
   }
  }
 };
+// La franja queda fija al terreno. Una repetición por ancho de la zona de juego
+// mantiene las mismas plantas en cada abscisa al girar la pantalla y al abrir el mapa.
+function pintarSotobosque(g,y){
+ const img=recursos.imagen('sotobosqueParque');
+ if(!img)return;
+ const r=recursos.entrada('sotobosqueParque'),k=rect.w/r.ancho;
+ const alto=r.alto*k,arriba=y-alto*r.ancla[1];
+ if(zonaTesela&&(zonaTesela[3]<=arriba||zonaTesela[1]>=arriba+alto))return;
+ const franja=g.createPattern?.(img,'repeat-x');
+ if(!franja)return;
+ g.save();g.translate(rect.x,arriba);g.scale(k,k);
+ g.fillStyle=franja;g.fillRect(-rect.x/k,0,W/k,r.alto);g.restore()
+}
 // Una capa con arte cargado usa el arte; si no, su versión provisional. Ver docs/contrato-arte.md, sección 3.
 function arteDeCapa(c){
  if(c.src)return recursos.imagen(c.src)?true:false;
