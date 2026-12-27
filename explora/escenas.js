@@ -56,8 +56,8 @@ const recursosArte={
  // Las copas se desplazan con la arboleda y la base queda tras el borde del terreno.
  arboledaParque:{src:'arte/parque/arboleda-parque.webp',
   ancho:2048,alto:256,lineaHorizonte:240,version:1,capitulos:[]},
- // Terreno compartido por Vida libre y Los senderos. La escena parque pide
- // las cuatro piezas juntas. El tramo de asfalto se repite solo a lo ancho.
+ // Terreno compartido por Vida libre y Los senderos. El tramo de asfalto
+ // se repite solo a lo ancho.
  pastoParque:{src:'arte/parque/pasto-parque.webp',
   ancho:512,alto:512,version:1,capitulos:[]},
  // El sotobosque se apoya en el límite del pasto por la fila 60.
@@ -66,6 +66,9 @@ const recursosArte={
   ancho:1536,alto:108,ancla:[0,60/108],anticipar:false,version:1,capitulos:[]},
  senderoTierra:{src:'arte/parque/sendero-tierra.webp',
   ancho:256,alto:256,version:1,capitulos:[]},
+ // Doce motivos fijos en cuatro columnas. Cada celda se centra junto a un tramo del sendero.
+ orillasSenderos:{src:'arte/parque/orillas-senderos.webp',
+  ancho:256,alto:120,ancla:[.5,.5],columnas:4,filas:3,anticipar:false,version:1,capitulos:[]},
  lastreProvidencia:{src:'arte/parque/lastre-providencia.webp',
   ancho:256,alto:256,version:1,capitulos:[]},
  interamericanaTramo:{src:'arte/parque/interamericana-tramo.webp',

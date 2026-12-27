@@ -324,15 +324,14 @@ test('Los cuatro panoramas comparten 185 KB y ocupan 12 MiB en RGBA',()=>{
  assert.ok(peso<=185*KB,`Los panoramas ocupan ${peso} bytes de ${185*KB}`);
  assert.equal(memoria,12*MB)
 });
-test('El sotobosque se apoya en el pasto por la fila 60 y reutiliza un solo WebP transparente',async()=>{
- const {ctx,run}=cargar(),rec=run('recursos'),k='sotobosqueParque',e=rec.entrada(k),pedidos=[];
+async function comprobarAdornoParque(k,ancho,alto){
+ const {ctx,run}=cargar(),rec=run('recursos'),e=rec.entrada(k),pedidos=[];
  assert.ok(e);
  assert.deepEqual([...e.capitulos],[]);
  assert.equal(e.anticipar,false);
  assert.ok(!e.fotogramas);
- assert.deepEqual([e.ancla[0],e.ancla[1]*e.alto],[0,60]);
  const ruta=join(dir,e.src),b=readFileSync(ruta),tipo=b.toString('ascii',12,16);
- assert.deepEqual(dimensiones(ruta),{formato:'webp',ancho:1536,alto:108});
+ assert.deepEqual(dimensiones(ruta),{formato:'webp',ancho,alto});
  assert.ok((tipo==='VP8X' && b[20]&0x10) || (tipo==='VP8L' && b[24]&0x10));
  for(const id of run('Object.keys(escenas)'))if(id!=='parque')assert.ok(!rec.clavesDe(id).has(k),id);
  assert.ok(!rec.clavesDe('parque',true).has(k));
@@ -340,13 +339,24 @@ test('El sotobosque se apoya en el pasto por la fila 60 y reutiliza un solo WebP
  const [a,c]=await Promise.all([rec.cargar(k),rec.cargar(k)]);
  assert.ok(a);assert.equal(a,c);assert.equal(await rec.cargar(k),a);
  assert.deepEqual(pedidos,[e.src+'?v='+e.version]);
+ return {e,peso:b.length}
+}
+test('El sotobosque se apoya en el pasto por la fila 60 y reutiliza un solo WebP transparente',async()=>{
+ const {e}=await comprobarAdornoParque('sotobosqueParque',1536,108);
+ assert.deepEqual([e.ancla[0],e.ancla[1]*e.alto],[0,60])
 });
-test('El parque con el sotobosque, los fondos, las visitas, el estacionamiento, los carros y el jardín cabe en 800 KB',()=>{
+test('Los doce motivos de las orillas comparten una hoja estática transparente de hasta 20 KB, sin carga anticipada',async()=>{
+ const {e,peso}=await comprobarAdornoParque('orillasSenderos',256,120);
+ assert.deepEqual([e.columnas,e.filas,e.ancho/e.columnas,e.alto/e.filas],[4,3,64,40]);
+ assert.deepEqual([...e.ancla],[.5,.5]);
+ assert.ok(peso<=20*KB,'Las orillas ocupan '+peso+' bytes')
+});
+test('El parque con las orillas, el sotobosque, los fondos, las visitas, el estacionamiento, los carros y el jardín cabe en 800 KB',()=>{
  const rec=cargar().run('recursos');
  // Esta rama de arte también se prueba sin el recorrido. Al combinarla con
  // la rama de código, incluimos las piezas adicionales de la escena una sola vez.
  const piezas=new Set(['robleJoven','robleAdulto','robleVeterano','aguacatillo',
-  'pastoParque','sotobosqueParque','senderoTierra','lastreProvidencia','interamericanaTramo',
+  'pastoParque','sotobosqueParque','senderoTierra','orillasSenderos','lastreProvidencia','interamericanaTramo',
   'visitanteCamara','visitanteComida','visitanteSaluda','iconoFoto','comidaVisitante',
   ...piezasProvidencia,...fondosParque,
   ...Object.keys(rec.entrada('robleVeterano').epifitas),'detalleOrquideaMosca']);

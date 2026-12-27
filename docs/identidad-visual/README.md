@@ -88,9 +88,10 @@ El límite acordado es **800 KB** de arte propio del parque. Como en las pruebas
 | Con el estacionamiento y las seis vistas de vehículos | 552 734 | 539,78 | 260,22 |
 | Con el cielo y la cordillera lejana | 653 274 | 637,96 | 162,04 |
 | Con los cerros y la arboleda | 738 686 | 721,37 | 78,63 |
-| **Con el sotobosque** | **771 356** | **753,28** | **46,72** |
+| Con el sotobosque | 771 356 | 753,28 | 46,72 |
+| **Con las orillas de los senderos** | **787 148** | **768,70** | **31,30** |
 
-El total incluye cada archivo una sola vez. El jardín y la lupa suman 59 710 bytes. Las 30 imágenes del parque ocupan **25,64 de 32 MiB** en RGBA. El robledal usa **225 874 bytes, 220,58 de 500 KB**. Las insignias pertenecen a la interfaz común y se piden al mostrarlas.
+El total incluye cada archivo una sola vez. El jardín y la lupa suman 59 710 bytes. Las 31 imágenes del parque ocupan **25,76 de 32 MiB** en RGBA. El robledal usa **225 874 bytes, 220,58 de 500 KB**. Las insignias pertenecen a la interfaz común y se piden al mostrarlas.
 
 Los [cuatro fondos del parque](#cerros-y-dosel-de-robles) ocupan 181,59 de 185 KB. Se conserva la resolución original de los tres robles y del aguacatillo. El puesto de guardaparques pertenece al arte común.
 
@@ -105,6 +106,32 @@ La lámina original combina esta rama con el [PR de código n.º 5 en `8007b04`]
 
 Se revisaron los bordes de los WebP tras decodificarlos y se simularon desplazamientos, giro de pantalla y consulta del mapa en Canvas con 320 × 568, 360 × 800 y 390 × 844 píxeles CSS y sus orientaciones horizontales. Al girar se mantuvieron la posición y el sentido de marcha, sin volver a solicitar las cuatro texturas. Queda por comprobar la fluidez en Android físico.
 
+## A la orilla del sendero
+
+Al dejar el claro aparecen hojas sueltas, ramitas y piedras con musgo. Hacia el robledal hay más bellotas y raíces superficiales. Los colores de la hojarasca son más apagados que los de los objetos de la misión. Los dibujos quedan en el pasto y el centro de la tierra clara permite seguir las huellas de la danta.
+
+<a href="muestras/orillas-del-sendero.webp"><img src="muestras/orillas-del-sendero.webp" width="432" alt="Hojas, dos bellotas, raíces y piedras junto al sendero. Abajo, la danta y una visitante caminan junto al robledal."></a>
+
+Arriba se amplían y reagrupan las ilustraciones para apreciar sus formas. Abajo se muestra un recorte de Vida libre, simulado con el motor y el arte a escala de teléfono. La pregunta de la lámina queda fuera del juego.
+
+La [hoja de orillas](../../explora/arte/parque/orillas-senderos.webp) mide **256 × 120 píxeles** y pesa **15 792 bytes, 15,42 de 20 KB**. La clave `orillasSenderos` registra cuatro columnas por tres filas. Cada celda de 64 × 40 tiene un margen transparente y ancla central. La hoja es estática, ocupa 120 KiB decodificada y se pide una sola vez al entrar al parque. La prueba del registro verifica su tamaño, transparencia, distribución en celdas, carga compartida y presupuesto.
+
+| Fila | Primera celda | Segunda | Tercera | Cuarta |
+| --- | --- | --- | --- | --- |
+| 1 | Hojas dorada y cobriza | Hoja curva | Tres hojas | Hoja verde |
+| 2 | Bellota con hoja | Dos bellotas | Piedras con musgo | Piedra con hoja |
+| 3 | Raíz bifurcada | Raíces entrelazadas | Piedras con hierba | Ramita con hojas |
+
+### Integración de las orillas
+
+El [parche de orillas](orillas-senderos.patch) se probó en una copia temporal del [PR de código n.º 5 en e52c344](https://github.com/psforestal-rgb/BTMM_DantaGame1/commit/e52c34441721ca93c960c9bc1479d53fdcc7241b). Esa revisión ya incluye el sotobosque. Este PR de arte aporta el archivo, el registro y las pruebas de arte. El parche queda disponible para activar la pieza desde la rama de código.
+
+1. Usar la clave en `escenas.parque.piezas` con `anticipar:false`. Si falta el archivo, se dibujan las rutas de siempre. La textura de tierra y la hojarasca tienen respaldos independientes.
+2. Los tres trazados de `trazados.senderos` tienen 46 ubicaciones en total. Cada motivo conserva el tramo, la fracción recorrida y el lado al girar la pantalla. Al cambiar las dimensiones, el motor recalcula la inclinación y la distancia al eje. Las teselas comparten ese cálculo y omiten los motivos que quedan fuera.
+3. Dibujar en la capa estática `senderos`, z 82, antes de los dos trazos de 19 y 15 unidades S. Así quedan libres las curvas y los cruces. El paseo del puesto, el estacionamiento, el lastre y la Interamericana se mantienen como estaban. Los motivos carecen de interacción, sonido y movimiento. Se añaden cero poses a la caché de la danta.
+
+En Canvas se compararon ocho encuadres de Los senderos y Vida libre con y sin los dibujos. Coincidieron los 302 274 píxeles comprobados en el centro de los caminos. Se revisaron las dos orientaciones, el regreso al mismo sitio, el mapa, la noche, el movimiento reducido y los fallos de carga. En 96 cuadros con la cámara quieta se reutilizaron las teselas. En la copia de código con el parche pasaron 102 pruebas y en la copia combinada con arte pasaron 123. Queda por comprobar la fluidez en un Android físico.
+
 ## El borde del bosque
 
 Los helechos, las piedras con musgo y los arbustos bajos interrumpen la línea recta entre la hierba y los robles. Entre los grupos quedan claros para que se distingan los troncos. Las sombras de las plantas ya están pintadas en el mismo archivo.
@@ -117,7 +144,9 @@ El [sotobosque](../../explora/arte/parque/sotobosque-parque.webp) pesa **32 670 
 
 ### Activación en Los senderos y Vida libre
 
-Esta rama aporta el WebP, la entrada de arte y sus pruebas. El [parche de integración](sotobosque-parque.patch) se probó en una copia del [PR de código n.º 5 en ecac6d4](https://github.com/psforestal-rgb/BTMM_DantaGame1/commit/ecac6d480ccb8f9c51f9d70e2967e8a286f6cba7). El parche incluye una prueba del motor y queda fuera de los scripts del juego. Para integrarlo, comprobar antes con `git apply --check`, actualizar las versiones de los scripts modificados y regenerar la portada con `npm run build`.
+El [commit e52c344 del PR n.º 5](https://github.com/psforestal-rgb/BTMM_DantaGame1/commit/e52c34441721ca93c960c9bc1479d53fdcc7241b) ya integró el sotobosque. Su parche se conserva como referencia histórica.
+
+Esta rama aporta el WebP, la entrada de arte y sus pruebas. El [parche de integración](sotobosque-parque.patch) se probó en una copia del [PR de código n.º 5 en ecac6d4](https://github.com/psforestal-rgb/BTMM_DantaGame1/commit/ecac6d480ccb8f9c51f9d70e2967e8a286f6cba7). El parche incluye una prueba del motor y queda fuera de los scripts del juego.
 
 1. Pedir la pieza al entrar en el parque. Respetar `anticipar:false` en el anticipo de escena para evitar su descarga durante El despertar. Si la imagen falta, queda el terreno anterior.
 2. Componer la franja en las teselas de `suelo` (z 60, profundidad 1) después del pasto y antes de la penumbra. Situar el origen horizontal en `rect.x` y la fila 60 al inicio del pasto. Con `k = rect.w / 1536`, el extremo superior queda en `y - 60 * k`. Un solo patrón `repeat-x` conserva la ubicación al girar y abrir el mapa. Se omiten las teselas ajenas a la franja.
