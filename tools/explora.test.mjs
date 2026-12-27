@@ -844,8 +844,26 @@ test('Las piezas del recorrido entran en su lugar al registrarse y lo provisiona
   assert.ok(patrones.includes('senderoTierra')&&patrones.includes('lastreProvidencia'),patrones.join());
   assert.ok(dibujados.includes('estacionamientoParque'));
   const v=lienzo();capasProvisionales.interamericana(v);
-  const tiras=v.llamadas.filter(l=>l[0]==='drawImage');assert.ok(tiras.length>=2&&tiras.every(l=>l[1].k==='interamericanaTramo'));
-  assert.ok(tiras[0][2]<=0&&tiras.at(-1)[2]+tiras.at(-1)[4]>=W,'el tramo cubre el ancho');
+  const patronVia=v.llamadas.filter(l=>l[0]==='createPattern');
+  assert.equal(patronVia.length,1);assert.equal(patronVia[0][1].k,'interamericanaTramo');
+  assert.equal(patronVia[0][2],'repeat-x');
+  const [a,b]=terreno().interamericana.map(Y),escala=(b-a)/128;
+  assert.deepEqual(v.llamadas.find(l=>l[0]==='translate').slice(1),[0,a]);
+  assert.deepEqual(v.llamadas.find(l=>l[0]==='scale').slice(1),[escala,escala]);
+  assert.deepEqual(v.llamadas.filter(l=>l[0]==='fillRect'),[['fillRect',0,0,W/escala,128]],'una sola franja cubre la vía completa');
+  for(const k of ['pastoParque','senderoTierra','interamericanaTramo','lastreProvidencia'])assert.ok(terreno().piezas.includes(k),k);
+  usar.add('pastoParque');
+  const suelo={inicio:.294*H,y:.245*H,tema:terreno().paleta,colores:terreno().colores};
+  const pasto=lienzo(),crear=pasto.createPattern;
+  pasto.createPattern=(img,modo)=>{crear(img,modo);return {}};
+  capasProvisionales.suelo(pasto,suelo);
+  const capas=pasto.llamadas.filter(l=>l[0]==='fillRect');
+  assert.equal(capas.length,3,'degradado, pasto y penumbra');
+  assert.deepEqual(capas[1],capas[0]);assert.deepEqual(capas[2],capas[0]);
+  assert.ok(pasto.llamadas.some(l=>l[0]==='createPattern'&&l[1].k==='pastoParque'&&l[2]==='repeat'));
+  usar.delete('pastoParque');
+  const sinPasto=lienzo();capasProvisionales.suelo(sinPasto,suelo);
+  assert.deepEqual(sinPasto.llamadas.filter(l=>l[0]==='fillRect'),capas.slice(0,2),'sin textura conserva la luz del suelo');
   for(const k of ['save','restore','translate','scale','rotate','beginPath','ellipse','fill','stroke','drawImage','fillRect','moveTo','lineTo','closePath'])ctx[k]=()=>{};
   vehiculoCamino={dir:1,y:60,tipo:1};estado.x=terreno().providencia[0];centrarCamara();pintarVehiculoCamino();assert.ok(dibujados.includes('vehiculoFrente2'));
   const quien=visitantes[0];estado.x=quien.x;estado.y=quien.y;centrarCamara();quien.estado='foto';pintarVisitante(quien);quien.estado='ofrece';pintarVisitante(quien);
@@ -1225,4 +1243,14 @@ test('Las imágenes del microjuego se piden al abrirlo, la lupa de la orquídea 
   bosque.volverAlJardin();assert.ok(!bosque.pedidas.includes(bosqueEscondido.detalle));
   for(const k of PLANTAS)bosque.hallar(k);bosque.seguir();
   assert.deepEqual(bosque.pedidas,[]);assert.ok(bajo.every(k=>!recursos.retenida(k)))`)
+});
+test('Ninguna planta del claro tapa el estacionamiento, en vertical ni en horizontal',()=>{
+ for(const [w,h] of [[320,568],[390,844],[844,390],[873,393],[1363,936]])mundo(w,h).run(`
+  iniciar(indiceRuta('parque'),true);estado.x=80;estado.y=60;centrarCamara();
+  const [a0,b0,c0,d0]=terreno().claro.parqueo,P=[X(a0),Y(c0),X(b0)-X(a0),Y(d0)-Y(c0)];
+  const cruzan=(p,q)=>p[0]<q[0]+q[2]&&q[0]<p[0]+p[2]&&p[1]<q[1]+q[3]&&q[1]<p[1]+p[3];
+  for(const o of objetos().filter(o=>esVegetal(o.k)||['flor','otra','mata'].includes(o.id))){
+   const caja=[(o.cx??o.x)-o.w/2,o.y-o.h,o.w,o.h];
+   assert.ok(!cruzan(caja,P),o.id+' sobre el estacionamiento en ${w} × ${h}')
+  }`)
 });

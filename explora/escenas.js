@@ -108,9 +108,11 @@ const escenas={
   colores:{sombra:'#143e32',bosque:'#347b7a',bruma:'#8dbdcf',follaje:'#b4c750',acento:'#eaa449',lejos:'#619ca5',borde:'#947b40',
    penumbra:{desde:36,hasta:20,alfa:.16}},
   // Piezas del registro que pide la escena aunque su entrada no nombre el capítulo (ver recursos.clavesDe).
-  // Mientras no estén registradas o si falla la carga, el bosque y el árbol de referencia usan oak1 y oak2, y el
-  // quetzal su propia rama.
-  piezas:['robleJoven','robleAdulto','robleVeterano','aguacatillo'],
+  // Mientras no estén registradas o si falla la carga, el bosque y el árbol de referencia usan oak1 y oak2, el
+  // quetzal su propia rama y el suelo, los caminos y la Interamericana sus dibujos provisionales. Las cuatro
+  // texturas del terreno se piden una sola vez para Vida libre y Los senderos.
+  piezas:['robleJoven','robleAdulto','robleVeterano','aguacatillo',
+   'pastoParque','senderoTierra','lastreProvidencia','interamericanaTramo'],
   // Al volver al roble veterano en Vida libre se abre El jardín del roble con sus cuatro epífitas.
   bajoDemanda:[...bosqueEscondido.plantas.map(p=>p[0]),bosqueEscondido.detalle],
   interamericana:[2,8],limiteDanta:10.5,

@@ -175,7 +175,13 @@ function interamericana(g){
  const [a,b]=terreno().interamericana.map(Y),m=(a+b)/2;
  // Con arte: un tramo horizontal que se repite, escalado al alto de la vía (sección 14 del contrato).
  const tramo=recursos.imagen('interamericanaTramo');
- if(tramo){const e=recursos.entrada('interamericanaTramo'),w=(b-a)*e.ancho/e.alto;for(let x=0;x<W;x+=w)g.drawImage(tramo,x,a,w,b-a);return}
+ if(tramo){
+  // Una sola pasada para que no asome el pasto entre dos tramos a escala fraccionaria.
+  const e=recursos.entrada('interamericanaTramo'),escala=(b-a)/e.alto;
+  g.save();g.translate(0,a);g.scale(escala,escala);
+  g.fillStyle=g.createPattern(tramo,'repeat-x');g.fillRect(0,0,W/escala,e.alto);
+  g.restore();return
+ }
  g.fillStyle='#817d86';g.fillRect(0,a,W,b-a);g.fillStyle='#dedbbd';
  for(let y of [a,b]){g.fillRect(0,y-S*2,W,4*S);linea(g,0,y+(m-y)*.25,W,y+(m-y)*.25,'#ffffec',1.9*S)}
  g.setLineDash([14*S,13*S]);linea(g,0,m,W,m,'#ffdf7a',2.7*S);g.setLineDash([])

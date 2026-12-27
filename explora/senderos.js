@@ -50,8 +50,9 @@ const creditos={
 // tres zonas de juego de alto (escena 'parque'). Las mismas piezas sirven en Aventura (capítulo 2) y en Vida libre,
 // así que el mismo árbol, la cabaña o la curva del sendero quedan en el mismo sitio en los dos modos.
 // Oeste a este: robledal (0 a 30), senderos (30 a 71), claro del puesto (71 a 88) y camino a Providencia (88,4 a 92).
+// La segunda dalia crece al oeste del estacionamiento (abscisas 76 a 87,5): en (84, 54) tapaba un espacio y un vehículo.
 const lugaresParque=[
- ['casa','cabin',79,17,112,'guarda'],['flor','dalia',71,44,98,'dalia'],['otra','dalia2',84,54,87,'colibri'],
+ ['casa','cabin',79,17,112,'guarda'],['flor','dalia',71,44,98,'dalia'],['otra','dalia2',74,60,87,'colibri'],
  ['pizote','coati',76,72,54,'pizote'],['mata','hojas',86,78,64],
  ['macolla','bambu',49,46,78,'bambu'],['baya','bayas',59,88,68,'frutos'],['helecho','fern1',38,90,50],['arbusto','arbusto',64,48,58],
  ['hoja','hoja',23,48,55,'roble'],['arbol','robleVeterano',12,30,180,'roble'],['ave','quetzal',19,15,46,'quetzal'],

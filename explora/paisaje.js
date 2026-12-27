@@ -235,6 +235,11 @@ const capasProvisionales={
  // Relleno del suelo para mundos más altos que la pantalla: cubre lo que deja ver la cámara al bajar.
  suelo(g,e){
   const y=e.inicio*1.1-e.y*.1;g.fillStyle=degradado(g,y,H,e.tema[3],e.tema[4],e.tema[5]);g.fillRect(0,y,W,H-y);
+  // Textura en coordenadas del terreno. Conserva el degradado y recibe la penumbra.
+  const pasto=g!==lienzoNulo&&patron(g,'pastoParque');
+  if(pasto){
+   g.save();g.globalAlpha*=.60;g.fillStyle=pasto;g.fillRect(0,y,W,H-y);g.restore()
+  }
   // Penumbra bajo el robledal: crece sin saltos de un ambiente al otro y queda debajo de los senderos.
   const p=e.colores?.penumbra;
   if(p){
