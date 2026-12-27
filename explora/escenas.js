@@ -112,7 +112,8 @@ const escenas={
   // quetzal su propia rama y el suelo, los caminos y la Interamericana sus dibujos provisionales. Las cuatro
   // texturas del terreno se piden una sola vez para Vida libre y Los senderos.
   piezas:['robleJoven','robleAdulto','robleVeterano','aguacatillo',
-   'pastoParque','senderoTierra','lastreProvidencia','interamericanaTramo'],
+   'pastoParque','senderoTierra','lastreProvidencia','interamericanaTramo',
+   'visitanteCamara','visitanteComida','visitanteSaluda','iconoFoto','comidaVisitante'],
   // Al volver al roble veterano en Vida libre se abre El jardín del roble con sus cuatro epífitas.
   bajoDemanda:[...bosqueEscondido.plantas.map(p=>p[0]),bosqueEscondido.detalle],
   interamericana:[2,8],limiteDanta:10.5,

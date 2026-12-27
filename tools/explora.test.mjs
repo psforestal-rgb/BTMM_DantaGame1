@@ -1188,6 +1188,47 @@ test('Si falta una pieza o falla su carga el microjuego usa el respaldo y el cap
   const J=bosque.disposicionJardin(360,320);assert.equal(J.plantas.length,4);
   for(const k of PLANTAS)bosque.hallar(k);assert.ok(bosque.seguir());assert.equal(preguntas,2)`)
 });
+test('El premio y el álbum comparten la descarga y sueltan la insignia tras copiarla',async()=>{
+ const env=mundo(390,844);
+ await env.run(`(async()=>{
+  const k='insigniaGuardianRobles',pedidos=[],copias=[];
+  recursosArte[k]={src:'arte/insignias/guardian-de-los-robles.webp',ancho:256,alto:256,ancla:[.5,.5],version:1,capitulos:[]};
+  globalThis.Image=class{set src(url){pedidos.push(url);this.onload()}};
+  const crear=d=>({style:{},isConnected:true,getContext:()=>({setTransform(){},clearRect(){},beginPath(){},arc(){},fill(){},stroke(){},
+   translate(){},drawImage(img,sx,sy,sw,sh,x,y,w,h){copias.push([d,w,h])}})});
+  arte=()=>{};
+  assert.ok(!recursos.clavesDe('portada').has(k)&&!recursos.clavesDe('parque').has(k));
+  const abrir=d=>bosque.pintarInsignia(crear(d),'guardianRobles',d);
+  const premio=abrir(64),album=abrir(44);
+  assert.ok(recursos.retenida(k));
+  await Promise.all([premio,album]);
+  assert.equal(pedidos.length,1);assert.deepEqual(copias,[[64,64,64],[44,44,44]]);
+  assert.ok(!recursos.retenida(k)&&!recursos.imagen(k));
+  const cv=crear(64);const pendiente=bosque.pintarInsignia(cv,'guardianRobles',64);
+  cv.isConnected=false;await pendiente;
+  assert.equal(copias.length,2);assert.ok(!recursos.retenida(k));
+  globalThis.Image=class{set src(url){this.onerror()}};globalThis.console={warn(){}};
+  await abrir(44);assert.equal(copias.length,2);assert.ok(!recursos.retenida(k))
+ })()`)
+});
+test('El parque reserva las acciones de foto y merienda aun en reposo y con movimiento reducido',()=>{
+ mundo(390,844).run(`
+  iniciar(R('parque'),true);
+  for(const k of ['visitanteCamara','visitanteComida','visitanteSaluda','iconoFoto','comidaVisitante'])assert.ok(terreno().piezas.includes(k),k);
+  const v=visitantes[0],vistas=[];estado.x=v.x;estado.y=v.y;centrarCamara();
+  sombra=()=>{};recursos.imagen=()=>({});arte=(g,k,x,y,h,f,r,e)=>vistas.push([k,e,f]);
+  v.pausa=1;v.mirada=-1;datos.reducir=true;
+  for(const estadoVisita of ['camina','acerca','retrocede','foto','ofrece']){
+   v.estado=estadoVisita;vistas.length=0;pintarVisitante(v);
+   const pose=['foto','ofrece'].includes(estadoVisita)?estadoVisita:'reposo';
+   assert.deepEqual(vistas[0],[v.figura,pose,true]);
+   if(pose==='foto')assert.equal(vistas[1][0],'iconoFoto');
+   if(pose==='ofrece')assert.equal(vistas[1][0],'comidaVisitante')
+  }
+  datos.reducir=false;v.pausa=v.cerca=0;v.mirada=1;v.estado='camina';vistas.length=0;
+  pintarVisitante(v);assert.deepEqual(vistas[0],[v.figura,'camina',false])
+ `)
+});
 test('La insignia Guardián de los robles se otorga una sola vez y Vida libre no la regala',()=>{
  mundo(390,844).run(fixturaBosque+`
   const libres=datos.album.length;

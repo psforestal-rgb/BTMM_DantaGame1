@@ -356,13 +356,22 @@ const bosque=(()=>{
   vista.dibujar()
  }
  // Insignia: el WebP insigniaGuardianRobles cuando exista; mientras tanto, una bellota en un círculo de la paleta C.
- function pintarInsignia(cv,id,D){
+ async function pintarInsignia(cv,id,D){
   const g=lienzo(cv,D,D),k='insigniaGuardianRobles';
   if(id==='guardianRobles'&&recursos.imagen(k)){g.translate(D/2,D/2);recursos.dibujar(g,k,D,0,true);return}
   g.fillStyle=ACENTO;g.beginPath();g.arc(D/2,D/2,D/2-1,0,TAU);g.fill();
   g.fillStyle='#347b7a';g.beginPath();g.arc(D/2,D/2,D/2-6,0,TAU);g.fill();
   g.strokeStyle=TINTA;g.lineWidth=2;g.beginPath();g.arc(D/2,D/2,D/2-1,0,TAU);g.stroke();
-  arte(g,'bellota',D/2,D*.8,D*.6)
+  arte(g,'bellota',D/2,D*.8,D*.6);
+  // El premio y el álbum usan el mismo lienzo estático. Al terminar la copia
+  // se puede liberar el WebP, incluso si se cerró la vista mientras cargaba.
+  if(id!=='guardianRobles'||!recursos.entrada(k))return;
+  try{
+   const [img]=await recursos.pedir([k]);
+   if(!img||cv.isConnected===false)return;
+   const destino=lienzo(cv,D,D);
+   destino.translate(D/2,D/2);recursos.dibujar(destino,k,D,0,true)
+  }finally{recursos.soltar([k])}
  }
  function abrir2(titulo,volver){abrir(titulo,volver,'bosque')}
  const api={

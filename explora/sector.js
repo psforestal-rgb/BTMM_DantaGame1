@@ -322,8 +322,10 @@ function pintarVisitante(v){
  if(x<-h||x>W+h)return;
  sombra(ctx,x,y,h*.3,.6);
  // Estado de la hoja de fotogramas: reposo cuando espera o mira a la danta sin moverse.
- const quieto=v.pausa>0||(v.estado==='camina'&&v.cerca>0)||(v.estado==='acerca'&&!v.vel);
- arte(ctx,v.figura,x,y,h,v.mirada<0,0,quieto?'reposo':v.estado==='acerca'?'camina':v.estado);
+ const accion=v.estado==='foto'||v.estado==='ofrece';
+ const quieto=!accion&&(datos.reducir||v.pausa>0||(v.estado==='camina'&&v.cerca>0)||(v.estado==='acerca'&&!v.vel));
+ const pose=quieto?'reposo':v.estado==='acerca'?'camina':v.estado;
+ arte(ctx,v.figura,x,y,h,v.mirada<0,0,pose);
  if(v.estado==='foto'){
   // La foto se indica con un ícono, sin destello.
   const cx=x,cy=y-h*1.12;
