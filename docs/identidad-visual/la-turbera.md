@@ -1,5 +1,7 @@
 # La turbera · Capítulo 4
 
+**Actualización.** El [PR de código en 6bdace0](https://github.com/psforestal-rgb/BTMM_DantaGame1/commit/6bdace019061d47121164b76a1d56955fa4d5d2a) ya incorpora el paisaje. El parche de composición de esta página queda como referencia histórica. Para la entrega actual usá [Detectives del barro](detectives-del-barro.md), con las nueve piezas que completan la actividad, el ajuste de la charca y el presupuesto de las 22 imágenes.
+
 [![Ilustración del humedal y simulación de la danta entre dos aguas. La laguna oscura queda junto al musgo. El claro de barro se distingue de la charca de baño.](muestras/la-turbera.webp)](muestras/la-turbera.webp)
 
 La escena se abre entre el bosque nublado y el páramo. Las laderas azuladas y el dosel bajo dejan ver los reflejos de la tarde. El musgo forma cojines pequeños, la puya lleva las flores azules por encima de la roseta y el barro tiene un centro limpio para superponer los rastros de **Detectives del barro**. La paleta es [Explorador naturalista](README.md#paleta-explorador-naturalista).
@@ -21,7 +23,7 @@ El PR de arte agrega los WebP, el registro en [escenas.js](../../explora/escenas
 
 Las posiciones son porcentajes de la zona de juego y S es la escala que calcula el motor al cambiar la pantalla. La vegetación de la orilla y los elementos del primer plano reutilizan las cinco plantas. En el humedal no hay visitantes, senderos ni pasarelas. En Vida libre se conservan los mismos puntos de referencia. La conexión continua con los demás sectores y la actividad de las huellas corresponden al desarrollo de la partida.
 
-## Registro y presupuesto
+## Registro y presupuesto de la primera entrega
 
 Las 13 piezas están en [explora/arte/cap4-turbera](../../explora/arte/cap4-turbera/). Todas son estáticas, con `version:1`, `capitulos:[]` y `anticipar:false`. Al entrar en la escena el parche pide cinco imágenes por sus capas y ocho por la lista de piezas. Cada planta se dibuja desde la misma imagen aunque se repita. La capa de cielo y la textura del suelo son opacas. Las once piezas restantes tienen transparencia.
 
@@ -33,7 +35,7 @@ Las 13 piezas están en [explora/arte/cap4-turbera](../../explora/arte/cap4-turb
 | [arboledaTurbera](../../explora/arte/cap4-turbera/arboleda-turbera.webp) | 1100 × 200 | Horizonte en la fila 161 | 67 904 |
 | [sueloTurbera](../../explora/arte/cap4-turbera/suelo-turbera.webp) | 512 × 512 | Repetición en ambos ejes | 27 504 |
 | [lagunaTurbera](../../explora/arte/cap4-turbera/laguna-turbera.webp) | 716 × 208 | Ancla [0.5, 0.56] | 53 016 |
-| [charcaTurbera](../../explora/arte/cap4-turbera/charca-turbera.webp) | 404 × 178 | Ancla [0.53, 0.52] | 25 050 |
+| [charcaTurbera](../../explora/arte/cap4-turbera/charca-turbera.webp) | 404 × 178 | Ancla [0.55, 0.616] · Agua [223, 94, 135, 53] | 25 050 |
 | [barroTurbera](../../explora/arte/cap4-turbera/barro-turbera.webp) | 480 × 190 | Ancla [0.5, 0.5] | 30 244 |
 | [cojinTurbera](../../explora/arte/cap4-turbera/cojin-turbera.webp) | 280 × 148 | Ancla [0.5, 0.935] | 20 942 |
 | [puyaTurbera](../../explora/arte/cap4-turbera/puya-turbera.webp) | 178 × 384 | Ancla [0.54, 0.935] | 26 024 |
@@ -50,9 +52,9 @@ Las anclas y el foco están expresados como fracciones [x, y] desde la esquina s
 | Arte del parque, por separado | 787 148 bytes · 768,70 KB | 800 KB |
 | Carga inicial estimada con ambas ramas y el parche | 814 259 bytes · 795,17 KB | 900 KB |
 
-Quedan **127 252 bytes, equivalentes a 124,27 KB**, para las huellas, los animales y la insignia «Detective de fauna». Las ilustraciones que se pidan al abrir el microjuego también cuentan en ese límite. La memoria RGBA se refiere a las imágenes decodificadas. La memoria total del navegador incluye además los lienzos, la interfaz y otros recursos.
+La primera entrega dejó 127 252 bytes disponibles. Las huellas, los animales y la insignia «Detective de fauna» ocupan 114 498 bytes. Quedan **12 754 bytes**. Las ilustraciones que se pidan al abrir el microjuego también cuentan en ese límite. La memoria RGBA se refiere a las imágenes decodificadas. La memoria total del navegador incluye además los lienzos, la interfaz y otros recursos.
 
-## Cómo reproducir la composición
+## Cómo se preparó la primera composición
 
 El [parche](arte-turbera.patch) se preparó sobre [261aa35 del PR de código](https://github.com/psforestal-rgb/BTMM_DantaGame1/commit/261aa35728c8e4617eff459a8e9b0b7bf32216e3). Antes de aplicarlo, revisar los cambios posteriores en el capítulo y conservar los que ya estén implementados. Si la escena ya usa las piezas, comparar el resultado con la lámina y tomar solo los ajustes pendientes.
 
@@ -61,7 +63,7 @@ El [parche](arte-turbera.patch) se preparó sobre [261aa35 del PR de código](ht
 - En `explora/juego.js` la detección del toque usa el centro visible de la charca. Su centro se proyecta 9 S encima del punto de llegada, para contener tanto los pies como el anillo que asciende al entrar. La forma irregular del borde ilustrado aproxima la elipse de interacción. Se reutilizan `nivelCharca()`, el sonido del agua y la sacudida de salida. Se añaden cero poses y cero sonidos.
 - Las dos pruebas nuevas de `tools/explora.test.mjs` verifican la carga localizada, la separación de las zonas de agua, los toques y la sustitución de una sola planta. En `tools/arte.test.mjs` la prueba con imágenes ficticias separa las capas reales de ambas escenas antes de calcular los casos de exceso de peso. Los límites y las aserciones de presupuesto se mantienen.
 
-En una copia de trabajo de la rama de código que tenga disponible la referencia remota de arte se puede comprobar la aplicación así.
+Estos comandos solo sirven para reproducir la composición en la base histórica 261aa35. Evitá volver a aplicar este parche sobre 6bdace0 o sus sucesores.
 
 ```sh
 git fetch origin arte/identidad-visual
@@ -74,7 +76,7 @@ npm test
 
 La entrega de código debe conservar los cambios posteriores del PR #5, actualizar las versiones de los scripts modificados y regenerar la entrada según la convención del proyecto. Los WebP y las entradas de `recursosArte` permanecen en el PR #4.
 
-## Controles realizados
+## Controles de la primera entrega
 
 - Pasaron 89 pruebas en arte, 93 al combinar con desarrollo y 125 al combinar con el PR #5 sin el parche. Con el parche pasaron 104 pruebas en la copia del PR #5 y 127 al combinar ambas ramas. Todas las combinaciones se hicieron fuera de las ramas remotas.
 - Se decodificaron los 13 archivos. Se revisaron las dimensiones, la transparencia en el borde de los recortes, el apoyo de las cinco plantas y la concordancia del canal alfa en las uniones de las bandas. La compresión con pérdida admite ligeras diferencias de color.
@@ -83,4 +85,4 @@ La entrega de código debe conservar los cambios posteriores del PR #5, actualiz
 
 ## Referencias del ambiente
 
-El [estudio de Salsipuedes y Cerro Asunción publicado por la UNED](https://doi.org/10.22458/urj.v10i1.2030) orientó la transición desde el musgo de la zona anegada hacia puyas, helechos, chusqueas y arbustos. La [guía de plantas comunes de humedales del Área de Conservación La Amistad Pacífico, ficha de Puya dasylirioides](https://www.sinac.go.cr/ES/docu/Inventario%20Nacional%20Humedales/GU%C3%8DA%20de%20plantas%20comunes%20de%20humedales%20del%20Area%20de%20Conservacion%20La%20Amistad%20Pacifico.pdf#page=36) sirvió para la roseta, la inflorescencia erecta y los pétalos azules. La disposición de las dos aguas responde a los objetivos del juego. Las formas de las huellas requieren fuentes de rastros de fauna propias.
+El [estudio de Salsipuedes y Cerro Asunción publicado por la UNED](https://doi.org/10.22458/urj.v10i1.2030) orientó la transición desde el musgo de la zona anegada hacia puyas, helechos, chusqueas y arbustos. La [guía de plantas comunes de humedales del Área de Conservación La Amistad Pacífico, ficha de Puya dasylirioides](https://www.sinac.go.cr/ES/docu/Inventario%20Nacional%20Humedales/GU%C3%8DA%20de%20plantas%20comunes%20de%20humedales%20del%20Area%20de%20Conservacion%20La%20Amistad%20Pacifico.pdf#page=36) sirvió para la roseta, la inflorescencia erecta y los pétalos azules. La disposición de las dos aguas responde a los objetivos del juego. Las fuentes de las huellas están en [Detectives del barro](detectives-del-barro.md).

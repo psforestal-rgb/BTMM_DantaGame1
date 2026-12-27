@@ -2,7 +2,7 @@
 
 La paleta elegida para los siete capítulos y Vida libre es [C · Explorador naturalista](#paleta-explorador-naturalista). La [muestra original de El despertar](muestras/c-naturalista.webp) sirve de referencia para las nuevas ilustraciones.
 
-[La turbera · Capítulo 4](la-turbera.md) reúne la ilustración del humedal, las trece piezas y el parche de composición para probar el paisaje en horizontal y vertical.
+[La turbera · Capítulo 4](la-turbera.md) reúne las trece piezas del humedal. [Detectives del barro](detectives-del-barro.md) agrega cuatro animales, sus huellas y la insignia **Detective de fauna**. El conjunto ocupa 487,54 de los 500 KB del capítulo.
 
 ## Los siete escenarios forman una sola matriz de paisaje
 

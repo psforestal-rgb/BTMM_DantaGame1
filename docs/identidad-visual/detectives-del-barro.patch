@@ -1,0 +1,170 @@
+diff --git a/explora/barro.js b/explora/barro.js
+index 414f3fb..c59e89a 100644
+--- a/explora/barro.js
++++ b/explora/barro.js
+@@ -77,7 +77,7 @@ const barro=(()=>{
+    for(let i=0;i<4;i++)oval(g,-.075+i*.05,-.39,.026,.04,'#5c4430');
+    return [[0,-.34,.16],[0,.3,.16]]
+   },
+-  // Cabro de monte, pata trasera: dos pezuñas delgadas en punta. Esquema simulado (forma pendiente de verificar).
++  // Cabro de monte, pata trasera: dos pezuñas delgadas en punta. El esquema sirve de respaldo al WebP.
+   cabro(g){
+    for(const s of [-1,1]){
+     g.save();g.translate(s*.085,0);g.scale(s,1);
+@@ -91,7 +91,12 @@ const barro=(()=>{
+  function dibujarHuella(g,k,x,y,L){
+   const clave=claveHuella(k);
+   g.save();g.translate(x,y);
+-  if(recursos.imagen(clave)){recursos.dibujar(g,clave,L,0,true);g.restore();return {real:true,puntos:[]}}
++  if(recursos.imagen(clave)){
++   recursos.dibujar(g,clave,L,0,true);g.restore();
++   // Los anillos siguen las marcas de esta ilustración aunque cambie el tamaño de pantalla.
++   const pistas=recursos.entrada(clave)?.pistas||[];
++   return {real:true,puntos:pistas.map(([u,v,r])=>[x+u*L,y+v*L,r*L])}
++  }
+   g.scale(L,L);g.lineJoin=g.lineCap='round';
+   const puntos=esquemas[k](g);g.restore();
+   return {real:false,puntos:puntos.map(([u,v,r])=>[x+u*L,y+v*L,r*L])}
+@@ -120,8 +125,12 @@ const barro=(()=>{
+
+  /* Dibujos provisionales de los animales, de perfil y mirando a la derecha, con los pies en (x, y) y alto h. La danta
+     usa su dibujo del atlas. Con el WebP (animalDanta, animalCoyote…) se usa el archivo con su ancla. */
+- function dibujarAnimal(g,k,x,y,h){
++ function dibujarAnimal(g,k,x,y,h,maximo=Infinity){
+   const clave=claveAnimal(k);
++  if(Number.isFinite(maximo)){
++   const razon=recursos.proporcion(clave)??({danta:atlas.danto[2]/atlas.danto[3],coyote:1.63,conejo:.88,cabro:1.21}[k]);
++   h=Math.min(h,maximo/razon)
++  }
+   if(recursos.imagen(clave)){g.save();g.translate(x,y);recursos.dibujar(g,clave,h,0,true);g.restore();return true}
+   if(k==='danta'){arte(g,'danto',x,y,h);return false}
+   g.save();g.translate(x,y);g.scale(h,h);g.lineJoin=g.lineCap='round';
+@@ -296,10 +305,12 @@ const barro=(()=>{
+    for(const k of m.opciones){
+     const [cw,ch]=vertical()?[104,78]:[92,66],g=lienzo(dibujos[k],cw,ch);
+     g.fillStyle='#e8f1d9';g.fillRect(0,0,cw,ch);
+-    dibujarAnimal(g,k,cw*(datos.peques?.4:.5),ch*.94,ch*.82);
++    // Reservar el ancho de la pista para que se vean las orejas y el hocico de cada animal.
++    const r=ch*.205,ancho=datos.peques?cw-2*r-5:cw;
++    dibujarAnimal(g,k,ancho/2,ch*.94,ch*.82,ancho-5);
+     // Peques: la huella de cada animal en miniatura, para comparar formas sin leer.
+     if(datos.peques){
+-     const r=ch*.26;g.fillStyle='#8c6c4b';g.beginPath();g.arc(cw-r-3,r+3,r,0,TAU);g.fill();
++     g.fillStyle='#b88152';g.beginPath();g.arc(cw-r-3,r+3,r,0,TAU);g.fill();
+      dibujarHuella(g,k,cw-r-3,r+3,r*1.6)
+     }
+    }
+@@ -316,7 +327,7 @@ const barro=(()=>{
+   const lado=nodo('div','lado','',raiz);
+   const t=nodo('p','meta','',lado);nodo('b','',a.nombre+' ',t);nodo('i','',a.cientifico,t);
+   nodo('p','leccion',a.dato,lado);
+-  nodo('p','meta','Huella de la pata '+a.pie+' · '+a.medida+'.'+(a.forma==='pendiente'?' Dibujo provisional de la huella.':''),lado);
++  nodo('p','meta',(a.etiqueta||'Huella de la pata '+a.pie)+' · '+a.medida+'.'+(a.forma==='pendiente'?' Dibujo provisional de la huella.':''),lado);
+   const sigue=boton(ultimo?'Ver mi insignia':'Otra huella',siguiente,'principal',lado,'play');
+   setTimeout(()=>sigue.focus?.(),0);
+   salida(raiz);
+@@ -326,7 +337,7 @@ const barro=(()=>{
+    // La huella a la izquierda y el animal a su lado, apoyado en el mismo barro.
+    dibujarHuella(g,a.id,ancho*.27,h*.5,Math.min(ancho*.4,h*.78));
+    g.fillStyle='#e8f1d9cc';g.beginPath();g.ellipse(ancho*.72,h*.9,ancho*.24,h*.06,0,0,TAU);g.fill();
+-   dibujarAnimal(g,a.id,ancho*.72,h*.9,h*.8)
++   dibujarAnimal(g,a.id,ancho*.72,h*.9,h*.8,ancho*.49)
+   }};
+   vista.dibujar()
+  }
+@@ -350,7 +361,7 @@ const barro=(()=>{
+   vista={dibujar(){
+    for(const k of m.resueltas){
+     const [cw,ch]=[92,66],g=lienzo(dibujos[k],cw,ch);fondoBarro(g,cw,ch);
+-    dibujarHuella(g,k,cw*.25,ch*.5,ch*.7);dibujarAnimal(g,k,cw*.68,ch*.94,ch*.72)
++    dibujarHuella(g,k,cw*.25,ch*.5,ch*.62);dibujarAnimal(g,k,cw*.735,ch*.94,ch*.72,cw*.49)
+    }
+   }};
+   vista.dibujar()
+diff --git a/explora/senderos.js b/explora/senderos.js
+index 1300416..6bb11bd 100644
+--- a/explora/senderos.js
++++ b/explora/senderos.js
+@@ -182,7 +182,8 @@ const fuentesFauna={
+  mncrParamos:['Museo Nacional de Costa Rica. Biodiversidad en Páramos de Talamanca: Mamíferos (página institucional, leída el 27 de diciembre de 2026).','https://www.museocostarica.go.cr/nuestro-trabajo/investigaciones/historia-natural/paramos-de-talamanca/mamiferos/'],
+  lira2005:['Lira Torres, I., Naranjo Piñera, E. J. y Reyes Chargoy, M. Á. (2005). Ampliación del área de distribución de Tapirus bairdii en Oaxaca, México. Acta Zoológica Mexicana 21(1): 107-110. Cita la guía de huellas de Aranda (2000).','https://www.scielo.org.mx/j/azm/a/K4FLfnJJjJZLHjs5bsmDkjj/'],
+  nps2021:['Chestnut, T., Moskowitz, D. y otros (2021). Carnivore Tracking in Washington\'s National Parks. National Park Service, Mount Rainier National Park.','https://www.nps.gov/mora/planyourvisit/upload/Carnivore-Tracks-12-20-21_508.pdf'],
+- aranda2012:['Aranda Sánchez, J. M. (2012). Manual para el rastreo de mamíferos silvestres de México. CONABIO, México, D. F. Cuentas de Sylvilagus cunicularius y S. floridanus, páginas 78 a 81.','https://www.biodiversidad.gob.mx/publicaciones/versiones_digitales/ManualRastreoMamiferosMexico.pdf'],
++ aranda2012:['Aranda Sánchez, J. M. (2012). Manual para el rastreo de mamíferos silvestres de México. CONABIO. Sylvilagus, pp. 78–81, Canis latrans, pp. 104–105, Tapirus bairdii, pp. 164–165 y Mazama temama con M. pandora, pp. 174–175.','https://www.conanp.gob.mx/Guias/ManualRastreoMamiferosMexico.pdf'],
++ mncrCabro:['Museo Nacional de Costa Rica. Huella de cabro de monte (Mazama temama), en Mamíferos de los páramos de Talamanca. La foto ilustra las dos pezuñas.','https://www.museocostarica.go.cr/wp-content/uploads/Investigaciones/historia-natural/Paramos/Datos-Biodiversidad/Mamiferos/Riqueza/Imagenes/mazama-temama.jpg'],
+  villarreal2014:['Villarreal-Espino-Barros, O. A. y otros (2014). Distribución regional del venado temazate rojo (Mazama temama) en el estado de Puebla, México. Revista Chapingo Serie Ciencias Forestales y del Ambiente 20(2): 251-260.','https://doi.org/10.5154/r.rchscfa.2013.12.046']
+ };
+ // Claves del registro para la huella y el dibujo de cada animal: huellaDanta, animalDanta, etc.
+@@ -192,25 +193,25 @@ const detectivesBarro={
+  invitacion:'¿Quién caminó por el barro? Mirá la huella y tocá al animal que la dejó.',
+  otra:'¡Hay otra huella! ¿Quién pasó por aquí?',
+  reintento:'Mirala otra vez y probá con otro animal.',
+- cierre:'¡Resolviste las tres huellas! Las huellas cuentan quién vive en la turbera.',
++ cierre:'¡Resolviste las tres huellas! Las huellas nos dan pistas de quién pasó por aquí.',
+  rondas:3,
+  animales:[
+   {id:'danta',nombre:'Danta',quien:'la danta',cientifico:'Tapirus bairdii',pie:'trasera',
+-   rasgo:'Contá los dedos: esta huella tiene tres dedos anchos y redondeados.',
+-   dato:'Así pisa con la pata de atrás: tres dedos. Con las de adelante marca cuatro. En Talamanca las cámaras trampa la ven muy seguido.',
+-   medida:'De 14 a 20 centímetros',presencia:['tenorio2021','mncrParamos'],forma:'especie',fuentesForma:['lira2005']},
++   rasgo:'Contá los tres dedos anchos. El del centro queda más adelante.',
++   dato:'La danta tiene tres dedos atrás y cuatro adelante. A veces pisa con la pata de atrás sobre la huella que dejó con la de adelante.',
++   medida:'De 14 a 20 centímetros',presencia:['tenorio2021','mncrParamos'],forma:'especie',fuentesForma:['lira2005','aranda2012']},
+   {id:'coyote',nombre:'Coyote',quien:'el coyote',cientifico:'Canis latrans',pie:'delantera',
+-   rasgo:'Fijate en las uñas: son cuatro dedos con una marquita de uña adelante.',
+-   dato:'Marca cuatro dedos y sus uñas. En los páramos de Talamanca es el carnívoro que más se detecta, sobre todo por sus excrementos. También se oyen sus aullidos.',
+-   medida:'De 5 a 8 centímetros',presencia:['mncrParamos','tenorio2021'],forma:'especie',fuentesForma:['nps2021']},
++   rasgo:'Buscá las marquitas de las uñas delante de los cuatro dedos.',
++   dato:'El coyote deja cuatro dedos. Si el barro está blandito, también se ven las uñas. En Talamanca a veces se oyen sus aullidos.',
++   medida:'De 5 a 8 centímetros',presencia:['mncrParamos','tenorio2021'],forma:'especie',fuentesForma:['nps2021','aranda2012']},
+   {id:'conejo',nombre:'Conejo de monte',quien:'el conejo de monte',cientifico:'Sylvilagus dicei',pie:'trasera',
+-   rasgo:'Mirá la forma: es larga y angosta, sin almohadillas.',
+-   dato:'Sus patas no tienen almohadillas, sino pelo duro. Vive en los páramos de Talamanca y casi siempre se nota por sus huellas y excrementos.',
++   rasgo:'Mirá qué larga y angosta es. Los dedos se juntan en un extremo.',
++   dato:'En los páramos de Talamanca se encuentran rastros del conejo de monte. Para dibujar esta huella nos guiamos por las de otros conejos.',
+    medida:'Unos 7 centímetros en conejos parecidos',presencia:['mncrParamos','tenorio2021'],forma:'genero',fuentesForma:['aranda2012']},
+   {id:'cabro',nombre:'Cabro de monte',quien:'el cabro de monte',cientifico:'Mazama temama',pie:'trasera',
+-   rasgo:'Mirá las puntas: son dos pezuñas delgadas.',
+-   dato:'Su huella es más pequeña y delgada que la del venado cola blanca. En los páramos de Talamanca se ha registrado por sus huellas.',
+-   medida:'Pendiente de medir',presencia:['mncrParamos','tenorio2021'],forma:'pendiente',fuentesForma:['villarreal2014']}
++   rasgo:'Buscá las dos pezuñas. Tienen las puntas muy juntas.',
++   dato:'El cabro de monte es un venado pequeño. Sus dos pezuñas dejan marcas lado a lado. En Talamanca también se han encontrado sus huellas.',
++   etiqueta:'Huella de pezuñas',medida:'Unos 3 centímetros en la guía de México',presencia:['mncrParamos','tenorio2021'],forma:'especie',fuentesForma:['mncrCabro','aranda2012']}
+  ],
+  insignia:'detectiveFauna'
+ };
+diff --git a/tools/explora.test.mjs b/tools/explora.test.mjs
+index 230d1a0..eeb4eb3 100644
+--- a/tools/explora.test.mjs
++++ b/tools/explora.test.mjs
+@@ -1926,3 +1926,30 @@ test('Con Reducir el movimiento la niebla de la turbera no se desplaza y la dant
+   assert.equal(grabar(0),grabar(7.3))
+  })()`)
+ });
++
++test('Los anillos del WebP siguen las pistas al cambiar el tamaño de la huella',()=>{
++ mundo(390,844).run(`(()=>{
++  const g=${grabadora()},img={},e={pistas:[[-.1,-.3,.08],[.1,-.3,.08]]};
++  recursos.imagen=k=>k==='huellaCabro'?img:null;
++  recursos.entrada=k=>k==='huellaCabro'?e:null;
++  for(const L of [50,100]){
++   recursos.dibujar=(ctx,k,h)=>{assert.equal(k,'huellaCabro');assert.equal(h,L);return true};
++   const r=barro.dibujarHuella(g,'cabro',120,90,L);
++   assert.equal(r.real,true);
++   assert.deepEqual(r.puntos,[[120-.1*L,90-.3*L,.08*L],[120+.1*L,90-.3*L,.08*L]])
++  }
++  delete e.pistas;
++  assert.deepEqual(barro.dibujarHuella(g,'cabro',120,90,100).puntos,[]);
++  const cabro=detectivesBarro.animales.find(a=>a.id==='cabro'),conejo=detectivesBarro.animales.find(a=>a.id==='conejo');
++  assert.equal(cabro.forma,'especie');assert.ok(cabro.fuentesForma.includes('mncrCabro'));assert.equal(conejo.forma,'genero')
++ })()`)
++});
++test('Los animales de Peques se dibujan dentro del ancho que deja la miniatura',()=>{
++ mundo(390,844).run(`(()=>{
++  const g=${grabadora()};recursos.imagen=()=>({});recursos.proporcion=()=>1.5;
++  let dibujos=0;
++  recursos.dibujar=(ctx,k,alto)=>{dibujos++;assert.ok(alto*1.5<=62+1e-6);return true};
++  for(const a of detectivesBarro.animales)assert.ok(barro.dibujarAnimal(g,a.id,32,60,70,62));
++  assert.equal(dibujos,4)
++ })()`)
++});

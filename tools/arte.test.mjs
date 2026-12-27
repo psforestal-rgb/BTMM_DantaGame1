@@ -375,7 +375,7 @@ const arteTurbera={
  arboledaTurbera:[1100,200,161],
  sueloTurbera:[512,512,null],
  lagunaTurbera:[716,208,[0.5,0.56]],
- charcaTurbera:[404,178,[0.53,0.52]],
+ charcaTurbera:[404,178,[0.55,0.616]],
  barroTurbera:[480,190,[0.5,0.5]],
  cojinTurbera:[280,148,[0.5,0.935]],
  puyaTurbera:[178,384,[0.54,0.935]],
@@ -417,6 +417,59 @@ test('Las piezas de La turbera se cargan una vez, sin anticiparlas ni sustituir 
   assert.equal(pedidos.filter(p=>p===e.src+'?v='+e.version).length,1,k)
  }
  assert.equal(pedidos.length,claves.length)
+});
+const piezasBarro={
+ huellaDanta:[272,272,3],animalDanta:[238,168],
+ huellaCoyote:[226,272,4],animalCoyote:[260,228],
+ huellaConejo:[136,272,2],animalConejo:[258,228],
+ huellaCabro:[224,272,2],animalCabro:[215,228],
+ insigniaDetectiveFauna:[256,256]
+};
+test('Detectives del barro conserva los apoyos, las pistas y los 500 KB de La turbera completa',()=>{
+ const {run}=cargar(),r=run('recursos'),archivos=new Set(),agua=r.entrada('charcaTurbera');
+ let peso=0,memoria=0;
+ for(const k of Object.keys({...arteTurbera,...piezasBarro})){
+  const e=r.entrada(k);assert.ok(e,k);assert.ok(!archivos.has(e.src),e.src);
+  archivos.add(e.src);
+  const ruta=join(dir,e.src);peso+=statSync(ruta).size;memoria+=e.ancho*e.alto*4;
+  if(!piezasBarro[k])continue;
+  assert.ok(e.src.startsWith('arte/cap4-turbera/'),k);
+  const [ancho,alto,n]=piezasBarro[k],b=readFileSync(ruta);
+  assert.deepEqual(dimensiones(ruta),{formato:'webp',ancho,alto},k);
+  assert.deepEqual([e.ancho,e.alto],[ancho,alto]);
+  assert.ok((b.toString('ascii',12,16)==='VP8X'&&(b[20]&16))||(b.toString('ascii',12,16)==='VP8L'&&(b[24]&16)),k);
+  assert.deepEqual([...e.ancla],[.5,k.startsWith('animal')?1:.5]);assert.ok(!e.fotogramas);
+  assert.equal(e.anticipar,false);assert.deepEqual([...e.capitulos],[]);
+  if(n){
+   assert.equal(e.pistas.length,n,k);
+   for(const [x,y,radio] of e.pistas){
+    assert.ok(radio>0&&Math.abs(x)+radio<=ancho/alto/2&&Math.abs(y)+radio<=.5,k)
+   }
+  }
+ }
+ assert.equal(archivos.size,22);
+ assert.ok(peso<=500*KB,'La turbera y su microjuego ocupan '+peso+' bytes');
+ assert.ok(memoria<=32*MB,'La turbera y su microjuego ocupan '+memoria+' bytes RGBA');
+ const [cx,cy,a,b]=agua.agua;
+ assert.ok(cx-a>0&&cy-b>0&&cx+a<agua.ancho&&cy+b<agua.alto);
+ assert.ok(Math.hypot((agua.ancho*agua.ancla[0]-cx)/a,(agua.alto*agua.ancla[1]-cy)/b)<.45);
+});
+test('El álbum y la ronda pueden compartir la insignia sin anticipar las ilustraciones de Detectives del barro',async()=>{
+ const {ctx,run}=cargar(),r=run('recursos'),claves=Object.keys(piezasBarro),pedidos=[];
+ for(const id of run('Object.keys(escenas)'))for(const k of claves){
+  assert.ok(!r.clavesDe(id).has(k)&&!r.clavesDe(id,true).has(k),id+' '+k)
+ }
+ ctx.Image=class{set src(url){pedidos.push(url);this.onload()}};
+ if(r.pedir){
+  const insignia='insigniaDetectiveFauna';
+  const [todos,[copia]]=await Promise.all([r.pedir(claves),r.pedir([insignia])]);
+  assert.ok(todos.every(Boolean));assert.equal(copia,r.imagen(insignia));r.soltar(claves);
+  assert.equal(r.imagen(insignia),copia);r.soltar([insignia]);
+  for(const k of claves)assert.equal(r.imagen(k),null,k)
+ }else for(const k of claves){
+  const [a,b]=await Promise.all([r.cargar(k),r.cargar(k)]);assert.ok(a);assert.equal(a,b)
+ }
+ assert.equal(pedidos.length,claves.length);assert.equal(new Set(pedidos).size,claves.length)
 });
 test('Los tres robles conservan su apoyo, escala y transparencia sin precarga general',()=>{
  const {run}=cargar();
