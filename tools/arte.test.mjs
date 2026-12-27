@@ -324,12 +324,29 @@ test('Los cuatro panoramas comparten 185 KB y ocupan 12 MiB en RGBA',()=>{
  assert.ok(peso<=185*KB,`Los panoramas ocupan ${peso} bytes de ${185*KB}`);
  assert.equal(memoria,12*MB)
 });
-test('El parque con los fondos, las visitas, el estacionamiento, los carros y el jardín cabe en 800 KB',()=>{
+test('El sotobosque se apoya en el pasto por la fila 60 y reutiliza un solo WebP transparente',async()=>{
+ const {ctx,run}=cargar(),rec=run('recursos'),k='sotobosqueParque',e=rec.entrada(k),pedidos=[];
+ assert.ok(e);
+ assert.deepEqual([...e.capitulos],[]);
+ assert.equal(e.anticipar,false);
+ assert.ok(!e.fotogramas);
+ assert.deepEqual([e.ancla[0],e.ancla[1]*e.alto],[0,60]);
+ const ruta=join(dir,e.src),b=readFileSync(ruta),tipo=b.toString('ascii',12,16);
+ assert.deepEqual(dimensiones(ruta),{formato:'webp',ancho:1536,alto:108});
+ assert.ok((tipo==='VP8X' && b[20]&0x10) || (tipo==='VP8L' && b[24]&0x10));
+ for(const id of run('Object.keys(escenas)'))if(id!=='parque')assert.ok(!rec.clavesDe(id).has(k),id);
+ assert.ok(!rec.clavesDe('parque',true).has(k));
+ ctx.Image=class{set src(url){pedidos.push(url);this.onload()}};
+ const [a,c]=await Promise.all([rec.cargar(k),rec.cargar(k)]);
+ assert.ok(a);assert.equal(a,c);assert.equal(await rec.cargar(k),a);
+ assert.deepEqual(pedidos,[e.src+'?v='+e.version]);
+});
+test('El parque con el sotobosque, los fondos, las visitas, el estacionamiento, los carros y el jardín cabe en 800 KB',()=>{
  const rec=cargar().run('recursos');
  // Esta rama de arte también se prueba sin el recorrido. Al combinarla con
  // la rama de código, incluimos las piezas adicionales de la escena una sola vez.
  const piezas=new Set(['robleJoven','robleAdulto','robleVeterano','aguacatillo',
-  'pastoParque','senderoTierra','lastreProvidencia','interamericanaTramo',
+  'pastoParque','sotobosqueParque','senderoTierra','lastreProvidencia','interamericanaTramo',
   'visitanteCamara','visitanteComida','visitanteSaluda','iconoFoto','comidaVisitante',
   ...piezasProvidencia,...fondosParque,
   ...Object.keys(rec.entrada('robleVeterano').epifitas),'detalleOrquideaMosca']);

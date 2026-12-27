@@ -60,6 +60,10 @@ const recursosArte={
  // las cuatro piezas juntas. El tramo de asfalto se repite solo a lo ancho.
  pastoParque:{src:'arte/parque/pasto-parque.webp',
   ancho:512,alto:512,version:1,capitulos:[]},
+ // El sotobosque se apoya en el límite del pasto por la fila 60.
+ // El parque lo pide al entrar. La sombra irregular forma parte del terreno.
+ sotobosqueParque:{src:'arte/parque/sotobosque-parque.webp',
+  ancho:1536,alto:108,ancla:[0,60/108],anticipar:false,version:1,capitulos:[]},
  senderoTierra:{src:'arte/parque/sendero-tierra.webp',
   ancho:256,alto:256,version:1,capitulos:[]},
  lastreProvidencia:{src:'arte/parque/lastre-providencia.webp',

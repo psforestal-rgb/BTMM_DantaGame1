@@ -87,9 +87,10 @@ El límite acordado es **800 KB** de arte propio del parque. Como en las pruebas
 | Con el jardín y la lupa bajo demanda | 482 304 | 471,00 | 329,00 |
 | Con el estacionamiento y las seis vistas de vehículos | 552 734 | 539,78 | 260,22 |
 | Con el cielo y la cordillera lejana | 653 274 | 637,96 | 162,04 |
-| **Con los cerros y la arboleda** | **738 686** | **721,37** | **78,63** |
+| Con los cerros y la arboleda | 738 686 | 721,37 | 78,63 |
+| **Con el sotobosque** | **771 356** | **753,28** | **46,72** |
 
-El total incluye cada archivo una sola vez. El jardín y la lupa suman 59 710 bytes. Las 29 imágenes del parque ocupan **25,01 de 32 MiB** en RGBA. El robledal usa **225 874 bytes, 220,58 de 500 KB**. Las insignias pertenecen a la interfaz común y se piden al mostrarlas.
+El total incluye cada archivo una sola vez. El jardín y la lupa suman 59 710 bytes. Las 30 imágenes del parque ocupan **25,64 de 32 MiB** en RGBA. El robledal usa **225 874 bytes, 220,58 de 500 KB**. Las insignias pertenecen a la interfaz común y se piden al mostrarlas.
 
 Los [cuatro fondos del parque](#cerros-y-dosel-de-robles) ocupan 181,59 de 185 KB. Se conserva la resolución original de los tres robles y del aguacatillo. El puesto de guardaparques pertenece al arte común.
 
@@ -103,6 +104,26 @@ La lámina original combina esta rama con el [PR de código n.º 5 en `8007b04`]
 4. Componer el terreno en las teselas estáticas y reutilizarlo en el mapa de pausa. El suelo carece de animación y sonido. Agrega cero poses y conserva el apoyo de la danta, la marcha y el ajuste de movimiento reducido.
 
 Se revisaron los bordes de los WebP tras decodificarlos y se simularon desplazamientos, giro de pantalla y consulta del mapa en Canvas con 320 × 568, 360 × 800 y 390 × 844 píxeles CSS y sus orientaciones horizontales. Al girar se mantuvieron la posición y el sentido de marcha, sin volver a solicitar las cuatro texturas. Queda por comprobar la fluidez en Android físico.
+
+## El borde del bosque
+
+Los helechos, las piedras con musgo y los arbustos bajos interrumpen la línea recta entre la hierba y los robles. Entre los grupos quedan claros para que se distingan los troncos. Las sombras de las plantas ya están pintadas en el mismo archivo.
+
+<a href="muestras/borde-del-bosque.webp"><img src="muestras/borde-del-bosque.webp" width="432" alt="Detalle ampliado del sotobosque al amanecer y vista de la danta junto al puesto en Vida libre."></a>
+
+Arriba se amplían los elementos del paisaje. Abajo se ve el lienzo de Vida libre sin controles táctiles, en una simulación con el motor y los WebP del juego. Ambas vistas son muestras externas al juego.
+
+El [sotobosque](../../explora/arte/parque/sotobosque-parque.webp) pesa **32 670 bytes, 31,90 KB**. La clave `sotobosqueParque` registra 1536 × 108 píxeles y el ancla `[0,60/108]`. Ocupa 0,63 MiB en RGBA y se cuenta como parte del suelo. Los cuatro fondos panorámicos mantienen su presupuesto independiente.
+
+### Activación en Los senderos y Vida libre
+
+Esta rama aporta el WebP, la entrada de arte y sus pruebas. El [parche de integración](sotobosque-parque.patch) se probó en una copia del [PR de código n.º 5 en ecac6d4](https://github.com/psforestal-rgb/BTMM_DantaGame1/commit/ecac6d480ccb8f9c51f9d70e2967e8a286f6cba7). El parche incluye una prueba del motor y queda fuera de los scripts del juego. Para integrarlo, comprobar antes con `git apply --check`, actualizar las versiones de los scripts modificados y regenerar la portada con `npm run build`.
+
+1. Pedir la pieza al entrar en el parque. Respetar `anticipar:false` en el anticipo de escena para evitar su descarga durante El despertar. Si la imagen falta, queda el terreno anterior.
+2. Componer la franja en las teselas de `suelo` (z 60, profundidad 1) después del pasto y antes de la penumbra. Situar el origen horizontal en `rect.x` y la fila 60 al inicio del pasto. Con `k = rect.w / 1536`, el extremo superior queda en `y - 60 * k`. Un solo patrón `repeat-x` conserva la ubicación al girar y abrir el mapa. Se omiten las teselas ajenas a la franja.
+3. La pieza queda fija al terreno, también con movimiento reducido. Añade cero poses, sonidos e interacciones. Se mantienen libres la carretera y los senderos. La marcha y el apoyo de la danta se conservan.
+
+En Canvas se probaron cuatro tamaños en ambas orientaciones, la vuelta al mismo lugar, la noche, el mapa y la ausencia del WebP. En los ocho encuadres hubo al menos 13,24 píxeles CSS entre la franja y la carretera. Durante 48 cuadros con la cámara quieta se reutilizaron las teselas. Pasaron 120 pruebas con las dos ramas juntas y 121 al aplicar también el parche. Queda por comprobar el desplazamiento en un Android físico.
 
 ## Cerros y dosel de robles
 

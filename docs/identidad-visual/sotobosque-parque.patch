@@ -1,0 +1,96 @@
+diff --git a/explora/escenas.js b/explora/escenas.js
+--- a/explora/escenas.js
++++ b/explora/escenas.js
+@@ -237,5 +237,5 @@
+   // texturas del terreno se piden una sola vez para Vida libre y Los senderos.
+   piezas:['robleJoven','robleAdulto','robleVeterano','aguacatillo',
+-   'pastoParque','senderoTierra','lastreProvidencia','interamericanaTramo',
++   'pastoParque','sotobosqueParque','senderoTierra','lastreProvidencia','interamericanaTramo',
+    'visitanteCamara','visitanteComida','visitanteSaluda','iconoFoto','comidaVisitante',
+    'estacionamientoParque','vehiculoFrente1','vehiculoEspalda1','vehiculoFrente2','vehiculoEspalda2',
+diff --git a/explora/recursos.js b/explora/recursos.js
+--- a/explora/recursos.js
++++ b/explora/recursos.js
+@@ -70,10 +70,12 @@
+  const usaCapitulo=(e,id)=>!e.capitulos||e.capitulos.includes(id);
+  // Claves que necesita un capítulo: las suyas, las comunes, las piezas de su escena y las que nombran sus capas.
+- // anticipo: se piden para la escena siguiente; entonces se omiten las capas con anticipar:false (los fondos del
+- // parque no se descargan mientras se juega El despertar).
++ // En el anticipo de la siguiente escena se omiten las piezas y capas con anticipar:false.
+  function clavesDe(id,anticipo){
+   const set=new Set();
+   for(const k of Object.keys(recursosArte))if(entrada(k)&&usaCapitulo(recursosArte[k],id))set.add(k);
+-  for(const k of escenas[id]?.piezas||[])if(entrada(k))set.add(k);
++  for(const k of escenas[id]?.piezas||[]){
++   const e=entrada(k);
++   if(e&&(!anticipo||e.anticipar!==false))set.add(k)
++  }
+   for(const c of escenas[id]?.capas||[]){
+    if(anticipo&&c.anticipar===false)continue;
+diff --git a/explora/paisaje.js b/explora/paisaje.js
+--- a/explora/paisaje.js
++++ b/explora/paisaje.js
+@@ -241,4 +241,5 @@
+    g.save();g.globalAlpha*=.60;g.fillStyle=pasto;g.fillRect(0,y,W,H-y);g.restore()
+   }
++  if(g!==lienzoNulo&&idEscena()==='parque')pintarSotobosque(g,y);
+   // Penumbra bajo el robledal: crece sin saltos de un ambiente al otro y queda debajo de los senderos.
+   const p=e.colores?.penumbra;
+@@ -250,4 +251,17 @@
+  }
+ };
++// La franja queda fija al terreno. Una repetición por ancho de la zona de juego
++// mantiene las mismas plantas en cada abscisa al girar la pantalla y al abrir el mapa.
++function pintarSotobosque(g,y){
++ const img=recursos.imagen('sotobosqueParque');
++ if(!img)return;
++ const r=recursos.entrada('sotobosqueParque'),k=rect.w/r.ancho;
++ const alto=r.alto*k,arriba=y-alto*r.ancla[1];
++ if(zonaTesela&&(zonaTesela[3]<=arriba||zonaTesela[1]>=arriba+alto))return;
++ const franja=g.createPattern?.(img,'repeat-x');
++ if(!franja)return;
++ g.save();g.translate(rect.x,arriba);g.scale(k,k);
++ g.fillStyle=franja;g.fillRect(-rect.x/k,0,W/k,r.alto);g.restore()
++}
+ // Una capa con arte cargado usa el arte; si no, su versión provisional. Ver docs/contrato-arte.md, sección 3.
+ function arteDeCapa(c){
+diff --git a/tools/explora.test.mjs b/tools/explora.test.mjs
+--- a/tools/explora.test.mjs
++++ b/tools/explora.test.mjs
+@@ -875,4 +875,36 @@
+   const p=lienzo();capasProvisionales.senderos(p);assert.equal(p.llamadas.filter(l=>l[0]==='createPattern').length,0)`)
+ });
++test('El sotobosque se apoya en el pasto, se repite con el suelo y no se anticipa desde El despertar',()=>{
++ const registro={sotobosqueParque:{src:'arte/parque/sotobosque-parque.webp',ancho:1536,alto:108,ancla:[0,60/108],anticipar:false,capitulos:[]}};
++ for(const [w,h] of [[320,568],[390,844],[844,390],[1363,936]])mundo(w,h,{},{registro}).run(`
++  const k='sotobosqueParque',img={},r=recursos.entrada(k);
++  assert.ok(recursos.clavesDe('parque').has(k)&&!recursos.clavesDe('parque',true).has(k));
++  for(const id of ['portada','despertar','robledal'])assert.ok(!recursos.clavesDe(id).has(k),id);
++  const dibujar=()=>{
++   const g=${grabadora()},crear=g.createPattern;g.createPattern=(i,m)=>{crear(i,m);return {}};
++   capasProvisionales.suelo(g,{inicio:.294*H,y:.245*H,tema:terreno().paleta,colores:terreno().colores});
++   return g.llamadas.filter(l=>['createPattern','fillRect','translate','scale'].includes(l[0]))
++  };
++  for(const id of ['parque','senderos']){
++   iniciar(R(id),id==='parque');cam.x=cam.y=0;
++   assert.equal(idEscena(),'parque');
++   recursos.imagen=()=>null;
++   const sin=dibujar();
++   assert.equal(sin.filter(l=>l[0]==='fillRect').length,2,'queda el suelo con penumbra');
++   recursos.imagen=id=>id===k?img:null;
++   const traza=dibujar(),llamadas=k=>traza.filter(l=>l[0]===k);
++   assert.deepEqual(llamadas('createPattern'),[['createPattern',img,'repeat-x']]);
++   const [,x,y]=llamadas('translate')[0],[,a,b]=llamadas('scale')[0];
++   const [suelo,banda,sombra]=llamadas('fillRect');
++   assert.equal(x,rect.x);assert.equal(a,b);assert.ok(Math.abs(a*r.ancho-rect.w)<1e-6);
++   assert.ok(Math.abs(y+60*a-suelo[2])<1e-6,'fila 60 al inicio del pasto');
++   assert.ok(y+a*r.alto<Y(terreno().interamericana[0]),'la franja deja libre la vía');
++   assert.ok(Math.abs(x+banda[1]*a)<1e-6&&Math.abs(banda[3]*a-W)<1e-6);
++   assert.deepEqual(sombra,suelo,'la penumbra conserva su extensión');
++   datos.reducir=true;cam.x=130;cam.y=70;assert.deepEqual(dibujar(),traza);
++   zonaTesela=[0,y+a*r.alto+1,256,H];assert.deepEqual(dibujar(),sin);zonaTesela=null;
++  }
++ `)
++});
+ test('El bosque del parque es el mismo al girar el teléfono, al volver y con o sin los robles, y deja libres los senderos',()=>{
+  mundo(844,390).run(`
