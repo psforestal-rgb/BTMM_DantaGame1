@@ -1,5 +1,7 @@
 # El páramo · Capítulo 5
 
+**Actualización del PR #5.** [El código en 0661314](https://github.com/psforestal-rgb/BTMM_DantaGame1/commit/0661314883a07f46e74fb4c57084dac61415efe9) ya incorpora la composición, Vigilantes del páramo y la insignia. El parche de este capítulo queda como referencia histórica. Continúa pendiente la unión continua con La turbera en Vida libre. Para el siguiente capítulo usá la [guía de La carretera](la-carretera.md). Las notas de entrega que siguen corresponden a la base anterior.
+
 [![El amanecer en el páramo. La danta está entre la dalia, la chusquea y la puya. Una familia mira desde la bahía. La torre se distingue en la loma lejana.](muestras/el-paramo.webp)](muestras/el-paramo.webp)
 
 La muestra combina el lienzo del juego en una simulación local y una lámina con las tres plantas y la insignia. La paleta es [Explorador naturalista](README.md#paleta-explorador-naturalista). El marco, las tarjetas y la pregunta ilustran la propuesta. La lámina queda fuera de la descarga del capítulo.

@@ -8,7 +8,7 @@ La lámina muestra el lienzo del juego en una copia local, con las tarjetas y el
 
 La rama de arte contiene diez WebP, el registro en [escenas.js](../../explora/escenas.js) y [pruebas de recursos](../../tools/arte.test.mjs). La composición se ofrece en [la-carretera.patch](la-carretera.patch) como referencia para la rama de código. El parche incorpora el paisaje y el tránsito a la ruta existente. La activación del microjuego, el álbum, la conexión de los sectores de Vida libre y el fin del estado provisional se coordinan en el PR #5.
 
-Se probó con [b23acbe](https://github.com/psforestal-rgb/BTMM_DantaGame1/commit/b23acbeed3cef8251d6ab32d237150dac0486e57) y con una copia temporal que incluye también estas ilustraciones. En una copia de la rama de código, revisá primero el contenido del parche y comprobá su base con `git apply --check`. Si sigue vigente, aplicalo con `git apply`. Si El páramo o la carretera ya cambiaron, trasladá solamente lo pendiente. En particular, compartí el ajuste de altura del cielo, respetá todas las escenas de las pruebas de presupuesto y conservá la banda de arboleda de cada capítulo. Evitá duplicar el registro de la rama de arte. Ejecutá `npm run build`, `npm test` y `git diff --check` antes de subir.
+El parche está actualizado para el código que ya incluye el paisaje y el microjuego de El páramo. Se probó con [0661314](https://github.com/psforestal-rgb/BTMM_DantaGame1/commit/0661314883a07f46e74fb4c57084dac61415efe9) y con una copia temporal que incluye también estas ilustraciones. En una copia de la rama de código, revisá primero el contenido del parche y comprobá su base con `git apply --check`. Si sigue vigente, aplicalo con `git apply`. Si la rama avanzó después de esa revisión, trasladá solamente lo pendiente. El parche usa la altura del cielo que ya admite El páramo y conserva su franja de arboleda. Evitá duplicar el registro de la rama de arte. Ejecutá `npm run build`, `npm test` y `git diff --check` antes de subir.
 
 ## Disposición
 
@@ -56,7 +56,7 @@ Las piezas nuevas suman 346 654 bytes. Las cuatro que se comparten con otros sec
 
 - **Al entrar** se piden doce imágenes que suman 364,62 KB. La opción de anticipación del parche evita pedirlas desde El páramo y conserva la carga habitual del parque.
 - **En la actividad y el álbum** se reservan la mochila y la insignia. Aun con ambas abiertas, el capítulo ocupa 434 932 bytes, **424,74 de 500 KB**. Quedan 77 068 bytes. El parque ocupa 768,70 de 800 KB.
-- **En píxeles RGBA** son 8 601 996 bytes, **8,20 de 32 MiB**. Esta cifra excluye las superficies del navegador y las cachés del motor. La estimación de carga inicial de la copia integrada es 811,85 de 900 KB. Se usan 1024 bytes por KB.
+- **En píxeles RGBA** son 8 601 996 bytes, **8,20 de 32 MiB**. Esta cifra excluye las superficies del navegador y las cachés del motor. La estimación de carga inicial de la copia integrada es 823,98 de 900 KB. Se usan 1024 bytes por KB.
 - **Por cuadro** se calcula la trayectoria de dos vehículos. El bosque, la señal, las orillas y la textura de la vía se componen en las capas estáticas al cargar o girar. No se agregan poses de la danta, sonidos ni dependencias.
 
 ## Verificación local
@@ -65,10 +65,10 @@ Las piezas nuevas suman 346 654 bytes. Las cuatro que se comparten con otros sec
 | --- | ---: |
 | Arte | 95 |
 | Arte con la base de desarrollo 18812d4 | 99 |
-| Arte con el PR #5 en b23acbe | 146 |
-| Código en b23acbe con el parche, sin el arte nuevo | 119 |
-| Arte y código en b23acbe con el parche | 148 |
+| Arte con el PR #5 en 0661314 | 153 |
+| Código en 0661314 con el parche, sin el arte nuevo | 126 |
+| Arte y código en 0661314 con el parche | 155 |
 
-En las cinco combinaciones se reconstruyó la portada y se comprobó que quedó idéntica. La simulación de Canvas recorrió los hallazgos en 320 × 568, 390 × 844, 393 × 873 y 936 × 1363 y las orientaciones inversas. Se retiraron cinco imágenes en 360 × 730 y las doce de la escena en 375 × 667, también al girar. Se comprobaron el límite sur, la observación a distancia, el cambio de orientación, la inmovilidad con movimiento reducido y la carga y liberación de las dos imágenes de libreta.
+Las pruebas con el PR #5 incluyen ahora Vigilantes del páramo. Al cambiar de base se comparó píxel por píxel el lienzo de la muestra, que resultó idéntico. En las cinco combinaciones se reconstruyó la portada y se comprobó que quedó idéntica. La simulación de Canvas recorrió los hallazgos en 320 × 568, 390 × 844, 393 × 873 y 936 × 1363 y las orientaciones inversas. Se retiraron cinco imágenes en 360 × 730 y las doce de la escena en 375 × 667, también al girar. Se comprobaron el límite sur, la observación a distancia, el cambio de orientación, la inmovilidad con movimiento reducido y la carga y liberación de las dos imágenes de libreta.
 
 Queda comprobar en un teléfono Android la interacción táctil real, la legibilidad al sol, la fluidez, el audio y la memoria utilizada. El recorrido de la muestra usa el motor en Canvas con el parche. La actividad de la libreta se prueba aparte de la partida.

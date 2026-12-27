@@ -1,5 +1,5 @@
 diff --git a/explora/escenas.js b/explora/escenas.js
-index d2fa99e..e43e77c 100644
+index 8a14d73..b407a81 100644
 --- a/explora/escenas.js
 +++ b/explora/escenas.js
 @@ -77,6 +77,13 @@ function planoTurbera(id,z,tipo,provisional,ajustes={}){
@@ -16,7 +16,7 @@ index d2fa99e..e43e77c 100644
  // Capas provisionales de un capítulo. Las opciones reproducen la escena publicada sin cambiar un píxel.
  // camino:false deja la escena sin sendero (la carretera no lleva ningún camino hacia el asfalto).
  function escenaProvisional({arboleda='robles',marco='helechos',marcoAncho=true,camino={},extra=[],niebla=null}={}){
-@@ -134,10 +141,23 @@ const escenas={
+@@ -141,10 +148,23 @@ const escenas={
     {id:'niebla',z:200,tipo:'banda',provisional:'niebla',dinamica:true,opacidad:.115},
     {id:'motas',z:210,tipo:'pantalla',provisional:'motas',dinamica:true},
     {id:'primerPlano',z:220,tipo:'pantalla',provisional:'frenteTurbera'}]},
@@ -43,9 +43,9 @@ index d2fa99e..e43e77c 100644
 +   {id:'primerPlano',z:220,tipo:'pantalla',provisional:'frenteVia'}]},
   jardinera:{horizonte:.245,semilla:101,paleta:['#a29ccc','#ffe2ba','#bac877','#759e73','#597967','#346555'],
    capas:escenaProvisional({marco:'robles',camino:{fase:4}})},
-  // Capítulo 5: el páramo al amanecer (escena de «La cumbre»).
+  // El páramo. La torre se dibuja en el horizonte, fuera de la superficie de juego.
 diff --git a/explora/paisaje.js b/explora/paisaje.js
-index 065a51a..4690366 100644
+index db61677..91b885d 100644
 --- a/explora/paisaje.js
 +++ b/explora/paisaje.js
 @@ -57,7 +57,12 @@ function reajustar(){
@@ -62,7 +62,7 @@ index 065a51a..4690366 100644
    const limite=$('palanca').getBoundingClientRect?.().top;
    if(limite>rect.y)rect.h=Math.min(rect.h,Math.max(H*.32,limite-rect.y-4))
   }
-@@ -319,6 +324,8 @@ const capasProvisionales={
+@@ -429,6 +434,8 @@ const capasProvisionales={
   portadaFlora(g){floraPortada(g)},
   charca(g,e,c){charca(g,X(c.x),Y(c.y),c.rx*rect.w,c.ry*rect.h);for(let k=0;k<4;k++)arte(g,'musgo',X(1+10*k),Y(23+6*e.rng()),(32+e.rng()*14)*S)},
 
@@ -71,18 +71,8 @@ index 065a51a..4690366 100644
   carretera(g){carretera(g)},
   marco(g,e,c){
    const rng=e.rng;
-@@ -411,14 +418,14 @@ function colocarCapa(g,c,e,t){
-  }
-  g.globalAlpha*=alfa;
-  if(c.tipo==='cielo'){
--  const img=recursos.imagen(c.src),r=recursos.entrada(c.src),k=Math.max(W/r.ancho,H/r.alto),w=r.ancho*k,h=r.alto*k,[fx,fy]=c.foco||[.5,.5];
--  g.drawImage(img,(W-w)*fx,(H-h)*fy,w,h)
-+  const img=recursos.imagen(c.src),r=recursos.entrada(c.src),alto=H*(c.altoCielo??1),k=Math.max(W/r.ancho,alto/r.alto),w=r.ancho*k,h=r.alto*k,[fx,fy]=c.foco||[.5,.5];
-+  g.drawImage(img,(W-w)*fx,(alto-h)*fy,w,h)
-  }else if(c.tipo==='banda'){
-   const r=recursos.entrada(c.src),img=recursos.imagen(c.src),[sx,sy,sw,sh]=recursos.celda(r,t,quieto);
--  // En un teléfono apaisado se evita que se repita varias veces la misma cumbre (escalaAncha, solo en la turbera).
-+  // En un teléfono apaisado se evita que se repita varias veces la misma cumbre (escalaAncha).
+@@ -528,7 +535,7 @@ function colocarCapa(g,c,e,t){
+   // En un teléfono apaisado se evita que se repita varias veces la misma cumbre (escalaAncha, en la turbera y el páramo).
    const panoramica=ancho&&c.escalaAncha;
    const h=Math.max(H*(c.alto??.15),S*(c.altoMinS??0))*(panoramica||1),k=h/sh;
 -  const anchoBanda=panoramica?Math.min(Math.max(sw*k,W),sw*k*1.49):sw*k;
@@ -90,7 +80,7 @@ index 065a51a..4690366 100644
    // La banda se apoya por su fila de horizonte, sin usar el ancla de la entrada.
    const arriba=H*e.horizonte+H*(c.dy??0)-(c.lineaHorizonte??sh)*k;
    // d es la densidad del lienzo (la de la tesela al componer el parque). El ancho de cada copia y su comienzo caen
-@@ -705,12 +712,107 @@ function floraPortada(g){
+@@ -815,12 +822,107 @@ function floraPortada(g){
   arte(g,'puya',W*(ancho?.9:.92),H*.88,tallo);
  }
  // La Interamericana del capítulo 6, con postes en las dos orillas. No tiene túnel ni paso de fauna.
@@ -203,7 +193,7 @@ index 065a51a..4690366 100644
  }
  /* Agua visible de la charca de baño, en píxeles de pantalla: la elipse {cx, cy, a, b}. Sale de la zona de la charca de la
     composición (espacioCharca), la misma que dibuja el fondo con charcaTurbera o con el contorno provisional. Si la
-@@ -838,6 +940,17 @@ function lienzoObjeto(o){
+@@ -957,6 +1059,17 @@ function lienzoObjeto(o){
     return {id,k,x,y,cx:x+(.5-ax)*w,w,h,imagen,base:o}
    }
   }
@@ -221,7 +211,7 @@ index 065a51a..4690366 100644
   if(k==='agua'&&ancho)h*=.78;
   // El quetzal posado ocupa una silueta vertical. El pie del área táctil
   // sigue en la misma coordenada del sendero, también en Vida libre.
-@@ -847,7 +960,6 @@ function lienzoObjeto(o){
+@@ -966,7 +1079,6 @@ function lienzoObjeto(o){
    const a=aguacatillo(x,y,h*1.94);
    return {id,k,x,y,cx:x,w:h*1.72,h:h*1.94,base:o,...(a?{yOrden:a.ry,oclusion:{cx:a.cx,w:a.w,h:a.h,y:a.ry}}:{})}
   }
@@ -229,7 +219,7 @@ index 065a51a..4690366 100644
   const kp=provisionalDe(k);
   let r=recursos.proporcion(k)??(atlas[kp]?atlas[kp][2]/atlas[kp][3]:({agua:1.96,musgo:1.62,semilla:1.46,paso:1.31,brote:.93,roseta:1.6,dalia:.81,dalia2:.82,bambu:1.08,bayas:1.06,casaPoblado:1.46,torreTelecomunicaciones:.5}[k]||1));
   // cx es el centro visible. Con un recurso de ancla desplazada (el roble veterano apoya el tronco en 0,42 del ancho)
-@@ -902,6 +1014,10 @@ function pintarObjeto(o,t){
+@@ -1021,6 +1133,10 @@ function pintarObjeto(o,t){
    if(k==='brote'&&florecer>0){
     h*=.4+.6*smoothstep(0,1.4,1.4-florecer)
    }
@@ -240,7 +230,7 @@ index 065a51a..4690366 100644
    arte(ctx,o.imagen||k,x,y,h,k==='coati'||k==='danto',o.imagen?0:rot);ctx.globalAlpha=1;
   }
   if(k==='cabin'){
-@@ -915,13 +1031,20 @@ function pintarObjeto(o,t){
+@@ -1034,13 +1150,20 @@ function pintarObjeto(o,t){
   }
   if(focus)brillos(o.cx,y-h*.5,Math.max(h,w)*.63,t)
  }
@@ -281,23 +271,23 @@ index a5c3db1..e9b64fc 100644
     const e=entrada(k);
     if(e&&(!anticipo||e.anticipar!==false))set.add(k)
 diff --git a/tools/arte.test.mjs b/tools/arte.test.mjs
-index 5ff1616..e18873f 100644
+index 5cf6055..e18873f 100644
 --- a/tools/arte.test.mjs
 +++ b/tools/arte.test.mjs
 @@ -192,7 +192,7 @@ test('El presupuesto sigue la sección 9: 800 KB para el parque, 500 KB por cap
   const e=(n,capitulos,carpeta='parque')=>({src:`arte/${carpeta}/${n}.webp`,ancho:64,alto:64,capitulos});
   // 750 KB en el parque: «a» la piden dos capítulos que comparten la escena y la escena la pide como pieza.
   // Solo en esta prueba, el registro ficticio sustituye a todos los recursos reales.
-- env.run(`for(const id of ['parque','turbera'])escenas[id].capas=escenas[id].capas.map(({src,...c})=>c)`);
+- env.run(`for(const id of ['parque','turbera','paramo'])escenas[id].capas=escenas[id].capas.map(({src,...c})=>c)`);
 + env.run(`for(const esc of Object.values(escenas))esc.capas=esc.capas.map(({src,...c})=>c)`);
   env.run(`escenas.parque.piezas=['a','c']`);
   let r=con({a:e('a',['senderos','parque']),b:e('b',['parque']),c:e('c',[])});
   assert.deepEqual(r.errores,[]);
 diff --git a/tools/explora.test.mjs b/tools/explora.test.mjs
-index f106620..6bf1f37 100644
+index 030e64b..ac5363b 100644
 --- a/tools/explora.test.mjs
 +++ b/tools/explora.test.mjs
-@@ -111,6 +111,64 @@ test('Continuar y explorar sin reemplazar la aventura',()=>{
+@@ -122,6 +122,64 @@ test('Continuar y explorar sin reemplazar la aventura',()=>{
   env.run("iniciar(0,false,true);assert.equal(estado.paso,1);visita('otra');assert.equal(estado.paso,2);iniciar(R('turbera'),true);sim(12);guardar();assert.equal(datos.partida.ruta,'despertar');assert.equal(datos.partida.paso,2)");
   assert.equal(datos['danta.run.v1'],'partida anterior')
  })
@@ -362,12 +352,12 @@ index f106620..6bf1f37 100644
  test('Movilidad reducida y visita libre a la carretera sin túnel ni objetivos sobre el asfalto',()=>{
   const env=mundo(320,568);
   env.run(`datos.reducir=true;iniciar(R('carretera'),true);
-@@ -1528,7 +1586,7 @@ test('Los fondos del parque usan su WebP solo si la clave está registrada y las
+@@ -1539,7 +1597,7 @@ test('Los fondos del parque usan su WebP solo si la clave está registrada y las
    assert.deepEqual(p.filter(c=>c.z<60).map(c=>[c.id,c.z]),[['cielo',0],['astro',10],['nubes',20],['lejania',30],['cerros',40],['arboleda',50],['bruma',55]]);
    // Las demás escenas no reciben ningún fondo ni ninguna clave nueva.
    for(const [id,e] of Object.entries(escenas))if(id!=='parque')for(const c of e.capas){
--   assert.ok(!claves.includes(c.src)&&!c.clave,id+' '+c.id);if(c.id==='arboleda')assert.equal(c.tipo,id==='turbera'?'banda':'dispersos')
-+   assert.ok(!claves.includes(c.src)&&!c.clave,id+' '+c.id);if(c.id==='arboleda')assert.equal(c.tipo,['turbera','carretera'].includes(id)?'banda':'dispersos')
+-   assert.ok(!claves.includes(c.src)&&!c.clave,id+' '+c.id);if(c.id==='arboleda')assert.equal(c.tipo,['turbera','paramo'].includes(id)?'banda':'dispersos')
++   assert.ok(!claves.includes(c.src)&&!c.clave,id+' '+c.id);if(c.id==='arboleda')assert.equal(c.tipo,['turbera','paramo','carretera'].includes(id)?'banda':'dispersos')
    }
    const piezas=escenas.parque.piezas;assert.equal(new Set(piezas).size,piezas.length,'sin claves repetidas en piezas');
    for(const k of claves)assert.ok(!piezas.includes(k)&&!(escenas.parque.bajoDemanda||[]).includes(k))`);
