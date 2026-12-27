@@ -834,6 +834,42 @@ test('Las claves nuevas del arte usan su dibujo provisional y las hojas por esta
   assert.deepEqual(recursos.celda(hoja,.25,true,'retrocede'),[0,0,192,288],'con Reducir el movimiento, la primera celda del estado');
   assert.deepEqual(recursos.celda(hoja,.75,false,'saltar'),[384,288,192,288],'un estado desconocido sigue el ciclo completo')`)
 });
+test('Las orillas siguen los tramos, dejan libre el paso y comparten el plan de las teselas',()=>{
+ const registro={orillasSenderos:{src:'arte/parque/orillas-senderos.webp',ancho:256,alto:120,ancla:[.5,.5],columnas:4,filas:3,anticipar:false,capitulos:[]}};
+ for(const [w,h] of [[320,568],[390,844],[844,390],[1363,936]])mundo(w,h,{},{registro}).run(`
+  const k='orillasSenderos',e=recursos.entrada(k),img={},lienzo=()=>${grabadora()};
+  assert.ok(recursos.clavesDe('parque').has(k)&&!recursos.clavesDe('parque',true).has(k));
+  for(const id of ['portada','despertar','robledal'])assert.ok(!recursos.clavesDe(id).has(k),id);
+  const trazar=()=>{const g=lienzo();redSenderos(g);return g.llamadas};
+  for(const id of ['parque','senderos']){
+   iniciar(R(id),id==='parque');cam.x=cam.y=0;
+   recursos.imagen=()=>null;
+   const antes=trazar();
+   assert.ok(!antes.some(l=>l[0]==='drawImage'));
+   recursos.imagen=clave=>clave===k?img:null;
+   const plan=planOrillas(e),traza=trazar(),dibujos=traza.filter(l=>l[0]==='drawImage');
+   assert.ok(dibujos.length>0&&dibujos.length===plan.length);
+   assert.equal(new Set(dibujos.map(l=>l[2]+','+l[3])).size,12);
+   for(const [,hoja,sx,sy,cw,ch] of dibujos){
+    assert.equal(hoja,img);assert.equal(cw,64);assert.equal(ch,40);
+    assert.ok(sx%cw===0&&sy%ch===0&&sx>=0&&sx+cw<=256&&sy>=0&&sy+ch<=120)
+   }
+   // La tierra y su borde se pintan al final con la geometría original, incluidos los cruces.
+   assert.deepEqual(traza.slice(-antes.length),antes);
+   for(const p of plan){
+    const x=X(p.u)+p.ox,y=Y(p.v)+p.oy;
+    assert.ok(y-p.radio>Y(terreno().interamericana[1])&&x+p.radio<X(terreno().claro.parqueo[0]));
+    assert.ok(terreno().trazados.senderos.every(l=>proyectarEnSendero(l,x,y).d>9.5*S));
+   }
+   datos.reducir=true;assert.deepEqual(trazar(),traza);
+   cam.x=123;cam.y=59;assert.equal(planOrillas(e),plan);
+   const [,x,y]=traza.find(l=>l[0]==='translate'),[,u,v]=trazar().find(l=>l[0]==='translate');
+   assert.ok(Math.abs(x-u-123)<1e-6&&Math.abs(y-v-59)<1e-6);
+   zonaTesela=[0,0,16,16];assert.deepEqual(trazar().map(l=>l[0]),antes.map(l=>l[0]));zonaTesela=null;
+   const claro=lienzo();claroPuesto(claro);assert.ok(!claro.llamadas.some(l=>l[0]==='drawImage'&&l[1]===img))
+  }
+ `)
+});
 test('Las piezas del recorrido entran en su lugar al registrarse y lo provisional sigue sin ellas',()=>{
  mundo(844,390).run(`
   globalThis.Path2D=class{};iniciar(R('parque'),true);const lienzo=()=>${grabadora()};

@@ -232,7 +232,68 @@ function claroPuesto(g){
  arte(g,'veh_suv',lerp(a,b,.3),lerp(c,d,.44),h);arte(g,'veh_car_red',lerp(a,b,.7),lerp(c,d,.44),h,true);
  arte(g,'veh_sinac_r',lerp(a,b,.5),d-4*S,h)
 }
+// Una lista por sendero y por tramo. Cada motivo indica la fracción del tramo,
+// la celda, el ancho en S (negativo para la orilla de arriba) y la separación extra.
+// Las bellotas y las raíces se concentran al entrar al robledal.
+const orillasParque=[
+ [
+  [[.29,3,-21],[.67,6,26,4]],
+  [[.14,0,21],[.46,10,-31],[.79,1,19,2]],
+  [[.22,7,-29,1],[.59,11,33],[.71,3,-18,5]],
+  [[.14,2,24],[.33,6,-26,3],[.78,9,39],[.88,3,16,7]],
+  [[.13,1,-19],[.38,8,-42],[.47,10,-20,5],[.56,4,22,1],[.86,0,23,5]],
+  [[.11,10,30],[.29,5,-24,2],[.47,2,22],[.66,0,-18,7],[.74,9,-38]]
+ ],
+ [
+  [[.18,10,-28,2],[.6,1,21],[.84,3,-18]],
+  [[.26,7,27],[.44,11,-31,1],[.78,2,22,5]],
+  [[.19,6,-24],[.51,0,22],[.68,3,17,3]],
+  [[.24,11,32],[.56,1,-22],[.85,10,27,1]],
+  [[.13,8,37],[.22,6,18,4],[.28,5,-22],[.63,2,25,3],[.88,4,-19]],
+  [[.13,7,27,1],[.35,9,-38],[.51,0,-20,4],[.79,4,22]]
+ ],
+ [
+  [[.27,3,-20],[.56,6,26],[.79,1,-19,3]]
+ ]
+];
+// El ángulo y la distancia a la línea cambian al girar el teléfono. Las posiciones
+// a lo largo del sendero se conservan y las teselas comparten el mismo cálculo.
+let ultimoPlanOrillas;
+function planOrillas(e){
+ const red=terreno().trazados.senderos,w=mundoW(),h=mundoH(),p=ultimoPlanOrillas;
+ if(p&&p.red===red&&p.entrada===e&&p.w===w&&p.h===h&&p.escala===S)return p.lista;
+ const lista=[],cw=e.ancho/e.columnas,ch=e.alto/e.filas;
+ red.forEach((linea,n)=>{
+  for(let i=0;i<linea.length-1;i++){
+   const a=linea[i],b=linea[i+1],dx=(b[0]-a[0])*w,dy=(b[1]-a[1])*h;
+   if(!dx&&!dy)continue;
+   const angulo=dx<0?Math.atan2(-dy,-dx):Math.atan2(dy,dx);
+   for(const [q,celda,tam,extra=0] of orillasParque[n]?.[i]||[]){
+    const ancho=Math.abs(tam)*S,alto=ancho*ch/cw,d=Math.sign(tam)*((8+extra)*S+alto*.43);
+    lista.push({u:lerp(a[0],b[0],q),v:lerp(a[1],b[1],q),angulo,ancho,alto,
+     sx:celda%e.columnas*cw,sy:Math.floor(celda/e.columnas)*ch,radio:Math.hypot(ancho,alto)/2,
+     ox:-Math.sin(angulo)*d,oy:Math.cos(angulo)*d})
+   }
+  }
+ });
+ ultimoPlanOrillas={red,entrada:e,w,h,escala:S,lista};return lista
+}
+function pintarOrillas(g){
+ if(g===lienzoNulo)return;
+ const k='orillasSenderos',img=recursos.imagen(k);
+ if(!img)return;
+ const e=recursos.entrada(k),cw=e.ancho/e.columnas,ch=e.alto/e.filas,z=zonaTesela;
+ for(const p of planOrillas(e)){
+  const x=X(p.u)+p.ox,y=Y(p.v)+p.oy,r=p.radio;
+  if(z&&(x+r<z[0]||x-r>z[2]||y+r<z[1]||y-r>z[3]))continue;
+  g.save();g.translate(x,y);g.rotate(p.angulo);
+  g.drawImage(img,p.sx,p.sy,cw,ch,-p.ancho*e.ancla[0],-p.alto*e.ancla[1],p.ancho,p.alto);
+  g.restore()
+ }
+}
 function redSenderos(g){
+ // Se traza el sendero encima para conservar todo el ancho libre, incluso en los cruces.
+ pintarOrillas(g);
  g.save();g.lineCap=g.lineJoin='round';
  const tierra=patron(g,'senderoTierra');
  // Con la paleta C el borde es ámbar oscuro: el sendero se lee sobre el pasto claro y sobre la penumbra.
