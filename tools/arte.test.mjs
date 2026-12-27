@@ -228,15 +228,28 @@ test('El parque con las visitas, el jardín y la lupa cabe en 800 KB antes de in
 });
 test('Los tres robles conservan su apoyo, escala y transparencia sin precarga general',()=>{
  const {run}=cargar();
- const robles=[['robleJoven',112,.48],['robleAdulto',153,.47],['robleVeterano',180,.42]];
- for(const [clave,altoS,pie] of robles){
+ const robles=[['robleJoven',198,112,.48],['robleAdulto',325,153,.47],['robleVeterano',670,180,.42]];
+ for(const [clave,ancho,altoS,pie] of robles){
   const e=run(`recursos.entrada('${clave}')`);
   assert.ok(e,clave);
   assert.deepEqual([...e.ancla],[pie,1],clave);
-  assert.equal(e.alto,3*altoS,clave);
+  assert.deepEqual([e.ancho,e.alto],[ancho,3*altoS],clave);
   const bytes=readFileSync(join(dir,e.src)),tipo=bytes.toString('ascii',12,16);
   assert.ok((tipo==='VP8X' && bytes[20]&0x10) || (tipo==='VP8L' && bytes[24]&0x10),clave);
   assert.equal(run(`recursos.clavesDe('portada').has('${clave}')`),false,clave);
+ }
+});
+test('Los robles renovados evitan la versión anterior y comparten la carga con el jardín',async()=>{
+ const {ctx,run}=cargar(),rec=run('recursos'),pedidos=[];
+ ctx.Image=class{set src(url){pedidos.push(url);this.onload()}};
+ for(const clave of ['robleJoven','robleAdulto','robleVeterano']){
+  const e=rec.entrada(clave);
+  assert.ok(e.version>=2,clave);
+  const [parque,lamina]=await Promise.all([rec.cargar(clave),rec.cargar(clave)]);
+  assert.ok(parque,clave);
+  assert.equal(parque,lamina,clave);
+  assert.equal(await rec.cargar(clave),parque,clave);
+  assert.deepEqual(pedidos.splice(0),[e.src+'?v='+e.version],clave);
  }
 });
 test('Las epífitas del roble se cargan a pedido y mantienen su apoyo en la corteza',async()=>{

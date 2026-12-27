@@ -56,11 +56,11 @@ const recursosArte={
   ancho:96,alto:64,ancla:[.5,.5],version:1,capitulos:[]},
  // El ancla sigue el pie del tronco, incluso en el veterano de copa asimétrica.
  robleJoven:{src:'arte/comun/roble-joven.webp',
-  ancho:198,alto:336,ancla:[.48,1],version:1,capitulos:[]},
+  ancho:198,alto:336,ancla:[.48,1],version:2,capitulos:[]},
  robleAdulto:{src:'arte/comun/roble-adulto.webp',
-  ancho:325,alto:459,ancla:[.47,1],version:1,capitulos:[]},
+  ancho:325,alto:459,ancla:[.47,1],version:2,capitulos:[]},
  robleVeterano:{src:'arte/comun/roble-veterano.webp',
-  ancho:670,alto:540,ancla:[.42,1],version:1,capitulos:[],
+  ancho:670,alto:540,ancla:[.42,1],version:2,capitulos:[],
   // En la vista de detalle, [x del apoyo, y del apoyo, alto de la planta]
   // se mide en píxeles del roble sin escalar. Se refleja el conjunto.
   epifitas:{

@@ -81,14 +81,14 @@ El límite acordado es **800 KB** de arte propio del parque. Como en las pruebas
 
 | Piezas acumuladas | Bytes | KB usados | KB disponibles |
 | --- | ---: | ---: | ---: |
-| Tres robles y aguacatillo | 261 992 | 255,85 | 544,15 |
-| Árboles y cuatro texturas | 317 850 | 310,40 | 489,60 |
-| Con las tres visitas, la cámara y el pan | 451 642 | 441,06 | 358,94 |
-| Con el jardín y la lupa bajo demanda | 511 352 | 499,37 | 300,63 |
+| Tres robles y aguacatillo | 232 944 | 227,48 | 572,52 |
+| Árboles y cuatro texturas | 288 802 | 282,03 | 517,97 |
+| Con las tres visitas, la cámara y el pan | 422 594 | 412,69 | 387,31 |
+| Con el jardín y la lupa bajo demanda | 482 304 | 471,00 | 329,00 |
 
-El total incluye cada archivo una sola vez. El jardín y la lupa suman 59 710 bytes. Las 18 imágenes del parque ocupan 10,57 MiB en RGBA. El robledal usa **254 922 bytes, 248,95 de 500 KB**. Las insignias pertenecen a la interfaz común y se piden al mostrarlas.
+El total incluye cada archivo una sola vez. El jardín y la lupa suman 59 710 bytes. Las 18 imágenes del parque ocupan 10,57 MiB en RGBA. El robledal usa **225 874 bytes, 220,58 de 500 KB**. Las insignias pertenecen a la interfaz común y se piden al mostrarlas.
 
-Quedan 30 KB previstos para el estacionamiento, 54 KB para las seis vistas de vehículos y 185 KB para los cuatro planos de fondo. Si todos llegan a su máximo, el parque ocuparía 768,37 KB y quedarían 31,63 KB libres. Se conserva la resolución original de los tres robles y del aguacatillo.
+Quedan 30 KB previstos para el estacionamiento, 54 KB para las seis vistas de vehículos y 185 KB para los cuatro planos de fondo. Si todos llegan a su máximo, el parque ocuparía 740 KB y quedarían 60 KB libres. Se conserva la resolución original de los tres robles y del aguacatillo.
 
 ### Integración con Vida libre y Los senderos
 
@@ -118,19 +118,13 @@ La parte superior usa la pregunta y la lupa del capítulo 3. La parte inferior r
 
 Las tres hojas suman 125,65 KB y los dos objetos, 5,01 KB. Cada hoja tiene ocho celdas de 192 × 288 píxeles en dos filas, con ancla en los pies `[0.5, 1]`. El motor refleja cada figura según su dirección y dibuja la sombra. Las celdas 0 a 3 forman el ciclo de caminar y retroceder a 8 cuadros por segundo. La 4 es el reposo, la 5 la foto y la 6 la mano extendida. La 7 queda de reserva con un saludo. La insignia y los objetos usan ancla central.
 
-La insignia lleva una bellota, hojas y montañas con el borde cosido de la colección. Se muestra a 64 píxeles CSS al ganar y a 44 en el álbum. El parche conserva la bellota provisional mientras se solicita el archivo, si falta o si falla la descarga. Una vez copiada la insignia al lienzo estático, se libera el recurso. El código de premios y las marcas de Vida libre se conservan.
+La insignia lleva una bellota, hojas y montañas con el borde cosido de la colección. Se muestra a 64 píxeles CSS al ganar y a 44 en el álbum. El motor conserva la bellota provisional mientras se solicita el archivo, si falta o si falla la descarga. Una vez copiada la insignia al lienzo estático, se libera el recurso. El código de premios y las marcas de Vida libre se conservan.
 
 ### Cómo probar la integración
 
-La rama de arte registra las piezas con `capitulos: []`. El [parche de visitas e insignia](visitas-e-insignia.patch) activa los cinco recursos del parque, preserva las acciones estáticas con movimiento reducido y carga el premio al abrirlo. Está preparado para `integracion/vida-libre` en `0d3be23`. Para comprobarlo en una copia temporal que reúna los PR 4 y 5, ejecutar una sola vez desde la raíz del repositorio.
+La rama de arte registra las piezas con `capitulos: []`. El [PR 5 en `a7587d3`](https://github.com/psforestal-rgb/BTMM_DantaGame1/commit/a7587d39d9645b8e83c79678b727a19ff4d274b1) ya activa los recursos de visitas y solicita el premio al abrirlo. El [parche de visitas e insignia](visitas-e-insignia.patch) se conserva como referencia histórica. La comprobación actual consiste en reunir ambas ramas en una copia temporal y ejecutar `npm test`, sin aplicar parches.
 
-```sh
-git apply --check docs/identidad-visual/visitas-e-insignia.patch
-git apply docs/identidad-visual/visitas-e-insignia.patch
-npm test
-```
-
-La prueba conjunta pasó 105 pruebas antes del parche y 107 después. También pasaron 79 en esta rama, 83 con la base de desarrollo `18812d4` y 94 en la rama de código con el parche y sin los WebP del PR 4. No se añaden dependencias, descargas en la portada, destellos, sonidos ni poses de la danta. Los visitantes comparten sus hojas entre las instancias del parque.
+Pasaron las 108 pruebas de la copia conjunta, las 80 de esta rama y las 84 con la base de desarrollo `18812d4`. No se añaden dependencias, descargas en la portada, destellos, sonidos ni poses de la danta. Los visitantes comparten sus hojas entre las instancias del parque.
 
 En una simulación de Canvas con los WebP reales se revisaron las 24 celdas, el premio, el álbum, el movimiento reducido y el giro entre 390 × 844 y 844 × 390. La pregunta se dibujó a seis anchos entre 280 y 740 píxeles CSS. A 320, el helecho mide 27,7 píxeles de alto y se puede seleccionar el árbol completo. Falta comprobar la lectura con niños, los controles táctiles, el audio y la fluidez en Android físico.
 
@@ -138,23 +132,27 @@ En una simulación de Canvas con los WebP reales se revisaron las 24 celdas, el 
 
 Los tres diseños aprobados comparten el contorno oscuro de la danta. El joven tiene el tronco delgado, el adulto se abre en una horqueta alta y el veterano extiende una rama baja hacia un lado. La forma de la copa permite distinguirlos aun con los colores atenuados por la neblina. Los nombres describen las siluetas del juego. La [ficha de roble](../../explora/senderos.js) toma como referencia *Quercus costaricensis*. Las ilustraciones son interpretaciones para el juego y carecen de valor diagnóstico para estimar la edad de un árbol o identificar la especie en el campo.
 
-[![Roble joven, adulto y veterano con la danta original. Una lupa muestra un helecho que crece en la horqueta del veterano.](robles.webp)](robles.webp)
+<a href="robles.webp"><img src="robles.webp" width="480" alt="El veterano junto al aguacatillo y el quetzal. Debajo se comparan los tres robles antes y después del ajuste, con el helecho en la misma horqueta."></a>
 
-**Una pista para El bosque escondido.** La guardaparque muestra el detalle ampliado y pregunta «¿En cuál de los robles se esconde este helecho?». Al acertar, puede decir «¡Lo encontraste! Este helecho crece sobre la rama del roble». Si hace falta una pista, invita a mirar donde se juntan las ramas. Se puede aceptar un toque en todo el árbol para que el niño no tenga que acertar en una hoja diminuta. Es una propuesta para el capítulo 3 de Aventura.
+**Estilo de la versión 2.** La copa se organiza en grupos de hojas pequeñas con nervaduras y reflejos amarillo verdosos. Las sombras toman el verde azulado del aguacatillo. La corteza tiene vetas curvas en tonos cobrizos, musgo en los lomos de las ramas y manchas de líquenes claros. Se conservan las tres formas de la copa, las dimensiones de los WebP, los apoyos y las coordenadas del jardín. La versión cambia solo en las tres entradas de los robles. El conjunto pesa 29 048 bytes menos que en la primera entrega.
+
+La escena superior es una composición de referencia con la danta y el quetzal del juego. Las dos franjas inferiores muestran la pregunta del capítulo dibujada en Canvas al mismo tamaño, con el arte anterior y el nuevo.
+
+**Una pista para El bosque escondido.** La guardaparque muestra el detalle ampliado y pregunta «¿En cuál de los robles se esconde este helecho?». Al acertar, puede decir «¡Lo encontraste! Este helecho crece sobre la rama del roble». Si hace falta una pista, invita a mirar donde se juntan las ramas. Se puede aceptar un toque en todo el árbol para que el niño no tenga que acertar en una hoja diminuta. El PR 5 reconoce el toque en todo el árbol.
 
 | Pieza y archivo | Clave | Alto sugerido | Píxeles | Ancla del tronco | Bytes |
 | --- | --- | ---: | ---: | --- | ---: |
-| [Joven](../../explora/arte/comun/roble-joven.webp) | `robleJoven` | 112 S | 198 × 336 | `[0.48, 1]` | 27 116 |
-| [Adulto](../../explora/arte/comun/roble-adulto.webp) | `robleAdulto` | 153 S | 325 × 459 | `[0.47, 1]` | 50 486 |
-| [Veterano](../../explora/arte/comun/roble-veterano.webp) | `robleVeterano` | 180 S | 670 × 540 | `[0.42, 1]` | 117 610 |
+| [Joven](../../explora/arte/comun/roble-joven.webp) | `robleJoven` | 112 S | 198 × 336 | `[0.48, 1]` | 20 718 |
+| [Adulto](../../explora/arte/comun/roble-adulto.webp) | `robleAdulto` | 153 S | 325 × 459 | `[0.47, 1]` | 42 096 |
+| [Veterano](../../explora/arte/comun/roble-veterano.webp) | `robleVeterano` | 180 S | 670 × 540 | `[0.42, 1]` | 103 350 |
 
 **Ubicación en Vida libre.** El joven puede marcar el paso del claro al bosque. El adulto da continuidad al robledal y el veterano puede servir de referencia al regresar. Conservar la posición y la orientación de cada árbol en ambos sentidos del recorrido. En el veterano, dejar espacio hacia el lado de la rama baja. Al reflejarlo, mantener el eje de giro en la raíz. Reservar al aguacatillo la rama de apoyo para el quetzal.
 
-**Integración en Explora.** Las tres piezas del [registro](../../explora/escenas.js) son WebP transparentes, estáticas y sin textos ni sombras incorporadas. En conjunto ocupan 195 212 bytes y unos 2,20 MiB al decodificarse en RGBA. No requieren sonido ni poses nuevas. Se conservan `oak1` y `oak2` para las escenas existentes. La lámina de arriba es solo una referencia de arte.
+**Integración en Explora.** Las tres piezas del [registro](../../explora/escenas.js) son WebP transparentes, estáticas y sin textos ni sombras incorporadas. En conjunto ocupan 166 164 bytes y unos 2,20 MiB al decodificarse en RGBA. No requieren sonido ni poses nuevas. Se conservan `oak1` y `oak2` para las escenas existentes. La lámina de arriba es solo una referencia de arte.
 
 Las entradas tienen `capitulos: []`. En la combinación con el PR 5, la escena solicita los árboles por su campo `piezas` y el motor resuelve la sombra y la ordenación por la base. La primera lámina ilustraba la pista con un recorte del árbol. Para la pregunta actual se dibuja `helechoEpifito` sobre la horqueta y se muestra la misma planta en la lupa.
 
-**Revisión visual.** Se compararon las siluetas con la danta original en dos composiciones independientes de Canvas de 390 × 844 y 844 × 390 píxeles. Se comprobó el apoyo con y sin reflejo horizontal. Tras integrar el capítulo, queda revisar el encuadre con la palanca en ambos lados, la zona táctil, las oclusiones al caminar y la fluidez en un Android físico.
+**Revisión visual.** En una copia con el PR 5 se revisaron los robles junto al aguacatillo y la danta en Canvas a 390 × 844 y 844 × 390. El giro reutilizó las imágenes en caché. Se comprobaron los pies de cada tronco con y sin reflejo y el apoyo de las cuatro epífitas en el veterano. Las zonas de selección de los tres árboles conservaron al menos 44 × 44 píxeles CSS a seis anchos de pantalla. Queda por probar la lectura, el tacto y la fluidez en un Android físico.
 
 ## El jardín del roble
 
@@ -169,7 +167,7 @@ En el capítulo 3, cuando el niño reconoce el roble veterano, la guardaparque l
 | [Orquídea mosca](../../explora/arte/comun/orquidea-epifita.webp) | `orquideaEpifita` | 178 × 102 | `[0.50, 0.885]` | `[431, 340, 63]` | 12 230 |
 | [Musgo](../../explora/arte/comun/musgo-rama.webp) | `musgoRama` | 178 × 120 | `[0.50, 0.62]` | `[127, 290, 70]` | 12 186 |
 
-La bromelia tiene varias capas de hojas alrededor del agua. La cepa de orquídeas se extiende sobre la rama derecha y luce cuatro flores pequeñas a distintas alturas. El musgo cubre casi el mismo ancho de corteza, con una altura un 29 % menor y brotes individuales mucho más finos. Las cuatro plantas están en la versión 2. El verde frío de las frondas y la espiral clara distinguen el helecho de los penachos de los otros dos robles. El cambio suma 356 bytes. Se mantienen el tamaño y el ancla. Las plantas pintadas en el veterano quedan debajo de las piezas del jardín. Las dos láminas de estudio anteriores muestran la primera versión del helecho. La muestra de Guardián de los robles usa la actual.
+La bromelia tiene varias capas de hojas alrededor del agua. La cepa de orquídeas se extiende sobre la rama derecha y luce cuatro flores pequeñas a distintas alturas. El musgo cubre casi el mismo ancho de corteza, con una altura un 29 % menor y brotes individuales mucho más finos. Las cuatro plantas están en la versión 2. El verde frío de las frondas y la espiral clara distinguen el helecho de los penachos de los otros dos robles. El cambio suma 356 bytes. Se mantienen el tamaño y el ancla. Las plantas pintadas en el veterano quedan debajo de las piezas del jardín. Las vistas del jardín y de Guardián de los robles usan el veterano y el helecho de la versión 2.
 
 **Integración para Claude Duet**
 
