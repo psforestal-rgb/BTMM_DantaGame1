@@ -15,11 +15,15 @@ function charSprite(id){
  let [x,y,w,h]=atlas[id],c=document.createElement('canvas');c.width=w;c.height=h;
  c.getContext('2d').drawImage(bitmap,x,y,w,h,0,0,w,h);let item={canvas:c,w,h};sprites.set(id,item);return item
 }
+// Claves nuevas del arte que todavía no tienen dibujo propio: mientras no llega el WebP se usa este dibujo del atlas.
+const sustitutos={robleMusgoso:'oak1',visitanteCamara:'tour_cam',visitanteComida:'visitor',visitanteSaluda:'tour_wave'};
+const provisionalDe=k=>atlas[k]?k:sustitutos[k]||k;
 // Un recurso registrado en escenas.js reemplaza al provisional con la misma clave (salvo la danta).
-function arte(g,k,x,y,h,flip=false,rot=0){
+// estado elige las celdas de un personaje con hoja de fotogramas por estados (ver recursos.js).
+function arte(g,k,x,y,h,flip=false,rot=0,estado){
  g.save();g.translate(x,y);if(flip)g.scale(-1,1);if(rot)g.rotate(rot);
- if(recursos.dibujar(g,k,h,tiempo,datos.reducir||componiendo)){}
- else if(atlas[k]){
+ if(recursos.dibujar(g,k,h,tiempo,datos.reducir||componiendo,estado)){}
+ else if(atlas[k=provisionalDe(k)]){
   const [a,b,w,v]=atlas[k],r=w*h/v;
   g.drawImage(bitmap,a,b,w,v,-r/2,-h,r,h)
  }else{
@@ -36,7 +40,7 @@ function muestra(k){
 }
 // Mundo y cámara. Un capítulo con mundo.ancho mayor que 1 es más ancho que la pantalla y la cámara sigue a la danta.
 const cam={x:0,y:0};
-const mundoActual=()=>juega?escenas[rutas[estado.ruta]?.id]?.mundo:null;
+const mundoActual=()=>juega?escenas[idEscena()]?.mundo:null;
 function anchoMundo(){return mundoActual()?.ancho||1}
 function altoMundo(){return mundoActual()?.alto||1}
 const mundoGrande=()=>anchoMundo()>1||altoMundo()>1;
@@ -59,7 +63,7 @@ function reajustar(){
  }
  for(let c of [canvas,fondo,borde]){c.width=Math.round(W*dpr);c.height=Math.round(H*dpr)}
  ctx.setTransform(dpr,0,0,dpr,0,0);
- if(juega)centrarCamara();
+ if(juega){centrarCamara();reubicarVisitantes()}
  if(listo){escenario();pintar()}
 }
 function degradado(g,y1,y2,...colores){
@@ -83,16 +87,11 @@ function sombra(g,x,y,w,alfa=1){
 function arbol(g,k,x,y,h,flip=false){
  sombra(g,x,y,h*.43);arte(g,k,x,y,h,flip)
 }
-function camino(g,inicio,idx,via=false){
+function camino(g,inicio,idx){
  const cx=inicio?(ancho?.7:.51):.5;
  const anch=inicio?.38:.19,alfa=inicio?.64:.67;
  const a=H*(inicio?.51:.27),b=H;
  function p(t,signo){
-   if(via&&!inicio){
-    const y=lerp(a,b,t),delta=(y-Y(46))/H;
-    const v=delta>.02?22*smoothstep(.04,.34,delta):15*smoothstep(.05,.3,-delta);
-    return [X(40+v)+signo*S*(14+18*t),y]
-   }
    return [W*cx+Math.sin(t*6+idx*1.23)*W*(inicio?.08:.135)+signo*(.035+t*anch)*Math.min(H*.91,W)*.62,lerp(a,b,t)]
  }
  g.save();g.globalAlpha=alfa;g.beginPath();
@@ -126,7 +125,9 @@ function charca(g,x,y,rx,ry){
 }
 // Rasgos de juego de cada capítulo, definidos en senderos.js. Evitan depender del número de capítulo.
 function rasgo(n,r=estado.ruta){return !!rutas[r]?.rasgos?.includes(n)}
-const idEscena=()=>juega?rutas[estado.ruta].id:'portada';
+// Escena de una ruta: la suya o la que comparte (el capítulo 2 y Vida libre usan la escena del parque).
+const escenaDe=r=>r?(r.escena||r.id):null;
+const idEscena=()=>juega?escenaDe(rutas[estado.ruta]):'portada';
 const capasOrden=new Map();
 // Orden estable por z: dos capas con el mismo z se pintan en el orden en que aparecen.
 function capasOrdenadas(id){
@@ -161,7 +162,7 @@ const capasProvisionales={
   }
  },
  bruma(g,e){const v=degradado(g,e.y-H*.025,e.y+H*.08,'#faf3b100','#fff4c667','#f3edbe00');g.fillStyle=v;g.fillRect(0,e.y-H*.03,W,H*.13)},
- camino(g,e,c){camino(g,e.home,c.fase??e.i,!!c.via)},
+ camino(g,e,c){camino(g,e.home,c.fase??e.i)},
  pradera(g,e){
   const pc=Math.min(430,Math.floor(W*H/(S*S*900))),rng=e.rng,inicio=e.inicio;
   for(let j=0;j<pc;j++){
@@ -293,7 +294,9 @@ function escenario(){
  const g=fondo.getContext('2d');g.setTransform(dpr,0,0,dpr,0,0);
  const capa=borde.getContext('2d');capa.setTransform(dpr,0,0,dpr,0,0);capa.clearRect(0,0,W,H);
  const id=idEscena(),esc=escenas[id],home=!juega;
- recursos.preparar(id,home?rutas[0].id:rutas[estado.ruta+1]?.id);
+ // En memoria: el arte de esta escena y el de la siguiente de Aventura.
+ const sig=home?aventura[0]:aventura[aventura.indexOf(rutas[estado.ruta])+1];
+ recursos.preparar(id,escenaDe(sig));
  const e={home,i:home?0:estado.ruta,tema:esc.paleta,rng:semillaAzar(esc.semilla),horizonte:esc.horizonte};
  e.y=H*e.horizonte;e.inicio=e.y+.049*H;
  componiendo=true;
@@ -362,16 +365,13 @@ function floraPortada(g){
  arte(g,'bambu',W*(ancho?.425:.02),H*.77,tallo*.81);
  arte(g,'puya',W*(ancho?.9:.92),H*.88,tallo);
 }
+// La Interamericana del capítulo 6, con postes en las dos orillas. No tiene túnel ni paso de fauna.
 function carretera(g){
  const a=Y(38),b=Y(56),m=(a+b)/2;
  g.fillStyle='#817d86';g.fillRect(0,a,W,b-a);g.fillStyle='#dedbbd';
  for(let y of [a,b]){g.fillRect(0,y-S*2,W,4*S);linea(g,0,y+(m-y)*.25,W,y+(m-y)*.25,'#ffffec',1.9*S)}
  g.setLineDash([14*S,13*S]);linea(g,0,m,W,m,'#ffdf7a',2.7*S);g.setLineDash([]);
- for(let j=1;j<10;j++){
-  if(Math.abs(j*10-40)<14)continue;
-  for(let y of [a,b]){let x=X(j*10);linea(g,x,y,x,y-10*S,'#f6f4e1',4*S);linea(g,x,y-8*S,x,y-10*S,'#293f4b',4*S)}
- }
- const x=X(40);trazo(g,'M'+(x-29*S)+' '+a+' l'+9*S+' '+(-10*S)+' h'+40*S+' l'+9*S+' '+10*S+'Z','#37473d','#e9dcaa',3*S)
+ for(let j=1;j<10;j++)for(let y of [a,b]){let x=X(j*10);linea(g,x,y,x,y-10*S,'#f6f4e1',4*S);linea(g,x,y-8*S,x,y-10*S,'#293f4b',4*S)}
 }
 // El desnivel de la orilla depende de la posición, nunca del tiempo. Al parar se fija también la sombra.
 function nivelCharca(){
@@ -452,15 +452,13 @@ function objetoVisible(o){
 }
 function lienzoObjeto(o){
  let [id,k,u,v,tam]=o,x=X(u),y=Y(v),h=S*tam;
- if(ancho&&k==='paso')h*=.9;
- if(k==='paso'){h=Math.min(h,rect.h*.23);y=Y(65)}
  if(k==='agua'&&ancho)h*=.78;
  // El quetzal posado ocupa una silueta vertical. El pie del área táctil
  // sigue en la misma coordenada del sendero, también en Vida libre.
  if(k==='quetzal')return {id,k,x,y,w:h*1.72,h:h*1.94,base:o};
- if(rasgo('via')&&id==='canas'&&estado.paso===3)k='mordido';
- if(rasgo('via')&&id==='par'&&estado.paso<2&&!libre){x=X(62);y=Y(6)}
- let r=recursos.proporcion(k)??(atlas[k]?atlas[k][2]/atlas[k][3]:({agua:1.96,musgo:1.62,semilla:1.46,paso:1.31,brote:.93,roseta:1.6,dalia:.81,dalia2:.82,bambu:1.08,bayas:1.06}[k]||1));
+ if(rasgo('carretera')&&id==='canas'&&estado.paso>=2)k='mordido';
+ const kp=provisionalDe(k);
+ let r=recursos.proporcion(k)??(atlas[kp]?atlas[kp][2]/atlas[kp][3]:({agua:1.96,musgo:1.62,semilla:1.46,paso:1.31,brote:.93,roseta:1.6,dalia:.81,dalia2:.82,bambu:1.08,bayas:1.06,casaPoblado:1.46,torreTelecomunicaciones:.5}[k]||1));
  return {id,k,x,y,w:h*r,h,base:o}
 }
 function objetos(){return rutas[estado.ruta].objetos.filter(objetoVisible).map(lienzoObjeto)}
@@ -489,7 +487,6 @@ function pintarObjeto(o,t){
   if(k!=='sloth')sombra(ctx,x,y,w*.42,.65);
   const rot=['dalia','dalia2','hojas','bambu','bayas','arbusto'].includes(k)?Math.sin(t*1.4+x)*.032:0;
   if(k==='coati')x+=Math.sin(t*1.05)*7*S;
-  if(k==='paso'&&estado.cruzo&&estado.paso<3)ctx.globalAlpha=.97;
   if(k==='brote'&&florecer>0){
    h*=.4+.6*smoothstep(0,1.4,1.4-florecer)
   }
@@ -523,7 +520,7 @@ function huella(g,x,y,a,r,color){
 function partida(){
  const t=datos.reducir?0:tiempo,lista=objetos(),obj=lista.find(o=>o.id===actual()?.[0]);
  const px=X(estado.x),py=Y(estado.y);
- if(rasgo('via'))trafico(t);
+ if(rasgo('carretera'))trafico(t);
  if(rasgo('interamericana'))traficoSector(t);
  if(rasgo('amanecer')&&estado.paso===3){
   const sol=ctx.createRadialGradient(W*.74,H*.19,0,W*.74,H*.19,H*.59);
@@ -541,7 +538,6 @@ function partida(){
  if(obj&&pistaT>0){
   const a=Math.atan2(obj.y-py,obj.x-px);
   let len=Math.min(132*S,Math.hypot(obj.x-px,obj.y-py));
-  if(rasgo('via')&&estado.cruzo&&obj.y>Y(49))len=0;
   for(let i=1;i<6;i++){
    let u=datos.reducir?i/6:(i+t*1.5)%6/6;
    const x=px+Math.cos(a)*len*u,y=py+Math.sin(a)*len*u-S*24;
@@ -553,10 +549,8 @@ function partida(){
   arte(ctx,Math.floor(t*4)%2?'hunter_walk1':'hunter_walk2',x,y,90*S);
   arte(ctx,'dog_alert',x+38*S,y+17*S,40*S)
  }
- const anim=cruzando>0,fin=anim?1-cruzando/1.55:0;
  let tapir=()=>{
-  let x=anim?X(40):px,y=anim?Y(68-39*fin):py,k=S*(ancho?1.01:.955)*(.94+estado.y*.0019);
-  if(anim)ctx.globalAlpha=1-smoothstep(.02,.24,fin)+smoothstep(.78,.98,fin);
+  let x=px,y=py,k=S*(ancho?1.01:.955)*(.94+estado.y*.0019);
   const agua=nivelCharca();
   y-=S*19*agua;
   danta(x,y,k,estado.dir,bocado);
@@ -572,16 +566,13 @@ function partida(){
  const extra=dibujablesSector(),orden=extra.length?lista.concat(extra):lista;
  for(let o of orden.sort((a,b)=>a.y-b.y)){
   if(o===posado)continue;
-  if(o.y>py+4&&tapir&&o.k!=='agua'&&!anim){tapir();tapir=null}
+  if(o.y>py+4&&tapir&&o.k!=='agua'){tapir();tapir=null}
   if(o.pintar){if(o.x>-o.w-60*S&&o.x<W+o.w+60*S)o.pintar();continue}
   const tapa=o.y>py+4&&Math.abs(px-o.x)<o.w*.45&&py>o.y-o.h-20*S;
   ctx.save();if(tapa&&o.k!=='agua')ctx.globalAlpha=.53;
   pintarObjeto(o,t);ctx.restore()
  }
  if(tapir)tapir();
- if(rasgo('via')&&estado.cruzo&&!anim){
-  anillo(X(40),Y(34),19*S,5*S,'#fff2bb',2*S)
- }
  capasDinamicas(100,210);
  if(esNoche()){
   nocturno(t)

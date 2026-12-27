@@ -84,24 +84,30 @@ const recursos=(()=>{
   return Promise.all([...usar].map(cargar))
  }
  // Celda de una hoja de fotogramas según el tiempo. Con Reducir el movimiento siempre el fotograma de reposo.
- function celda(e,t,quieto){
+ // Con fotogramas.estados ({camina:[0,5],foto:[7],...}) un personaje usa solo las celdas de su estado: el
+ // primer número es la primera celda y el segundo la última; con Reducir el movimiento, la primera del estado.
+ function celda(e,t,quieto,estado){
   const f=e.fotogramas;
   if(!f)return [0,0,e.ancho,e.alto];
   const n=Math.max(1,f.n|0),col=Math.max(1,f.columnas|0),w=e.ancho/col,h=e.alto/Math.ceil(n/col);
-  let i=quieto?(f.reposo|0):Math.floor(t*(f.fps||8));
-  i=f.bucle===false?Math.min(i,n-1):((i%n)+n)%n;
+  const rango=estado&&f.estados?.[estado];
+  let i;
+  if(rango){const [a,b=a]=rango,largo=b-a+1;i=a+(quieto?0:((Math.floor(t*(f.fps||8))%largo)+largo)%largo)}
+  else{i=quieto?(f.reposo|0):Math.floor(t*(f.fps||8));i=f.bucle===false?Math.min(i,n-1):((i%n)+n)%n}
+  i=clampCelda(i,n);
   return [(i%col)*w,Math.floor(i/col)*h,w,h]
  }
+ function clampCelda(i,n){return Math.min(n-1,Math.max(0,i|0))}
  function proporcion(k){
   const e=imagen(k)&&entrada(k);
   if(!e)return null;
   const [, ,w,h]=celda(e,0,true);return w/h
  }
  // Dibuja un recurso con su ancla en (0,0) y alto h. Devuelve false si no está listo.
- function dibujar(g,k,h,t,quieto){
+ function dibujar(g,k,h,t,quieto,estado){
   const img=imagen(k);
   if(!img)return false;
-  const e=entrada(k),[sx,sy,sw,sh]=celda(e,t,quieto),w=h*sw/sh,[ax,ay]=e.ancla||[.5,1];
+  const e=entrada(k),[sx,sy,sw,sh]=celda(e,t,quieto,estado),w=h*sw/sh,[ax,ay]=e.ancla||[.5,1];
   g.drawImage(img,sx,sy,sw,sh,-w*ax,-h*ay,w,h);return true
  }
  return {

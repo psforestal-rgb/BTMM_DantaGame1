@@ -99,7 +99,7 @@ export function validar({recursosArte,escenas,rutas,provisionales,atlas},carpeta
   }
   if(dinamicas>LIMITES.dinamicas)errores.push('escena '+id+': más de tres capas dinámicas');
  }
- for(const r of rutas)if(!escenas[r.id])errores.push('capítulo '+r.id+': no tiene escena');
+ for(const r of rutas)if(!escenas[r.escena||r.id])errores.push('capítulo '+r.id+': no tiene escena');
  // Peso y memoria según la sección 9 del contrato.
  const guiones=[...readFileSync(join(carpeta,'index.html'),'utf8').matchAll(/<script defer src="([^"?]+)/g)].map(m=>m[1]);
  let inicial=['index.html','estilo.css','fredoka-500.woff2','fredoka-600.woff2',...comun,...guiones].reduce((a,f)=>a+transferido(join(carpeta,f)),0);

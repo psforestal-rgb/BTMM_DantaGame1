@@ -37,7 +37,7 @@ function dirigirPalanca(e){
  perilla.style.transform='translate3d('+v.px+'px,'+v.py+'px,0)'
 }
 function tomarPalanca(e){
- if(!juega||panel.open||cruzando||datos.mando==='tocar'||mando.dedo!==null||e.button!==0)return;
+ if(!juega||panel.open||datos.mando==='tocar'||mando.dedo!==null||e.button!==0)return;
  if(!libre&&estado.paso===3)return;
  e.preventDefault();
  const r=disco.getBoundingClientRect();
@@ -46,7 +46,7 @@ function tomarPalanca(e){
  if(enfocar){
   enfocar=false;$('observar').classList.remove('activo');aviso()
  }
- if(estado.ruta===0&&!estado.paso&&!pistaT&&!libre)aviso();
+ if(esTutorial()&&!pistaT&&!libre)aviso();
  mando.dedo=e.pointerId;mando.cx=r.left+r.width/2;mando.cy=r.top+r.height/2;
  mando.radio=Math.min(r.width,r.height)*.255;
  disco.setPointerCapture(e.pointerId);

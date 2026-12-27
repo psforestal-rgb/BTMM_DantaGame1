@@ -33,6 +33,8 @@ function mundo(W,H,datos={}){
   cercaDe=()=>detalles++;
   pregunta=()=>{preguntas++;panel.open=true};cerrar=()=>panel.open=false;
   function sim(seconds){for(let i=0;i<seconds*60;i++)avanzar(1/60)}
+  // Índice de una ruta por su id: las pruebas no dependen del número de capítulo.
+  const R=id=>{const i=indiceRuta(id);if(i<0)throw Error('Falta la ruta '+id);return i};
   function apuntar(tipo,dx=0,dy=0,id=1){
    const r=disco.getBoundingClientRect();
    disco.events[tipo]({button:0,pointerId:id,clientX:r.left+r.width/2+dx,clientY:r.top+r.height/2+dy,preventDefault(){}})
@@ -49,24 +51,29 @@ function mundo(W,H,datos={}){
  return {run,listeners,datos}
 }
 for(const [w,h] of [[320,568],[390,844],[844,390],[1363,936]])for(const peq of [true,false]){
- test((peq?'Peques':'Grandes')+' '+w+' × '+h+' · 21 pasos, 7 decisiones, 21 láminas',()=>{
+ test((peq?'Peques':'Grandes')+' '+w+' × '+h+' · 7 capítulos y la ruta extra: 24 pasos, 8 decisiones, 20 láminas',()=>{
  const env=mundo(w,h);
  env.run(`datos.mando='tocar';datos.peques=${peq};datos.encuentro=true;
- assert.equal(rutas.length,7);
- for(let i=0;i<7;i++){
-  iniciar(i);
-  for(const id of [['pizote'],['ave'],[],[],['animal'],[],[]][i])visita(id);
+ assert.equal(aventura.length,7);
+ const jugables=[...aventura,...rutas.filter(r=>!r.aventura&&!r.soloLibre)];assert.equal(jugables.length,8);
+ const extra={despertar:['pizote'],senderos:['ave'],robledal:['ave'],jardinera:['animal']};
+ jugables.forEach((r,n)=>{
+  iniciar(rutas.indexOf(r));
+  for(const id of extra[r.id]||[])visita(id);
   for(let j=0;j<3;j++){
    assert.equal(estado.paso,j);
-   if(i===3&&j===0){ir(X(78),Y(12),false);sim(3);assert.ok(estado.y>=62);assert.equal(estado.cruzo,false)}
+   // En la carretera la danta se queda del lado del bosque, aunque se toque el asfalto.
+   if(r.id==='carretera'&&j===0){ir(X(78),Y(12),false);sim(3);assert.ok(estado.y>=62);ir(X(40),Y(45),true);sim(2);assert.ok(estado.y>=62)}
    visita(fase().pasos[j][0]);
    assert.equal(estado.paso,j+1,fase().nombre+' paso '+j);
-   if(i===3&&j===1){assert.ok(estado.cruzo);assert.ok(estado.y<34)}
   }
-  assert.equal(preguntas,i+1);
-  completar();assert.equal(datos.hechas.length,i+1)
- }
- assert.equal(datos.album.length,21, Object.keys(fichas).filter(id=>!datos.album.includes(id)).join(','));
+  assert.equal(preguntas,n+1);
+  completar();assert.equal(datos.hechas.length,n+1);assert.ok(datos.hechas.includes(r.id))
+ });
+ const ganables=Object.keys(fichas).filter(id=>!laminasRetiradas.has(id));
+ assert.equal(ganables.length,20);
+ assert.deepEqual(ganables.filter(id=>!datos.album.includes(id)),[]);
+ assert.ok(!datos.album.includes('paso'),'la lámina del paso de fauna ya no se gana');
  assert.equal(datos.partida,null);
  `)
  })
@@ -75,12 +82,15 @@ test('Continuar y explorar sin reemplazar la aventura',()=>{
  const datos={'danta.run.v1':'partida anterior'};let ses=mundo(390,844,datos);
  ses.run("iniciar(0);visita('flor');guardar()");
  const env=mundo(844,390,datos);
- env.run("iniciar(0,false,true);assert.equal(estado.paso,1);visita('otra');assert.equal(estado.paso,2);iniciar(4,true);sim(12);guardar();assert.equal(datos.partida.ruta,0);assert.equal(datos.partida.paso,2)");
+ env.run("iniciar(0,false,true);assert.equal(estado.paso,1);visita('otra');assert.equal(estado.paso,2);iniciar(R('turbera'),true);sim(12);guardar();assert.equal(datos.partida.ruta,'despertar');assert.equal(datos.partida.paso,2)");
  assert.equal(datos['danta.run.v1'],'partida anterior')
 })
-test('Movilidad reducida, paso de fauna y visita libre',()=>{
+test('Movilidad reducida y visita libre a la carretera sin túnel ni objetivos sobre el asfalto',()=>{
  const env=mundo(320,568);
- env.run(`datos.reducir=true;iniciar(3,true);visita('tunel');assert.ok(estado.cruzo);visita('canas');assert.ok(datos.album.includes('bambu'));visita('tunel');assert.ok(!estado.cruzo)`)
+ env.run(`datos.reducir=true;iniciar(R('carretera'),true);
+  assert.ok(!fase().objetos.some(o=>o[0]==='tunel'||o[1]==='paso'));
+  for(let i=0;i<40;i++){retoLibre();const o=fase().objetos.find(o=>o[0]===libreId);assert.ok(o[3]>59,'meta del lado del bosque: '+libreId)}
+  libreId='canas';visita('canas');assert.ok(datos.album.includes('bambu'));assert.ok(estado.y>=62)`)
 })
 test('Fotos con archivo y crédito y persistencia restringida',()=>{
  const env=mundo(412,892);
@@ -118,7 +128,7 @@ test('Compatibilidad con partidas sin sellos y descarte de datos ajenos',()=>{
   const env=mundo(390,844,{'huellas.explora.1':JSON.stringify({...previo,sellos})});
   env.run(`assert.equal(datos.sellos.length,${Array.isArray(sellos)?1:0});
    assert.equal(datos.album.join(','),'roble,guarda');
-   assert.equal(datos.recuerdo[0],'roble');assert.equal(datos.hechas[0],1)`)
+   assert.equal(datos.recuerdo[0],'roble');assert.equal(datos.hechas[0],'robledal')`)
  }
 });
 test('Fauna, binoculares y mochila dan otra oportunidad antes de resolver',()=>{
@@ -233,17 +243,17 @@ test('Cambio de mano, toque tradicional y recuperación de entradas interrumpida
 for(const [w,h] of [[320,568],[390,844],[568,320],[844,390],[1363,936]])for(const lado of ['izquierda','derecha']){
  test('21 objetivos con la palanca a la '+lado+' · '+w+' × '+h,()=>{
   mundo(w,h).run(`elegirMando('${lado}');
-   for(let i=0;i<7;i++){
-    iniciar(i);
+   for(const r of aventura){
+    iniciar(rutas.indexOf(r));
     for(let j=0;j<3;j++){
-     const meta=objetos().find(o=>o.id===actual()[0]);
-     const dx=meta.x-X(estado.x),dy=meta.y-Y(estado.y);
-     apuntar('pointerdown',dx,dy);
-     for(let n=0;n<300&&estado.paso===j&&!cruzando;n++)avanzar(1/60);
+     // La palanca se reorienta hacia la meta cada medio segundo: en el parque la cámara se mueve.
+     for(let n=0;n<1400&&estado.paso===j;n++){
+      if(n%30===0){const meta=objetos().find(o=>o.id===actual()[0]);apuntar('pointerup');apuntar('pointerdown',meta.x-X(estado.x),meta.y-Y(estado.y))}
+      avanzar(1/60)
+     }
      apuntar('pointerup');sim(2.4);
-     assert.equal(estado.paso,j+1,'Objetivo '+meta.id+' en '+fase().nombre);
-     assert.equal(mando.dedo,null);
-     if(i===3&&j===1)assert.ok(estado.cruzo&&estado.y<34)
+     assert.equal(estado.paso,j+1,'Objetivo '+fase().pasos[j][0]+' en '+fase().nombre);
+     assert.equal(mando.dedo,null)
     }
     completar()
    }
@@ -277,8 +287,8 @@ test('El quetzal mueve la cabeza y las plumas sin despegar las patas de la rama'
   assert.equal(apoyo.borde,W);
   datos.reducir=true;tiempo=2;portada();assert.equal(apoyo.t,0);
   datos.reducir=false;
-  for(const i of [1,5]){
-   iniciar(i);const ave=objetos().find(o=>o.k==='quetzal');
+  for(const i of [R('robledal'),R('paramo'),R('parque')]){
+   iniciar(i,rutas[i].soloLibre);centrarCamara();const ave=objetos().find(o=>o.k==='quetzal');
    fijo(()=>pintarObjeto(ave,tiempo));
    assert.equal(apoyo.x,ave.x);assert.ok(apoyo.y>ave.y-ave.h&&apoyo.y<ave.y)
   }`)
@@ -287,8 +297,8 @@ test('El quetzal mueve la cabeza y las plumas sin despegar las patas de la rama'
 test('La cabeza y las plumas del quetzal se pueden tocar en ambas rutas y en Vida libre',()=>{
  for(const [w,h] of [[320,568],[390,844],[568,320],[844,390],[1363,936]]){
   mundo(w,h).run(`
-   for(const ruta of [1,5]){
-    iniciar(ruta);
+   for(const ruta of [R('robledal'),R('paramo'),R('senderos')]){
+    iniciar(ruta);estado.x=24;estado.y=40;centrarCamara();
     const ave=objetos().find(o=>o.k==='quetzal'),{x,y,h,id}=ave;
     assert.equal(y,Y(ave.base[3]));
     for(const [dx,dy] of [[.05,.82],[0,.57],[-.31,.16],[-.39,.09]]){
@@ -297,7 +307,7 @@ test('La cabeza y las plumas del quetzal se pueden tocar en ambas rutas y en Vid
     const previos=detalles;observar();ir(x+.05*h,y-.82*h,true);
     assert.equal(detalles,previos+1);assert.equal(estado.paso,0);
     assert.ok(datos.album.includes('quetzal'));
-    iniciar(ruta,true);libreId=id;
+    iniciar(ruta,true);estado.x=24;estado.y=40;centrarCamara();libreId=id;
     const hallazgos=datos.libres;ir(x,y-h*.65,true);
     assert.equal(datos.libres,hallazgos+1)
    }`)
@@ -392,7 +402,7 @@ test('La sonrisa precede al guiño y ambos se interrumpen al caminar o morder',(
   const corte=expressionAmounts();
   assert.equal(corte.sonrisa,0);assert.equal(corte.bite,0);assert.equal(corte.blink,0);assert.equal(corte.move,0);
   apuntar('pointerup');sim(.5);assert.equal(expressionAmounts().bite,0);
-  iniciar(3);sim(3.3);assert.notEqual(f.kind,'guino');assert.equal(f.ultimoGuino,inicio);
+  iniciar(R('carretera'));sim(3.3);assert.notEqual(f.kind,'guino');assert.equal(f.ultimoGuino,inicio);
   datos.peques=false;sim(inicio+26-f.clock);
   // A los 26 s el siguiente sorteo queda programado para después del límite de 28 s.
   resetDantaExpressions();sim(3.47);assert.equal(f.kind,'guino');assert.equal(expressionAmounts().blink,1);
@@ -434,7 +444,7 @@ test('La pista reutiliza el olfateo sin reiniciarlo ni adelantar el siguiente ge
 })
 test('La altura en la orilla es gradual y queda fija al soltar el control',()=>{
  mundo(390,844).run(`(()=>{
-  iniciar(2);estado.y=84;estado.x=79;
+  iniciar(R('turbera'));estado.y=84;estado.x=79;
   let nivel=nivelCharca();assert.equal(nivel,1);
   for(let x=78.5;x>=63;x-=.5){
    estado.x=x;const siguiente=nivelCharca();
@@ -449,7 +459,7 @@ test('Solo la salida de la charca dispara la sacudida y el agua, sin duplicarlas
  const env=mundo(844,390);
  env.run(`(()=>{
   let agua=0;efecto=t=>{if(t==='agua')agua++};
-  iniciar(2);panel.open=false;estado.x=79;estado.y=84;avanzar(1/60);avanzar(1/60);
+  iniciar(R('turbera'));panel.open=false;estado.x=79;estado.y=84;avanzar(1/60);avanzar(1/60);
   assert.equal(sacudidaDanta(),null);assert.equal(agua,0);
   const f=dantaFace;
   f.kind='guino';f.gestureStart=f.clock-.5;f.gestureLength=1.2;
@@ -469,7 +479,7 @@ test('Solo la salida de la charca dispara la sacudida y el agua, sin duplicarlas
   agua=0;
   iniciar(0);panel.open=false;estado.x=79;estado.y=84;avanzar(1/60);estado.x=60;avanzar(1/60);
   assert.equal(agua,0,'en otra ruta no hay charca');
-  datos.reducir=true;gestureMode='off';iniciar(2);panel.open=false;estado.x=79;estado.y=84;avanzar(1/60);estado.x=60;avanzar(1/60);
+  datos.reducir=true;gestureMode='off';iniciar(R('turbera'));panel.open=false;estado.x=79;estado.y=84;avanzar(1/60);estado.x=60;avanzar(1/60);
   assert.equal(agua,0);assert.equal(sacudidaDanta(),null);assert.equal(expressionAmounts().move,0);
  })()`)
 })
@@ -553,26 +563,130 @@ test('Todas las poses siguen en la caché precalentada y una pose estable se com
  })()`)
 })
 
-test('Siete capítulos con id, escena y rasgos; el séptimo es provisional y las partidas anteriores siguen valiendo',()=>{
- const previo={hechas:[0,1,2,3,4,5],album:['roble'],partida:{ruta:5,paso:2,x:50,y:40,dir:1}};
- const env=mundo(390,844,{'huellas.explora.1':JSON.stringify(previo)});
- env.run(`const conocidos=['colibri','cazador','charca','via','germinar','amanecer','interamericana','providencia','visitantes'];
-  assert.equal(rutas.length,7);assert.equal(new Set(rutas.map(r=>r.id)).size,7);
-  for(const r of rutas){assert.ok(escenas[r.id],r.id);assert.ok(r.rasgos.every(x=>conocidos.includes(x)),r.id)}
-  assert.deepEqual(rutas.map(r=>r.id).slice(0,6),['despertar','robledal','turbera','paramo','jardinera','cumbre']);
-  assert.equal(rutas[6].provisional,true);assert.ok(rutas.slice(0,6).every(r=>!r.provisional));
-  // Las mecánicas dependen del rasgo, no del número de capítulo.
-  assert.ok(rasgo('via',3)&&!rasgo('via',6)&&rasgo('charca',2)&&rasgo('cazador',1));
-  assert.equal(datos.hechas.length,6);assert.equal(datos.partida.ruta,5);assert.equal(datos.partida.paso,2);
+test('Aventura sigue el orden acordado con ids estables, escenas y rasgos; el túnel y el mirador ya no son metas',()=>{
+ mundo(390,844).run(`const conocidos=['colibri','cazador','charca','carretera','germinar','amanecer','interamericana','providencia','visitantes'];
+  assert.deepEqual(aventura.map(r=>r.id),['despertar','senderos','robledal','turbera','paramo','carretera','poblado']);
+  assert.deepEqual(aventura.map(r=>r.aventura),[1,2,3,4,5,6,7]);
+  assert.equal(new Set(rutas.map(r=>r.id)).size,rutas.length);
+  for(const r of rutas){assert.ok(escenas[escenaDe(r)],r.id);assert.ok(r.rasgos.every(x=>conocidos.includes(x)),r.id)}
   for(const id of Object.keys(escenas))for(const c of escenas[id].capas)if(c.provisional)assert.ok(capasProvisionales[c.provisional],id+' '+c.id);
-  // Completar el sexto ya no termina la aventura: falta el séptimo.
-  iniciar(5,false,true);completar();assert.equal(datos.partida.ruta,6)`);
- // Una partida que terminó los seis capítulos publicados sigue por el séptimo al tocar Jugar.
- const terminada=mundo(390,844,{'huellas.explora.1':JSON.stringify({hechas:[0,1,2,3,4,5],partida:null})});
- terminada.run(`assert.equal(datos.partida,null);assert.equal(primeraPendiente(),6);datos.hechas.length=0;assert.equal(primeraPendiente(),0);
-  datos.hechas.push(0,1,2,3,4,5,6);assert.equal(primeraPendiente(),0)`);
- const nuevo=mundo(390,844,{'huellas.explora.1':JSON.stringify({hechas:[6,7,-1,'2',3]})});
- nuevo.run(`assert.equal(datos.hechas.join(','),'6,3')`)
+  assert.deepEqual(rutas.filter(r=>r.provisional).map(r=>r.id),['senderos','paramo','carretera','poblado']);
+  assert.deepEqual(rutas.filter(r=>!r.aventura).map(r=>r.id),['jardinera','parque']);
+  // El capítulo 2 y Vida libre comparten el mismo terreno y las mismas piezas.
+  const s=rutas[R('senderos')],p=rutas[R('parque')];
+  assert.equal(escenaDe(s),'parque');assert.equal(escenaDe(p),'parque');assert.equal(s.objetos,p.objetos);
+  // Ningún objetivo ni pieza lleva a un túnel, a un paso de fauna o a un mirador.
+  for(const r of rutas){
+   assert.ok(!r.objetos.some(o=>['paso','mirador'].includes(o[1])||o[0]==='tunel'),r.id);
+   assert.ok(!r.pasos.some(p=>/túnel|paso de fauna|mirador/i.test(p.slice(1).join(' '))),r.id)
+  }
+  const pr=rutas[R('paramo')];assert.ok(pr.objetos.some(o=>o[1]==='torreTelecomunicaciones'));
+  assert.ok(!pr.pasos.some(p=>p[0]==='torre'),'la torre no es una meta');
+  assert.ok(laminasRetiradas.has('paso')&&fichas.paso)`)
+});
+test('Una partida de seis capítulos pasa a la clave 2 por id y la clave 1 queda intacta',()=>{
+ const previo={peques:false,mando:'izquierda',reducir:true,acc:'flower',hechas:[0,1,2,3,4,5],album:['roble','paso','dalia'],recuerdo:['roble'],
+  sellos:['guarda'],libres:7,puntos:15,partida:{ruta:5,paso:2,x:50,y:40,dir:-1,cruzo:false}};
+ const original=JSON.stringify(previo),datos={'huellas.explora.1':original};
+ mundo(390,844,datos).run(`assert.ok(datos.migrada);
+  assert.deepEqual(datos.hechas,['despertar','robledal','turbera','carretera','jardinera','paramo']);
+  assert.deepEqual(datos.partida,{ruta:'paramo',paso:2,dir:-1,x:50,y:40});
+  assert.equal(datos.peques,false);assert.equal(datos.mando,'izquierda');assert.equal(datos.reducir,true);assert.equal(datos.acc,'flower');
+  assert.deepEqual(datos.album,['roble','paso','dalia']);assert.deepEqual(datos.recuerdo,['roble']);assert.deepEqual(datos.sellos,['guarda']);
+  assert.equal(datos.libres,7);assert.equal(datos.puntos,15);
+  // Faltan los senderos (nuevo capítulo 2) y el poblado.
+  assert.equal(rutas[primeraPendiente()].id,'senderos');
+  iniciar(0,false,true);assert.equal(fase().id,'paramo');assert.equal(estado.paso,2);
+  completar();assert.equal(datos.partida.ruta,'poblado');guardar()`);
+ assert.equal(datos['huellas.explora.1'],original,'la clave 1 no se modifica');
+ const nueva=JSON.parse(datos['huellas.explora.2']);
+ assert.deepEqual(nueva.hechas,['despertar','robledal','turbera','carretera','jardinera','paramo']);
+ assert.equal(nueva.partida.ruta,'poblado');
+ // Al volver a abrir se lee la clave 2: la migración no se repite.
+ mundo(844,390,datos).run(`assert.equal(datos.migrada,true);assert.equal(datos.partida.ruta,'poblado');assert.equal(datos.hechas.length,6)`)
+});
+test('El puesto provisional como séptimo capítulo pasa a los senderos y las partidas con objetivos nuevos empiezan ese capítulo',()=>{
+ const con7={hechas:[0,1,2,3,4,5,6],partida:{ruta:6,paso:2,x:30,y:46,dir:1}};
+ mundo(390,844,{'huellas.explora.1':JSON.stringify(con7)}).run(`
+  assert.ok(datos.hechas.includes('senderos'));assert.equal(datos.hechas.length,7);
+  const s=rutas[R('senderos')];assert.deepEqual(datos.partida,{ruta:'senderos',paso:0,dir:1,x:s.inicio[0],y:s.inicio[1]})`);
+ mundo(390,844,{'huellas.explora.1':JSON.stringify({hechas:[],partida:{ruta:3,paso:1,x:40,y:29,dir:1,cruzo:true}})}).run(`
+  assert.equal(datos.partida.ruta,'carretera');assert.equal(datos.partida.paso,0);assert.ok(datos.partida.y>=62);
+  iniciar(0,false,true);assert.equal(fase().id,'carretera');assert.ok(estado.y>=62)`);
+ // Valores ajenos o desconocidos no pasan; la ruta de Vida libre nunca es una partida de Aventura.
+ mundo(390,844,{'huellas.explora.1':JSON.stringify({hechas:[6,7,-1,'2',3]})}).run(`assert.equal(datos.hechas.join(','),'senderos,carretera')`);
+ mundo(390,844,{'huellas.explora.2':JSON.stringify({hechas:['robledal','xx','parque',1],partida:{ruta:'parque',paso:0,x:50,y:50}}),'huellas.explora.1':JSON.stringify({hechas:[0]})}).run(`
+  assert.deepEqual(datos.hechas,['robledal']);assert.equal(datos.partida,null);assert.equal(datos.migrada,false)`)
+});
+test('Vida libre recorre el puesto, los senderos y el robledal sin cambiar de escena y conserva lugar, hora, hallazgos y puntos',()=>{
+ const datos={},env=mundo(844,390,datos);
+ env.run(`datos.partida={ruta:'turbera',paso:1,x:30,y:70,dir:1};const aventuraAntes=JSON.stringify(datos.partida);
+  iniciar(R('parque'),true);assert.equal(idEscena(),'parque');assert.equal(anchoMundo(),5);assert.equal(nombreLugar(),'El puesto');
+  const iniciarReal=iniciar;let inicios=0;iniciar=(...a)=>{inicios++;return iniciarReal(...a)};
+  const meta=libreId,recorrido=[nombreLugar()];let reloj=tiempoLibre,regreso=null;
+  datos.puntos=12;estado.y=56;
+  teclas.add('ArrowLeft');
+  for(let n=0;n<60*80&&nombreLugar()!=='El robledal';n++){
+   // Al llegar a la búsqueda la danta se detiene y suelta las teclas: se vuelven a pulsar.
+   teclas.add('ArrowLeft');avanzar(1/60);assert.ok(tiempoLibre>=reloj);reloj=tiempoLibre;
+   if(recorrido.at(-1)!==nombreLugar())recorrido.push(nombreLugar())
+  }
+  teclas.clear();
+  assert.deepEqual(recorrido,['El puesto','Los senderos','El robledal']);
+  assert.match($('lugar').textContent,/Vida libre · El robledal/);
+  // Al rotar el teléfono cada punto conserva su lugar en el mundo, también las visitas sobre su trazado.
+  const antes=visitantes.map(v=>[v.x,v.y]),xa=estado.x,ya=estado.y;
+  canvas.clientWidth=390;canvas.clientHeight=844;reajustar();
+  assert.equal(estado.x,xa);assert.equal(estado.y,ya);
+  visitantes.forEach((v,i)=>{assert.ok(Math.abs(v.x-antes[i][0])<1e-9&&Math.abs(v.y-antes[i][1])<1e-9)});
+  assert.ok(X(estado.x)>=0&&X(estado.x)<=W,'la cámara sigue a la danta al rotar');
+  // Consultar el mapa no mueve a la danta.
+  plano();assert.equal(estado.x,xa);assert.equal(estado.y,ya);
+  // Regreso al puesto por el mismo terreno.
+  teclas.add('ArrowRight');const vuelta=[nombreLugar()];
+  for(let n=0;n<60*80&&nombreLugar()!=='El puesto';n++){teclas.add('ArrowRight');avanzar(1/60);if(vuelta.at(-1)!==nombreLugar())vuelta.push(nombreLugar())}
+  teclas.clear();
+  assert.deepEqual(vuelta,['El robledal','Los senderos','El puesto']);
+  assert.equal(inicios,0,'ningún cambio de ambiente reinicia la escena');
+  assert.equal(libreId===meta||datos.libres>0,true,'la búsqueda solo cambia al resolverla');
+  assert.ok(tiempoLibre>8,'el reloj de Vida libre siguió corriendo');guardar();
+  assert.equal(JSON.stringify(datos.partida),aventuraAntes,'Vida libre deja intacta la partida de Aventura');
+  assert.ok(Math.abs(datos.paseo.x-estado.x)<1e-9);
+  // Cambiar de lugar desde el mapa de Vida libre conserva la hora.
+  const hora=tiempoLibre;iniciar(R('turbera'),true);assert.equal(tiempoLibre,hora);iniciar(R('parque'),true);assert.equal(tiempoLibre,hora);
+  iniciar=iniciarReal`);
+ const guardado=JSON.parse(datos['huellas.explora.2']);
+ assert.equal(guardado.partida.ruta,'turbera');assert.ok(guardado.paseo.x>70);
+ mundo(390,844,datos).run(`iniciar(R('parque'),true);assert.ok(Math.abs(estado.x-${guardado.paseo.x})<1e-9);assert.equal(nombreLugar(),'El puesto');assert.equal(datos.partida.ruta,'turbera')`)
+});
+test('En el parque las visitas no salen de su trazado: al acercarse con comida, esperar, retroceder ni girar',()=>{
+ for(const [w,h] of [[844,390],[390,844]])mundo(w,h).run(`
+  iniciar(R('parque'),true);esperaCamino=999;
+  const distanciaAlTrazado=v=>{let m=Infinity;for(let i=0;i<v.linea.length-1;i++){const [a,b]=[v.linea[i],v.linea[i+1]];
+   const ax=a[0]*mundoW(),ay=a[1]*mundoH(),bx=b[0]*mundoW(),by=b[1]*mundoH(),px=v.x*mundoW(),py=v.y*mundoH(),dx=bx-ax,dy=by-ay,l=dx*dx+dy*dy;
+   const q=l?clamp(((px-ax)*dx+(py-ay)*dy)/l,0,1):0;m=Math.min(m,Math.hypot(px-ax-q*dx,py-ay-q*dy)/100)}return m};
+  const revisar=()=>{for(const v of visitantes){assert.ok(distanciaAlTrazado(v)<1e-6,v.tipo+' fuera de su trazado');
+   if(v.x<30)assert.equal(v.trazado,'senderos','en el robledal solo sobre los senderos')}};
+  // Recorrido de la danta por senderos, bosque y claro, con paradas, giros y retrocesos.
+  const rng=semillaAzar(5);
+  for(let k=0;k<160;k++){
+   if(k%2){const v=visitantes[Math.floor(rng()*visitantes.length)],[x,y]=puntoSendero(v.linea,v.s+(rng()-.5)*260*S);estado.x=x;estado.y=Math.max(11,y)}
+   else{estado.x=2+rng()*90;estado.y=11+rng()*85}
+   for(let i=0;i<20;i++){avanzarSector(1/60);revisar()}
+  }
+  for(const v of visitantes)assert.ok(['camina','acerca','ofrece','foto','retrocede'].includes(v.estado));
+  // Quien ofrece comida no sigue a la danta cuando ella se interna en el bosque.
+  iniciar(R('parque'),true);esperaCamino=999;
+  const quien=visitantes.find(v=>v.tipo==='alimenta');visitantes=[quien];quien.pausa=99;
+  const [cx,cy]=[quien.x,quien.y];estado.x=cx;estado.y=cy+150*S/mundoH()*100;
+  const lejos=proyectarEnSendero(quien.linea,X(estado.x),Y(estado.y)).d/S;
+  if(lejos>SECTOR.alimentaJunto){const s0=quien.s;sim(2);assert.notEqual(quien.estado,'acerca');assert.equal(quien.s,s0);assert.equal(datos.puntos,0)}
+  // Cuando la danta pasa por el sendero, se acerca por el trazado y ofrece comida desde ahí.
+  datos.puntos=20;const [sx,sy]=puntoSendero(quien.linea,quien.s+120*S);estado.x=sx;estado.y=sy;
+  let acerco=false;for(let i=0;i<180&&datos.puntos===20;i++){avanzarSector(1/60);acerco||=quien.estado==='acerca';revisar()}
+  assert.ok(acerco,'se acerca por su sendero');assert.equal(datos.puntos,10);assert.equal(quien.estado,'ofrece');
+  // Sin visitas en los ambientes libres de personas.
+  for(const id of ['robledal','turbera','paramo','carretera']){iniciar(R(id));assert.equal(visitantes.length,0,id)}`)
 });
 function grabadora(){
  return `(()=>{const llamadas=[];const g=new Proxy({},{get(t,k){
@@ -583,11 +697,11 @@ function grabadora(){
 }
 test('Una capa con arte reemplaza a la provisional sin mover las demás y respeta Reducir el movimiento',()=>{
  for(const [w,h] of [[390,844],[844,390]])mundo(w,h).run(`
-  globalThis.Path2D=class{};iniciar(6);const lienzo=()=>${grabadora()},img={nombre:'banda'};
+  globalThis.Path2D=class{};iniciar(R('parque'),true);const lienzo=()=>${grabadora()},img={nombre:'banda'};
   const registro={bandaP:{src:'arte/cap7-regreso/b.webp',ancho:2048,alto:512},solP:{src:'arte/comun/sol.webp',ancho:200,alto:200,ancla:[.5,.5]},
    pasto:{src:'arte/comun/p.webp',ancho:100,alto:200},charcaP:{src:'arte/cap3-turbera/c.webp',ancho:400,alto:200,ancla:[.5,.5]}};
   recursos.imagen=k=>registro[k]?img:null;recursos.entrada=k=>registro[k]||null;
-  const esc=escenas.puesto,e0=()=>({home:false,i:6,tema:esc.paleta,rng:semillaAzar(esc.semilla),horizonte:.245,y:H*.245,inicio:H*.245+.049*H});
+  const esc=escenas.parque,e0=()=>({home:false,i:R('parque'),tema:esc.paleta,rng:semillaAzar(esc.semilla),horizonte:.245,y:H*.245,inicio:H*.245+.049*H});
   function componer(capas){const g=lienzo(),e=e0(),marcas={};for(const c of capas){const n=g.llamadas.length;pintarCapa(g,c,e,0);marcas[c.id]=JSON.stringify(g.llamadas.slice(n))}return marcas}
   const base=componer(esc.capas.filter(c=>!c.dinamica));
   const cambiada=esc.capas.filter(c=>!c.dinamica).map(c=>c.id==='nubes'||c.id==='lejania'?{...c,src:'bandaP',alto:.2,lineaHorizonte:480,dy:.03}:c);
@@ -639,11 +753,11 @@ test('El arte se descarga una vez, se guarda con su versión y vuelve a lo provi
  env.run(`assert.equal(recursos.imagen('pinoA').desde,'arte/comun/pino.webp?v=3');assert.equal(recursos.imagen('solo7'),null);
   assert.ok(cerradas>=1);assert.equal(avisos.length,1)`)
 });
-test('Sector del puesto: la cámara sigue a la danta y los demás capítulos siguen midiendo una pantalla',()=>{
+test('El parque: la cámara sigue a la danta y los demás capítulos siguen midiendo una pantalla',()=>{
  for(const [w,h] of [[390,844],[844,390]])mundo(w,h).run(`
-  for(let i=0;i<6;i++){iniciar(i);assert.equal(anchoMundo(),1);assert.equal(cam.x,0);assert.equal(cam.y,0)}
-  iniciar(6);assert.equal(anchoMundo(),3);assert.equal(altoMundo(),2);
-  assert.ok(Math.abs(mundoW()-3*rect.w)<1e-9&&camMax()>0&&camMaxY()>0);
+  for(const r of rutas)if(escenaDe(r)!=='parque'){iniciar(rutas.indexOf(r));assert.equal(anchoMundo(),1);assert.equal(cam.x,0);assert.equal(cam.y,0)}
+  iniciar(R('parque'),true);assert.equal(anchoMundo(),5);assert.equal(altoMundo(),3);
+  assert.ok(Math.abs(mundoW()-5*rect.w)<1e-9&&camMax()>0&&camMaxY()>0);
   estado.x=95;estado.y=95;centrarCamara();
   assert.ok(cam.x>0&&cam.x<=camMax()+1e-9&&cam.y>0&&cam.y<=camMaxY()+1e-9);
   assert.ok(X(estado.x)>0&&X(estado.x)<W&&Y(estado.y)>0&&Y(estado.y)<H,'la danta queda en pantalla');
@@ -654,40 +768,78 @@ test('Sector del puesto: la cámara sigue a la danta y los demás capítulos sig
   estado.x=95;centrarCamara(1/60);assert.equal(cam.x,camMax());datos.reducir=false;
   // Un toque en pantalla se convierte en coordenadas del mundo aunque la cámara se haya movido.
   datos.mando='tocar';estado.x=50;estado.y=50;centrarCamara();ir(X(40),Y(60),false);
-  assert.ok(Math.abs(destino.x-40)<1e-6&&Math.abs(destino.y-60)<1e-6)`)
+  assert.ok(Math.abs(destino.x-40)<1e-6&&Math.abs(destino.y-60)<1e-6);
+  // En el capítulo 2 la danta no se interna más allá del borde del robledal.
+  iniciar(R('senderos'));teclas.add('ArrowLeft');sim(40);teclas.clear();assert.ok(estado.x>=20-1e-9)`)
 });
 test('La danta no entra a la Interamericana y espera en la orilla del camino a Providencia si viene un carro',()=>{
- mundo(844,390).run(`iniciar(6);visitantes=[];
-  estado.x=40;estado.y=14;teclas.add('ArrowUp');sim(2);teclas.clear();assert.ok(estado.y>=SECTOR.limiteDanta);
-  estado.x=62;estado.y=50;esperaCamino=999;vehiculoCamino={dir:1,y:40,tipo:0};
+ mundo(844,390).run(`iniciar(R('parque'),true);visitantes=[];const t=terreno(),[a,b]=orillaCamino();
+  estado.x=40;estado.y=14;teclas.add('ArrowUp');sim(2);teclas.clear();assert.ok(estado.y>=t.limiteDanta);
+  estado.x=a-1.2;estado.y=60;esperaCamino=999;vehiculoCamino={dir:1,y:40,tipo:0};
   teclas.add('ArrowRight');sim(1.5);
-  assert.ok(!enCamino(estado.x)&&estado.x<=SECTOR.orilla[0]+1e-9,'espera en la orilla');
+  assert.ok(!enCamino(estado.x)&&estado.x<=a+1e-9,'espera en la orilla');
   assert.match($('aviso').textContent,/Viene un carro/);
-  vehiculoCamino=null;sim(2.5);teclas.clear();assert.ok(estado.x>SECTOR.orilla[0],'cruza con el camino libre');
+  vehiculoCamino=null;sim(2.5);teclas.clear();assert.ok(estado.x>a,'cruza con el camino libre');
   // Con la danta en el camino no aparece ningún vehículo.
-  estado.x=69;esperaCamino=0;sim(.5);assert.equal(vehiculoCamino,null);
-  estado.x=60;sim(.2);assert.ok(vehiculoCamino)`)
+  estado.x=(a+b)/2;esperaCamino=0;sim(.5);assert.equal(vehiculoCamino,null);
+  estado.x=a-5;sim(.2);assert.ok(vehiculoCamino)`)
 });
 test('Dar comida resta, una foto de lejos suma y los puntos nunca bajan de cero',()=>{
  const datos={},env=mundo(844,390,datos);
- env.run(`iniciar(6);esperaCamino=999;
+ env.run(`iniciar(R('parque'),true);esperaCamino=999;
   const [quien]=visitantes.filter(v=>v.tipo==='alimenta');visitantes=[quien];
   datos.puntos=4;estado.x=quien.x;estado.y=quien.y;sim(.2);
   assert.equal(datos.puntos,0);assert.equal(quien.estado,'ofrece');
-  datos.puntos=30;quien.enfriar=0;sim(.2);assert.equal(datos.puntos,20);assert.ok(Number.isFinite(quien.x)&&Number.isFinite(quien.y));
+  datos.puntos=30;quien.enfriar=0;quien.estado='camina';sim(.2);assert.equal(datos.puntos,20);assert.ok(Number.isFinite(quien.x)&&Number.isFinite(quien.y));
   sim(5);assert.equal(datos.puntos,20,'una vez cada diez segundos');
   // Visitante respetuoso: a 250 unidades S toma la foto; a menos de 150 retrocede sin sumar.
-  iniciar(6);esperaCamino=999;const [fotografo]=visitantes.filter(v=>v.tipo==='respeta');visitantes=[fotografo];
+  iniciar(R('parque'),true);esperaCamino=999;const [fotografo]=visitantes.filter(v=>v.tipo==='respeta');visitantes=[fotografo];
   datos.puntos=0;fotografo.pausa=99;estado.y=fotografo.y;estado.x=fotografo.x+250*S/mundoW()*100;
   sim(1);assert.equal(datos.puntos,0);sim(1);assert.equal(datos.puntos,5);assert.equal(fotografo.estado,'foto');
   sim(4);assert.equal(datos.puntos,5,'una foto cada veinte segundos');
   fotografo.enfriar=0;fotografo.estado='camina';estado.x=fotografo.x+100*S/mundoW()*100;sim(.1);
-  assert.equal(fotografo.estado,'retrocede');sim(1);assert.equal(datos.puntos,5);
+  assert.equal(fotografo.estado,'retrocede');const d0=Math.hypot(X(fotografo.x)-X(estado.x),Y(fotografo.y)-Y(estado.y));
+  sim(1);assert.equal(datos.puntos,5);assert.ok(Math.hypot(X(fotografo.x)-X(estado.x),Y(fotografo.y)-Y(estado.y))>d0,'se aleja');
   assert.match($('lugar').textContent,/5 puntos/);guardar()`);
- assert.equal(JSON.parse(datos['huellas.explora.1']).puntos,5);
+ assert.equal(JSON.parse(datos['huellas.explora.2']).puntos,5);
  for(const [v,esperado] of [[5,5],[-3,0],['8',0],[2.5,0]])mundo(390,844,{'huellas.explora.1':JSON.stringify({puntos:v})}).run(`assert.equal(datos.puntos,${esperado})`)
 });
-test('En Vida libre el sector no pide buscar nada del otro lado del camino',()=>{
- mundo(390,844).run(`iniciar(6,true);for(let i=0;i<60;i++){retoLibre();assert.notEqual(libreId,'casa')}
-  assert.ok(opcionesLibres().every(o=>o.base[2]<SECTOR.orilla[0]))`)
+test('En Vida libre el parque no pide buscar nada del otro lado del camino',()=>{
+ mundo(390,844).run(`iniciar(R('parque'),true);for(let i=0;i<80;i++){retoLibre();assert.ok(fase().objetos.find(o=>o[0]===libreId)[2]<orillaCamino()[0])}
+  assert.ok(opcionesLibres().every(o=>o.base[2]<orillaCamino()[0]))`)
+});
+test('Las claves nuevas del arte usan su dibujo provisional y las hojas por estados eligen sus celdas',()=>{
+ mundo(844,390).run(`
+  assert.equal(provisionalDe('robleMusgoso'),'oak1');assert.equal(provisionalDe('visitanteComida'),'visitor');assert.equal(provisionalDe('oak2'),'oak2');
+  iniciar(R('parque'),true);const roble=objetos().find(o=>o.id==='arbol');
+  assert.equal(roble.k,'robleMusgoso');assert.ok(Math.abs(roble.w/roble.h-atlas.oak1[2]/atlas.oak1[3])<1e-9);
+  assert.ok(visitantes.every(v=>['visitanteCamara','visitanteComida','visitanteSaluda'].includes(v.figura)));
+  const hoja={ancho:768,alto:576,fotogramas:{n:8,columnas:4,fps:8,estados:{camina:[0,3],reposo:[4],foto:[5],ofrece:[6],retrocede:[0,3]}}};
+  assert.deepEqual(recursos.celda(hoja,0,false,'foto'),[192,288,192,288]);
+  assert.deepEqual(recursos.celda(hoja,.25,false,'camina'),[384,0,192,288]);
+  assert.deepEqual(recursos.celda(hoja,.5,false,'camina'),[0,0,192,288],'el ciclo se queda dentro de su estado');
+  assert.deepEqual(recursos.celda(hoja,.25,true,'retrocede'),[0,0,192,288],'con Reducir el movimiento, la primera celda del estado');
+  assert.deepEqual(recursos.celda(hoja,.75,false,'saltar'),[384,288,192,288],'un estado desconocido sigue el ciclo completo')`)
+});
+test('Las piezas del recorrido entran en su lugar al registrarse y lo provisional sigue sin ellas',()=>{
+ mundo(844,390).run(`
+  globalThis.Path2D=class{};iniciar(R('parque'),true);const lienzo=()=>${grabadora()};
+  const usar=new Set(['senderoTierra','lastreProvidencia','interamericanaTramo','estacionamientoParque','vehiculoFrente2','iconoFoto','comidaVisitante']);
+  const dibujados=[];
+  recursos.imagen=k=>usar.has(k)?{k}:null;recursos.entrada=k=>usar.has(k)?{ancho:1024,alto:128,ancla:[.5,.5]}:null;
+  const dibujarReal=recursos.dibujar;recursos.dibujar=(g,k)=>{if(!usar.has(k))return false;dibujados.push(k);return true};
+  const g=lienzo();capasProvisionales.senderos(g);capasProvisionales.claro(g);capasProvisionales.providencia(g);
+  const patrones=g.llamadas.filter(l=>l[0]==='createPattern').map(l=>l[1].k);
+  assert.ok(patrones.includes('senderoTierra')&&patrones.includes('lastreProvidencia'),patrones.join());
+  assert.ok(dibujados.includes('estacionamientoParque'));
+  const v=lienzo();capasProvisionales.interamericana(v);
+  const tiras=v.llamadas.filter(l=>l[0]==='drawImage');assert.ok(tiras.length>=2&&tiras.every(l=>l[1].k==='interamericanaTramo'));
+  assert.ok(tiras[0][2]<=0&&tiras.at(-1)[2]+tiras.at(-1)[4]>=W,'el tramo cubre el ancho');
+  for(const k of ['save','restore','translate','scale','rotate','beginPath','ellipse','fill','stroke','drawImage','fillRect','moveTo','lineTo','closePath'])ctx[k]=()=>{};
+  vehiculoCamino={dir:1,y:60,tipo:1};estado.x=terreno().providencia[0];centrarCamara();pintarVehiculoCamino();assert.ok(dibujados.includes('vehiculoFrente2'));
+  const quien=visitantes[0];estado.x=quien.x;estado.y=quien.y;centrarCamara();quien.estado='foto';pintarVisitante(quien);quien.estado='ofrece';pintarVisitante(quien);
+  assert.ok(dibujados.includes('iconoFoto')&&dibujados.includes('comidaVisitante'));
+  // Sin arte registrado vuelve todo lo provisional.
+  recursos.imagen=()=>null;recursos.dibujar=dibujarReal;
+  const p=lienzo();capasProvisionales.senderos(p);assert.equal(p.llamadas.filter(l=>l[0]==='createPattern').length,0)`)
 });

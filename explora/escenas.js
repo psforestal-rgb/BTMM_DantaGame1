@@ -17,7 +17,7 @@
    Estas claves nunca se reemplazan: danta, gp_1_visera, gp_2_rubia, gp_3_rizada y gp_4_gorro. */
 const recursosArte={};
 
-/* escenas: la portada y cada capítulo, con el mismo id que su ruta en senderos.js.
+/* escenas: la portada y cada capítulo, con el mismo id que su ruta en senderos.js (o el que nombra ruta.escena).
      horizonte  fracción del alto de pantalla donde está la línea del horizonte
      semilla    número fijo para que lo disperso quede siempre en el mismo lugar
      paleta     seis colores de la escena provisional: cielo alto, cielo bajo y cuatro verdes del suelo
@@ -41,14 +41,15 @@ const capasComunes=[
  {id:'cerros',z:40,tipo:'banda',provisional:'cerros'}
 ];
 // Capas provisionales de un capítulo. Las opciones reproducen la escena publicada sin cambiar un píxel.
+// camino:false deja la escena sin sendero (la carretera no lleva ningún camino hacia el asfalto).
 function escenaProvisional({arboleda='robles',marco='helechos',marcoAncho=true,camino={},extra=[],niebla=null}={}){
  const capas=[...capasComunes,
   {id:'arboleda',z:50,tipo:'dispersos',provisional:'arboleda',especie:arboleda},
   {id:'bruma',z:55,tipo:'pantalla',provisional:'bruma'},
-  {id:'camino',z:70,tipo:'pantalla',provisional:'camino',...camino},
+  ...(camino?[{id:'camino',z:70,tipo:'pantalla',provisional:'camino',...camino}]:[]),
   {id:'pradera',z:80,tipo:'dispersos',provisional:'pradera'},
   ...extra,
-  {id:'marco',z:95,tipo:'dispersos',provisional:'marco',especie:marco,omitir:camino.via?[.31,.66]:null}];
+  {id:'marco',z:95,tipo:'dispersos',provisional:'marco',especie:marco}];
  if(marcoAncho)capas.push({id:'marcoAncho',z:96,tipo:'pantalla',provisional:'marcoAncho'});
  if(niebla)capas.push({id:'niebla',z:200,tipo:'banda',provisional:'niebla',dinamica:true,...niebla});
  capas.push({id:'motas',z:210,tipo:'pantalla',provisional:'motas',dinamica:true});
@@ -73,16 +74,44 @@ const escenas={
  turbera:{horizonte:.245,semilla:99,paleta:['#97c6d8','#ffedc5','#c0d185','#81ab80','#578271','#3e7963'],
   capas:escenaProvisional({camino:{fase:2},niebla:{opacidad:.22},
    extra:[{id:'charca',z:90,tipo:'zona',provisional:'charca',x:17,y:10,rx:.236,ry:.2}]})},
- paramo:{horizonte:.245,semilla:100,paleta:['#8fc2dc','#fce5bb','#c6d975','#93b86b','#668e74','#45745d'],
-  capas:escenaProvisional({arboleda:'bambu',marco:'bambu',marcoAncho:false,camino:{fase:3,via:true},
+ // Capítulo 6: la carretera (escena de «Rumbo al páramo» sin el túnel ni el camino que llevaba al asfalto).
+ carretera:{horizonte:.245,semilla:100,paleta:['#8fc2dc','#fce5bb','#c6d975','#93b86b','#668e74','#45745d'],
+  capas:escenaProvisional({arboleda:'bambu',marco:'bambu',marcoAncho:false,camino:false,
    extra:[{id:'carretera',z:90,tipo:'zona',provisional:'carretera'}]})},
  jardinera:{horizonte:.245,semilla:101,paleta:['#a29ccc','#ffe2ba','#bac877','#759e73','#597967','#346555'],
   capas:escenaProvisional({marco:'robles',camino:{fase:4}})},
- cumbre:{horizonte:.245,semilla:102,paleta:['#aeabd8','#ffdfad','#d2d882','#8aba76','#65856e','#447763'],
+ // Capítulo 5: el páramo al amanecer (escena de «La cumbre»).
+ paramo:{horizonte:.245,semilla:102,paleta:['#aeabd8','#ffdfad','#d2d882','#8aba76','#65856e','#447763'],
   capas:escenaProvisional({arboleda:'bambu',marco:'bambu',marcoAncho:false,camino:{fase:5},niebla:{opacidad:.32,opacidadFinal:.09}})},
- // Capítulo 7 provisional: el sector del puesto, tres pantallas de ancho y dos zonas de juego de alto. Las capas lejanas se desplazan menos
- // que el suelo (profundidad 0,3 y 0,6; ver docs/contrato-arte.md, sección 13).
- puesto:{horizonte:.245,semilla:103,mundo:{ancho:3,alto:2},paleta:['#9fc4d9','#fff0c4','#bcd57f','#7fb373','#4d8a68','#3a7560'],capas:[
+ // Capítulo 7 provisional: el poblado.
+ poblado:{horizonte:.245,semilla:104,paleta:['#b3b0da','#ffe0b0','#c9d983','#86b878','#5f8a6c','#3f725c'],
+  capas:escenaProvisional({camino:{fase:6}})},
+ /* El parque: claro del puesto, senderos y robledal en un solo terreno (Vida libre y capítulo 2).
+    Mide cinco pantallas de ancho y tres zonas de juego de alto. Las capas lejanas se desplazan menos que el suelo
+    (profundidad 0,3 y 0,6; ver docs/contrato-arte.md, sección 13). Todas las coordenadas del terreno están en
+    porcentajes del mundo: abscisas de oeste a este y ordenadas desde la Interamericana hacia el sur. */
+ parque:{horizonte:.245,semilla:103,mundo:{ancho:5,alto:3},paleta:['#9fc4d9','#fff0c4','#bcd57f','#7fb373','#4d8a68','#3a7560'],
+  interamericana:[2,8],limiteDanta:10.5,
+  providencia:[88.4,92],
+  // Los ambientes cambian de nombre en la pantalla sin pausa: hasta qué abscisa llega cada uno.
+  ambientes:[{id:'robledal',nombre:'El robledal',hasta:30},{id:'senderos',nombre:'Los senderos',hasta:71},{id:'puesto',nombre:'El puesto',hasta:101}],
+  claro:{cesped:[79,34,9,22],parqueo:[76,87.5,40,52]},
+  // Trazados donde pueden estar las personas: la red de senderos y el paseo del claro. Las visitas nunca salen de ellos.
+  trazados:{
+   senderos:[
+    [[71,30],[63,26],[54,32],[45,27],[36,33],[27,38],[16,44]],
+    [[71,64],[63,70],[54,64],[45,74],[36,66],[27,58],[16,44]],
+    [[45,74],[49,95]]],
+   claro:[[[86,36],[80,30],[74,31],[71,30]]]
+  },
+  // respeta: se queda en su trazado y toma fotos de lejos. alimenta: intenta darle comida desde el sendero.
+  visitantes:[
+   {tipo:'respeta',trazado:'senderos',n:0,inicio:.32},{tipo:'alimenta',trazado:'senderos',n:0,inicio:.72},
+   {tipo:'respeta',trazado:'senderos',n:1,inicio:.55},{tipo:'alimenta',trazado:'senderos',n:1,inicio:.18},
+   {tipo:'respeta',trazado:'senderos',n:2,inicio:.92},{tipo:'respeta',trazado:'claro',n:0,inicio:.3,figura:'visitanteSaluda'}],
+  // Árboles del bosque por franjas: el robledal es denso y los senderos más abiertos.
+  bosque:[{x:[1,29],grandes:22,chicos:16,semilla:733},{x:[29,70],grandes:12,chicos:24,semilla:734}],
+  capas:[
   ...capasComunes,
   {id:'arboleda',z:50,tipo:'dispersos',provisional:'arboleda',especie:'robles'},
   {id:'bruma',z:55,tipo:'pantalla',provisional:'bruma'},
@@ -97,3 +126,4 @@ const escenas={
   {id:'motas',z:210,tipo:'pantalla',provisional:'motas',dinamica:true},
   {id:'primerPlano',z:220,tipo:'pantalla',provisional:'primerPlano'}]}
 };
+

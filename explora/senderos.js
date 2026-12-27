@@ -12,16 +12,19 @@ const fichas={
  puya:['Puya','puya','Todas las hojas salen en roseta. Sus bordes tienen espinas y al florecer levanta una vara muy alta.','Observá desde la orilla.','Puya dasylirioides','puy1.jpg'],
  agua:['Baño de danta','agua','La danta puede refrescarse en el agua. Acá la charca de baño está separada del centro de la turbera.','Seguí los reflejos en el agua.'],
  limpieza:['Orilla limpia','tour_wave','Llevate los residuos de tu visita. Así evitás que lleguen al humedal y que la fauna los confunda con comida.','Cuidá la orilla de la turbera.'],
- paso:['Paso de fauna','paso','Este túnel imaginario conecta los dos lados del bosque bajo los vehículos. No representa un cruce real de la Interamericana.','Cruzá por debajo de la vía.'],
+ // Lámina retirada: solo se muestra a quien ya la tenía. En la Ruta 2 no se agregan pasos de fauna.
+ paso:['Paso de fauna','paso','Esta lámina viene de una versión anterior del juego. En la Interamericana del Cerro no hay pasos de fauna. Por eso conviene conducir despacio y con atención.','Ya no se consigue en el juego.'],
  bambu:['Chusquea','bambu','Es un bambú de montaña. Sus tallos son delgados, con nudos y manojos de hojas angostas. Las dantas comen partes de algunas chusqueas.','Buscá el bambú del páramo.','Chusquea subtessellata','Fig1A.png'],
  camino:['Conducción atenta','veh_suv','Una persona al volante puede reducir el riesgo de atropellos al bajar la velocidad y prestar atención a la fauna.','Ayudá a quien conduce en el Cerro.'],
- danta:['Danta','danto','La danta centroamericana come hojas, brotes y algunos frutos. Usa su trompa para explorar y acercarse comida a la boca.','Ayudá a cruzar a la danta.','Tapirus bairdii'],
+ danta:['Danta','danto','La danta centroamericana come hojas, brotes y algunos frutos. Usa su trompa para explorar y acercarse comida a la boca.','Mirá a la otra danta desde tu lado de la carretera.','Tapirus bairdii'],
  frutos:['Arbusto de altura','bayas','Las hojas pequeñas se alternan en las ramas. Los frutos cambian de tonalidad al madurar. Ver frutos no significa que debamos comerlos.','Revisá el arbustal.','Vaccinium consanguineum','blue2.jpg'],
  semilla:['Semillas viajeras','brote','Algunas semillas que traga una danta pueden viajar en su interior y salir con las heces. Solo algunas encuentran condiciones para germinar.','Seguí la historia de una semilla.'],
  perezoso:['Perezoso','sloth','Se mueve despacio y pasa mucho tiempo en los árboles. ¡Mirá bien entre las ramas!','Buscá en el árbol del arbustal.'],
  pizote:['Pizote','coati','Explora el suelo con su hocico alargado. No le des comida y observá sin acercarte.','Buscá una cola con anillos en el claro.'],
- mirador:['Cumbre','mirador','En lo alto de la cordillera de Talamanca hace frío y sopla el viento. Hay zonas de páramo donde predominan plantas bajas.','Llegá al mirador al amanecer.']
+ mirador:['Páramo','torreTelecomunicaciones','En lo alto de la cordillera de Talamanca hace frío y sopla el viento. Las personas observan el páramo desde las bahías de la carretera. El interior y la torre no tienen sendero público.','Mirá el páramo desde lejos al amanecer.']
 };
+// Láminas que ya no se ganan. Se conservan en el álbum de quien las tenía y no cuentan en el total.
+const laminasRetiradas=new Set(['paso']);
 const creditos={
  'dah4.jpg':['Forest y Kim Starr · Maui, cultivo','Starr-090430-7137-Dahlia_imperialis-flower_and_leaves-Enchanting_Floral_Gardens_of_Kula-Maui_(24860610401).jpg','by/3.0/us'],
  'dah1.png':['Shu Suehiro','Dahlia_imperialis1SHSU.jpg','by/3.0'],
@@ -33,15 +36,29 @@ const creditos={
  'Fig1A.png':['A. J. Cruz-Laufer, M. Mardones y M. Piepenbring · cerro Asunción. Panel 1A extraído. Mirá el brote de la derecha.','https://doi.org/10.15560/15.5.735','by/4.0']
 };
 // Las coordenadas están en porcentajes de la zona de juego, conservadas al girar la pantalla.
-// Cada capítulo tiene un id (el mismo de su escena en escenas.js) y rasgos que activan mecánicas propias:
-// colibri (visita a la otra dalia), cazador (encuentro opcional en Grandes), charca (baño y sacudida),
-// via (carretera y túnel imaginario; en la Ruta 2 real no hay pasos de fauna, decisión pendiente de Pablo),
-// germinar (rastro y brote que aparece) y amanecer (luz al terminar). Se agregan capítulos al final para que
-// las partidas guardadas, que usan el número de capítulo, sigan siendo válidas.
+// Cada ruta tiene un id estable: las partidas guardan ese id y nunca el número de capítulo (ver migrarPartida en juego.js).
+// aventura = lugar en la historia de Aventura (1 a 7). Las rutas sin ese número son extra o solo de Vida libre.
+// escena = id de escena en escenas.js cuando la comparte con otra ruta. limites = abscisas que la danta no supera.
+// Rasgos que activan mecánicas propias: colibri (visita a la otra dalia), cazador (encuentro opcional en Grandes),
+// charca (baño y sacudida), carretera (la danta se queda del lado del bosque; nunca se cruza la Interamericana),
+// germinar (rastro y brote), amanecer (luz al terminar), interamericana y providencia (carreteras del parque) y
+// visitantes (personas en el claro del puesto y en los senderos).
 // Objeto = identidad, dibujo, abscisa, ordenada, altura, lámina.
 // Paso = objeto, pista para Peques, pista para Grandes, pista al olfatear, consecuencia.
+
+// El parque: el claro del puesto, la red de senderos y el robledal en un solo terreno de cinco pantallas de ancho y
+// tres zonas de juego de alto (escena 'parque'). Las mismas piezas sirven en Aventura (capítulo 2) y en Vida libre,
+// así que el mismo árbol, la cabaña o la curva del sendero quedan en el mismo sitio en los dos modos.
+// Oeste a este: robledal (0 a 30), senderos (30 a 71), claro del puesto (71 a 88) y camino a Providencia (88,4 a 92).
+const lugaresParque=[
+ ['casa','cabin',79,17,112,'guarda'],['flor','dalia',71,44,98,'dalia'],['otra','dalia2',84,54,87,'colibri'],
+ ['pizote','coati',76,72,54,'pizote'],['mata','hojas',86,78,64],
+ ['macolla','bambu',49,46,78,'bambu'],['baya','bayas',59,88,68,'frutos'],['helecho','fern1',38,90,50],['arbusto','arbusto',64,48,58],
+ ['hoja','hoja',23,48,55,'roble'],['arbol','robleMusgoso',12,30,179,'roble'],['ave','quetzal',19,15,46,'quetzal'],
+ ['fruto','bellota',8,64,62,'bellota'],['refugio','oak2',5,88,150],['matorral','arbusto',17,80,52]
+];
 const rutas=[
- {id:'despertar',rasgos:['colibri'],nombre:'El despertar',arte:'dalia',luz:'mañana',inicio:[49,64],objetos:[
+ {id:'despertar',aventura:1,rasgos:['colibri'],nombre:'El despertar',arte:'dalia',luz:'mañana',inicio:[49,64],objetos:[
  ['casa','cabin',48,10,112,'guarda'],['flor','dalia',22,50,98,'dalia'],['otra','dalia2',81,24,87,'colibri'],
  ['pizote','coati',18,91,54,'pizote'],['roseta','arbusto',78,84,75],['mata','hojas',64,49,64],['roble','oak2',11,8,133]],
  pasos:[
@@ -49,7 +66,15 @@ const rutas=[
  ['otra','Buscá otra dalia','Encontrá una dalia con un botón cerrado','Cerca de la cabaña hay otra planta con las mismas hojas.','Un colibrí se detuvo a visitar la flor.'],
  ['casa','Volvé a la cabaña','Buscá la cabaña de las guardaparques','Buscá un techo entre los árboles.','Hay visitantes en el sendero.']],
  final:['turistas','Ahora sos visitante','Viste una danta en el claro. ¿Qué hacés para verla sin asustarla?','Observo con binoculares desde lejos.','Me acerco para tomar la foto.','Si te acercás, podés interrumpir su camino.','Le diste espacio. La danta siguió hacia los robles.']},
- {id:'robledal',rasgos:['cazador'],nombre:'El robledal',arte:'oak1',luz:'mañana',inicio:[48,82],objetos:[
+ // Capítulo 2: los senderos del parque, en el mismo terreno que Vida libre. Microjuego pendiente: El fotógrafo de la naturaleza.
+ {id:'senderos',aventura:2,escena:'parque',limites:[20,97],provisional:true,rasgos:['colibri','interamericana','providencia','visitantes'],
+ nombre:'Los senderos del parque',arte:'tour_cam',luz:'mañana',inicio:[73,36],objetos:lugaresParque,
+ pasos:[
+ ['macolla','Buscá la chusquea','Encontrá el bambú de montaña entre los senderos','Buscá tallos delgados con nudos y manojos de hojas angostas.','¡Chusquea! Es un bambú de montaña.'],
+ ['baya','Buscá el arbusto con frutos','Encontrá el arbusto de altura junto al sendero del sur','Entre hojas pequeñas hay frutos redondos. Miralos sin comerlos.','Son frutos de un arbusto de altura.'],
+ ['hoja','Buscá la hoja del roble','Reconocé la hoja entera del roble al borde del robledal','Seguí los senderos hacia el oeste, donde empiezan los robles.','¡Es la hoja del roble! El robledal empieza aquí.']],
+ final:['turistas','Ahora sos visitante','Ves una danta cerca del sendero. ¿Qué hacés?','Me quedo en el sendero y le tomo una foto de lejos.','Le ofrezco algo de comer para que se acerque.','La comida humana puede hacerle daño y la acostumbra a acercarse a la gente.','Le diste espacio. La danta siguió tranquila hacia el robledal.']},
+ {id:'robledal',aventura:3,rasgos:['cazador'],nombre:'El robledal',arte:'oak1',luz:'mañana',inicio:[48,82],objetos:[
  ['arbol','oak1',76,30,179,'roble'],['fruto','bellota',22,65,62,'bellota'],['hoja','hoja',62,75,55,'roble'],
  ['ave','quetzal',28,14,46,'quetzal'],['baya','bayas',87,89,68],['ramo','hojas',14,32,70],
  ['matorral','arbusto',45,39,52]],
@@ -58,7 +83,7 @@ const rutas=[
  ['hoja','Encontrá la hoja caída','Buscá la hoja alargada del roble','Es una hoja grande y entera que cayó al suelo.','¡Esa hoja tiene nervios que salen del centro!'],
  ['arbol','Descansá bajo el roble','Elegí el refugio de copa ancha','Buscá el tronco grueso y sus ramas con plantas encima.','Qué fresca se siente la sombra.']],
  final:['comida','Ahora sos visitante','Una danta se acerca mientras merendás. ¿Qué hacés?','Guardo mi merienda y le doy espacio.','Le ofrezco un pedacito de pan.','La comida humana puede hacerle daño.','La danta encontró hojas tiernas en el bosque.']},
- {id:'turbera',rasgos:['charca'],nombre:'La turbera',arte:'puya',luz:'tarde',inicio:[47,81],objetos:[
+ {id:'turbera',aventura:4,rasgos:['charca'],nombre:'La turbera',arte:'puya',luz:'tarde',inicio:[47,81],objetos:[
  ['cojin','musgo',24,22,98,'musgo'],['puya','puya',77,16,113,'puya'],['poza','agua',79,84,105,'agua'],
  ['macolla','bambu',14,79,68],['borde','arbusto',80,48,65],['helecho','fern1',42,50,48]],
  pasos:[
@@ -66,14 +91,37 @@ const rutas=[
  ['puya','Buscá la puya con flores azules','Buscá una roseta con la floración en alto','Sus hojas salen juntas de un centro y en medio hay una vara alta.','¡Es una puya! Las hojas forman una roseta.'],
  ['poza','Llevá la danta a su charca','Encontrá el baño fuera de la turbera','Buscá un charco azul redondeado, separado del humedal.','La danta se refrescó en su charca.']],
  final:['limpieza','Ahora sos visitante','Terminó la caminata. ¿Dónde dejás la envoltura de tu merienda?','La guardo y me la llevo.','La escondo bajo el musgo.','Aunque quede escondida, la basura sigue en el humedal.','La turbera quedó limpia para quienes viven aquí.']},
- {id:'paramo',rasgos:['via'],nombre:'Rumbo al páramo',arte:'paso',luz:'tarde',inicio:[22,89],objetos:[
- ['espera','oak2',76,85,122],['tunel','paso',40,63,87,'paso'],['canas','bambu',78,20,108,'bambu'],
- ['roseta','roseta',16,21,82],['par','danto',48,7,60,'danta'],['flor','arbusto',10,73,49]],
+ // Capítulo 5 provisional: el páramo al amanecer (antes «La cumbre»). La torre reemplaza al mirador y no es una meta:
+ // no tiene sendero público. Microjuego pendiente: Vigilantes del páramo, con las bahías de la Interamericana.
+ {id:'paramo',aventura:5,provisional:true,rasgos:['amanecer'],nombre:'El páramo',arte:'torreTelecomunicaciones',luz:'alba',inicio:[46,87],objetos:[
+ ['pasado','hojas',21,69,93],['arbusto','arbusto',76,84,85],['altura','bambu',81,44,93],
+ ['otra','puya',38,43,84,'puya'],['torre','torreTelecomunicaciones',58,3,128],['avecita','quetzal',15,17,41,'quetzal']],
+ pasos:[
+ ['pasado','Buscá la dalia sin flores','Reconocé la dalia por sus hojas divididas','Recordá las hojas con muchas partes, como las del claro.','¡La reconociste sin flores!'],
+ ['altura','Buscá la chusquea en la neblina','¿Qué bambú crece en el páramo?','Los tallos delgados tienen nudos y un manojo de hojas al final.','Ya conocés la vegetación del páramo.'],
+ ['otra','Buscá la puya entre la neblina','Encontrá la roseta de hojas con espinas','Sus hojas salen juntas de un mismo centro.','Una puya del páramo. La danta sigue su camino entre la chusquea.']],
+ final:['mirador','Amaneció en el páramo','¿Desde dónde observan el páramo las personas que lo visitan?','Desde la bahía, junto a la carretera.','Caminan hasta la torre para ver mejor.','El interior del páramo y la torre no tienen sendero público.','La danta siguió entre la chusquea. Desde la bahía la vieron sin acercarse.']},
+ // Capítulo 6 provisional: la carretera (antes «Rumbo al páramo»). La danta se queda del lado del bosque: ningún objetivo
+ // la lleva al asfalto. En la Ruta 2 no hay pasos de fauna. Microjuego pendiente: ¡Ahora conducís vos!
+ {id:'carretera',aventura:6,provisional:true,rasgos:['carretera'],nombre:'La carretera',arte:'veh_suv',luz:'tarde',inicio:[52,90],objetos:[
+ ['espera','oak2',76,85,122],['canas','bambu',30,80,108,'bambu'],['roseta','roseta',16,21,82],
+ ['par','danto',48,7,60,'danta'],['fruta','bayas',10,73,58,'frutos']],
  pasos:[
  ['espera','Esperá bajo el árbol','Buscá refugio lejos del asfalto','Quedate en este lado. Buscá la sombra del árbol grande.','Estás a salvo. Podés esperar sin perder nada.'],
- ['tunel','Entrá al túnel bajo la calle','Encontrá el paso de fauna','El arco de piedra conecta los dos lados por debajo de los carros.','¡Pasaste por debajo del tráfico!'],
- ['canas','Buscá las hojas de bambú','Encontrá hojas estrechas en cañas con nudos','Buscá hojas finas agrupadas al final de tallos delgados.','Un bocado de chusquea. Las hojas no llevan semillas.']],
- final:['camino','Ahora conducís','Hay una señal de paso de fauna. ¿Cómo cuidás a los animales?','Bajo la velocidad y presto atención.','Acelero para pasar pronto.','Al ir más rápido tenés menos tiempo para reaccionar.','Conectaste los dos lados del bosque. El paso de esta aventura es imaginario.']},
+ ['canas','Buscá las hojas de bambú','Encontrá hojas estrechas en cañas con nudos','Buscá hojas finas agrupadas al final de tallos delgados, en tu lado del bosque.','Un bocado de chusquea. Las hojas no llevan semillas.'],
+ ['fruta','Buscá el arbusto con frutos','Distinguí el arbusto de altura lejos de la carretera','Entre hojas pequeñas hay frutos redondos.','Lejos del asfalto también hay mucho que explorar.']],
+ final:['camino','Ahora conducís','Ves una danta cerca de la orilla. ¿Qué hacés al volante?','Bajo la velocidad y presto atención.','Acelero para pasar pronto.','Al ir más rápido tenés menos tiempo para reaccionar.','La danta se quedó en el bosque y pasaste despacio.']},
+ // Capítulo 7 provisional: el poblado, junto a la Interamericana. Microjuego pendiente: Una comunidad amiga de las dantas,
+ // con la despedida según el trato recibido (corazón de bellota o indiferencia).
+ {id:'poblado',aventura:7,provisional:true,rasgos:[],nombre:'El poblado',arte:'casaPoblado',luz:'ocaso',inicio:[48,88],objetos:[
+ ['casa','casaPoblado',70,14,96],['casa2','casaPoblado',27,10,80],['vecina','tour_wave',52,30,70],['turista','tour_cam',12,40,70],
+ ['jardin','dalia',84,56,98,'dalia'],['cerco','bayas',22,74,64,'frutos'],['roble','oak1',90,92,150]],
+ pasos:[
+ ['jardin','Buscá la dalia del jardín','Encontrá la dalia que crece junto a la casa','Las dalias también crecen en los jardines. Buscá flores lilas en un tallo alto.','¡Una dalia imperial en el jardín!'],
+ ['cerco','Buscá el arbusto del cerco','Encontrá el arbusto con frutos junto al cerco','Entre hojas pequeñas hay frutos redondos.','Los frutos se quedan en su planta.'],
+ ['roble','Volvé al bosque por el roble','Despedite del poblado junto al roble grande','Buscá el tronco grueso en la orilla del poblado.','La danta se despidió y volvió al bosque.']],
+ final:['turistas','Una comunidad amiga','Una danta pasa cerca de las casas. ¿Qué hacemos?','Le damos espacio y la dejamos seguir.','La seguimos para verla de cerca.','Si la seguís, la asustás y puede cruzar la carretera.','Le dieron espacio. La danta se despidió tranquila.']},
+ // Ruta extra fuera de los siete capítulos: se conserva para quienes la empezaron o la terminaron.
  {id:'jardinera',rasgos:['germinar'],nombre:'Jardinera del bosque',arte:'brote',luz:'ocaso',inicio:[47,87],objetos:[
  ['fruta','bayas',79,71,96,'frutos'],['viaje','semilla',21,57,70,'semilla'],['retoño','brote',59,19,74,'semilla'],
  ['ramas','oak2',16,12,154],['animal','sloth',21,14,62,'perezoso'],['hojas','bambu',39,29,74],['otra','arbusto',88,21,64]],
@@ -82,31 +130,12 @@ const rutas=[
  ['viaje','Seguí las huellas hasta las semillas','Buscá las semillas que viajaron con una danta','En esta historia una danta comió un fruto. Algunas semillas salieron con sus heces.','Tiempo después… algunas semillas encontraron humedad y luz.'],
  ['retoño','Buscá la plantita que nació','¿Dónde germinó una semilla?','Buscá dos hojas pequeñas en un tallo recién nacido.','¡Una germinó! Otras quedaron en el suelo.']],
  final:['semilla','Una semilla viajera','Una danta comió un fruto. ¿Qué puede pasar con sus semillas?','Algunas pueden viajar y germinar.','Cada bocado se convierte en una flor.','Comer hojas no deposita semillas. Y algunas semillas nunca brotan.','La dispersión es un viaje posible. En Talamanca las dantas también comen muchos brotes y hojas.']},
- {id:'cumbre',rasgos:['amanecer'],nombre:'La cumbre',arte:'mirador',luz:'alba',inicio:[46,87],objetos:[
- ['pasado','hojas',21,69,93],['arbusto','arbusto',76,84,85],['altura','bambu',81,44,93],
- ['otra','roseta',38,43,84],['mirador','mirador',51,7,124,'mirador'],['avecita','quetzal',15,17,41,'quetzal']],
- pasos:[
- ['pasado','Buscá la dalia sin flores','Reconocé la dalia por sus hojas divididas','Recordá las hojas con muchas partes, como las del claro.','¡La reconociste sin flores!'],
- ['altura','Buscá la chusquea en la neblina','¿Qué bambú crece en el páramo?','Los tallos delgados tienen nudos y un manojo de hojas al final.','Ya conocés la vegetación del páramo.'],
- ['mirador','Subí al mirador','Seguí el sendero hasta la cumbre','La plataforma de madera está en lo alto de la montaña.','Las nubes se abren sobre Talamanca.']],
- final:['mirador','Amaneció en el Cerro','¿Qué pista sirve para reconocer una dalia cuando ya perdió sus flores?','Sus hojas grandes y divididas.','Los nudos de las cañas de bambú.','Los nudos y las hojas angostas dan una pista de la chusquea.','¡Reconociste el bosque hasta con neblina! Ya podés explorar nuevos caminos.']},
- // Capítulo 7 provisional: el sector del puesto. Arriba la Interamericana, el camino de lastre a Providencia baja
- // perpendicular (abscisas 66 a 72, ordenadas 2 a 8 para la carretera), el claro del puesto queda a la derecha y la red de senderos a la izquierda.
- // Coordenadas en porcentaje del mundo, que mide tres pantallas de ancho y dos zonas de juego de alto. Cruzar el camino nunca es una meta.
- {id:'puesto',rasgos:['interamericana','providencia','visitantes'],provisional:true,nombre:'El puesto y los senderos',arte:'cabin',luz:'tarde',inicio:[30,46],objetos:[
- ['casa','cabin',86,14,112,'guarda'],['macolla','bambu',20,50,78,'bambu'],['hoja','hoja',48,82,55,'roble'],
- ['refugio','oak2',8,24,150],['roble','oak1',30,15,140],['mata','arbusto',57,46,60],['helecho','fern1',14,92,50],
- ['otra','bambu',36,52,70],['arbusto','arbusto',62,94,58]],
- // Senderos por donde camina la gente: dos que salen del camino y se unen al oeste, y un ramal hacia el sur.
- red:[[[64,22],[52,19],[40,25],[26,30],[11,37]],[[64,62],[54,70],[42,66],[30,74],[18,66],[11,37]],[[42,66],[47,90]]],
- // respeta: se queda en el sendero y toma fotos de lejos. alimenta: intenta darle comida.
- visitantes:[{tipo:'respeta',sendero:0,inicio:.3},{tipo:'alimenta',sendero:0,inicio:.78},{tipo:'respeta',sendero:1,inicio:.55},{tipo:'alimenta',sendero:1,inicio:.15}],
- pasos:[
- ['macolla','Buscá la chusquea','Encontrá el bambú de montaña entre los senderos','Buscá tallos delgados con nudos y manojos de hojas angostas.','¡Chusquea! Es un bambú de montaña.'],
- ['hoja','Buscá la hoja del roble','Reconocé la hoja entera del roble','Buscá una hoja alargada y firme caída cerca del sendero.','¡Es la hoja del roble! Su lámina es entera.'],
- ['refugio','Volvé al bosque','Alejate de los senderos y buscá el bosque','Buscá el roble grande del otro lado de los senderos, lejos de la gente.','En el bosque, lejos del sendero, la danta descansa tranquila.']],
- final:['turistas','Ahora sos visitante','Ves una danta cerca del sendero. ¿Qué hacés?','Me quedo lejos y le tomo una foto.','Le ofrezco algo de comer para que se acerque.','La comida humana puede hacerle daño y la acostumbra a acercarse a la gente.','Le diste espacio. La danta siguió tranquila por el bosque.']}
+ // Solo Vida libre: el parque completo, sin pasos ni pregunta final.
+ {id:'parque',soloLibre:true,rasgos:['colibri','interamericana','providencia','visitantes'],nombre:'El parque',arte:'cabin',luz:'mañana',inicio:[78,32],objetos:lugaresParque,pasos:[],final:null}
 ];
+// Orden de Aventura y búsqueda por id.
+const aventura=rutas.filter(r=>r.aventura).sort((a,b)=>a.aventura-b.aventura);
+const indiceRuta=id=>rutas.findIndex(r=>r.id===id);
 const ensayos=[
  ['dalia','dah1.png','puy2.jpg','¿Dónde están las dalias?','Buscá flores lilas agrupadas al final de tallos altos.'],
  ['puya','puy1.jpg','blue2.jpg','¿Cuál planta forma una roseta?','En la puya las hojas largas parten de la base.'],

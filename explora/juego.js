@@ -1,37 +1,52 @@
-// Partidas de Explora viven en una clave independiente del juego v9.
-const KEY='huellas.explora.1';
-const nuevosDatos=()=>({peques:true,mando:'derecha',sonido:true,voz:false,reducir:!!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches,encuentro:false,ciclo:true,acc:'none',album:[],hechas:[],recuerdo:[],sellos:[],partida:null,libres:0,puntos:0});
+// Partidas de Explora viven en una clave independiente del juego v9. La clave 1 guardaba los capítulos por su
+// número; la 2 los guarda por id. La clave 1 nunca se modifica: queda como registro de la versión anterior.
+const KEY='huellas.explora.2',KEY_ANTERIOR='huellas.explora.1';
+// Capítulos de la clave 1 por número: los seis publicados y el séptimo provisional de la rama de desarrollo.
+const RUTAS_ANTERIORES=['despertar','robledal','turbera','carretera','jardinera','paramo','senderos'];
+// Capítulos cuyos objetivos cambiaron: una partida que venía en curso empieza ese capítulo desde el inicio.
+const OBJETIVOS_NUEVOS=new Set(['carretera','senderos']);
+const nuevosDatos=()=>({peques:true,mando:'derecha',sonido:true,voz:false,reducir:!!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches,encuentro:false,ciclo:true,acc:'none',album:[],hechas:[],recuerdo:[],sellos:[],partida:null,paseo:null,libres:0,puntos:0,migrada:false});
 let sinGuardar=false;
 const datos=nuevosDatos();
+// Una ruta jugable en Aventura o como extra (no la de Vida libre).
+const rutaDePartida=id=>{const i=typeof id==='string'?indiceRuta(id):-1;return i>=0&&!rutas[i].soloLibre?i:-1};
 function leer(){
  try{
-  const raw=JSON.parse(localStorage.getItem(KEY)||'{}');
+  const nueva=localStorage.getItem(KEY),anterior=nueva==null,raw=JSON.parse(nueva??localStorage.getItem(KEY_ANTERIOR)??'{}')||{};
   for(const key in datos)if(typeof datos[key]==='boolean'&&typeof raw[key]==='boolean')datos[key]=raw[key];
   if(['izquierda','derecha','tocar'].includes(raw.mando))datos.mando=raw.mando;
   if(Number.isSafeInteger(raw.libres)&&raw.libres>0)datos.libres=raw.libres;
-  // Puntos de convivencia del sector del puesto: enteros, nunca negativos.
+  // Puntos de convivencia del parque: enteros, nunca negativos.
   if(Number.isSafeInteger(raw.puntos)&&raw.puntos>0)datos.puntos=raw.puntos;
   if(typeof raw.acc==='string'&&Object.hasOwn(ACC_PLACE,raw.acc))datos.acc=raw.acc;
-  for(let key of ['album','hechas','recuerdo']){
-   if(Array.isArray(raw[key]))datos[key]=Array.from(new Set(raw[key].filter(k=>key==='hechas'?Number.isInteger(k)&&k>=0&&k<rutas.length:typeof k==='string'&&Object.hasOwn(fichas,k))))
-  }
+  for(let key of ['album','recuerdo'])if(Array.isArray(raw[key]))datos[key]=[...new Set(raw[key].filter(k=>typeof k==='string'&&Object.hasOwn(fichas,k)))];
+  // Capítulos completos: por número en la clave 1 y por id en la 2.
+  const id=k=>anterior?(Number.isInteger(k)?RUTAS_ANTERIORES[k]:null):k;
+  if(Array.isArray(raw.hechas))datos.hechas=[...new Set(raw.hechas.map(id).filter(k=>rutaDePartida(k)>=0))];
   if(Array.isArray(raw.sellos))datos.sellos=[...new Set(raw.sellos.filter(id=>typeof id==='string'&&esGuarda(id)))];
-  let p=raw.partida;
-  if(p&&Number.isInteger(p.ruta)&&p.ruta>=0&&p.ruta<rutas.length&&Number.isInteger(p.paso)&&p.paso>=0&&p.paso<=3&&Number.isFinite(p.x)&&Number.isFinite(p.y)){
-   datos.partida={ruta:p.ruta,paso:p.paso,dir:p.dir===-1?-1:1,x:clamp(p.x,2,98),y:clamp(p.y,0,98),cruzo:rasgo('via',p.ruta)&&p.paso>=2};
-   if(rasgo('via',p.ruta))datos.partida.y=p.paso>=2?Math.min(32,p.y):Math.max(63,p.y)
+  const p=raw.partida,ruta=p?id(p.ruta):null,i=rutaDePartida(ruta);
+  if(i>=0&&Number.isInteger(p.paso)&&p.paso>=0&&p.paso<=3&&Number.isFinite(p.x)&&Number.isFinite(p.y)){
+   if(anterior&&OBJETIVOS_NUEVOS.has(ruta))datos.partida={ruta,paso:0,dir:1,x:rutas[i].inicio[0],y:rutas[i].inicio[1]};
+   else datos.partida={ruta,paso:p.paso,dir:p.dir===-1?-1:1,x:clamp(p.x,2,98),y:clamp(p.y,0,98)};
+   if(rasgo('carretera',i))datos.partida.y=Math.max(62,datos.partida.y)
   }
+  // Último lugar de la danta en el parque de Vida libre.
+  const q=raw.paseo;
+  if(q&&Number.isFinite(q.x)&&Number.isFinite(q.y))datos.paseo={x:clamp(q.x,2,98),y:clamp(q.y,escenas.parque.limiteDanta,98),dir:q.dir===-1?-1:1};
+  if(anterior&&Object.keys(raw).length)datos.migrada=true
  }catch{sinGuardar=true}
 }
 leer();
-let estado={},juega=false,libre=false,destino=null,pistaT=0,premioT=0,florecer=0,cruzando=0,bocado=0;
+let estado={},juega=false,libre=false,destino=null,pistaT=0,premioT=0,florecer=0,bocado=0,lugarActual='',bordeAvisado=false;
 let tiempoLibre=0,pendiente=0,espera=0,inactivo=0,avisado=false,libreId=null,finLibre=0,ultimoObjeto=null;
 let huellas=[],distPie=0,pie=1,enfocar=false,arrastre=null,pausaAuto=false;
 const teclas=new Set(),panel=$('panel');
 const fase=()=>rutas[estado.ruta];
 const enRiesgo=()=>juega&&!libre&&rasgo('cazador')&&estado.paso===2&&datos.encuentro&&!datos.peques;
 function guardar(){
- if(juega&&!libre)datos.partida={...estado};
+ // Aventura guarda su partida por id. Vida libre guarda solo el lugar de la danta en el parque y nunca toca la partida.
+ if(juega&&!libre)datos.partida={ruta:rutas[estado.ruta].id,paso:estado.paso,x:estado.x,y:estado.y,dir:estado.dir};
+ if(juega&&libre&&rutas[estado.ruta].id==='parque')datos.paseo={x:estado.x,y:estado.y,dir:estado.dir};
  try{localStorage.setItem(KEY,JSON.stringify(datos));sinGuardar=false}catch{sinGuardar=true}
 }
 function ganar(id){
@@ -39,11 +54,10 @@ function ganar(id){
  datos.album.push(id);guardar();premioT=1.2;return true
 }
 function opcionesLibres(excluir){
- // En el sector del puesto no se busca nada del otro lado del camino: cruzarlo nunca es una meta.
- return objetos().filter(o=>o.id!==excluir&&o.base[5]&&o.id!=='tunel'&&o.id!=='par'&&(!rasgo('via')||(estado.cruzo?o.base[3]<36:o.base[3]>59))&&(!rasgo('providencia')||o.base[2]<SECTOR.orilla[0]))
+ // Nada que buscar del otro lado de una carretera: cruzarla nunca es una meta.
+ return objetos().filter(o=>o.id!==excluir&&o.base[5]&&o.id!=='par'&&(!rasgo('providencia')||o.base[2]<orillaCamino()[0]))
 }
 function retoLibre(){
- if(rasgo('via')){libreId=estado.cruzo?'canas':'tunel';return}
  const lista=opcionesLibres(libreId);
  libreId=lista[Math.floor(Math.random()*lista.length)]?.id||fase().objetos[0][0]
 }
@@ -52,7 +66,7 @@ function actual(){
  if(!libre)return fase().pasos[estado.paso]||null;
  let o=fase().objetos.find(o=>o[0]===libreId);
  if(!o)return null;
- let ficha=fichas[o[5]],nombre=({casa:'la cabaña',flor:'la dalia',otra:'la flor del colibrí',ave:'el quetzal',avecita:'el quetzal',pizote:'el pizote',hoja:'la hoja del roble',fruto:'la bellota',arbol:'el roble',cojin:'el musgo',poza:'la charca',puya:'la puya',tunel:'el paso de fauna',canas:'la chusquea',par:'la otra danta',animal:'el perezoso',viaje:'las semillas',retoño:'el brote',fruta:'los frutos',mirador:'el mirador'})[o[0]]||ficha?.[0]||'el paisaje';
+ let ficha=fichas[o[5]],nombre=({casa:'la cabaña',flor:'la dalia',otra:'la flor del colibrí',ave:'el quetzal',avecita:'el quetzal',pizote:'el pizote',hoja:'la hoja del roble',fruto:'la bellota',arbol:'el roble',cojin:'el musgo',poza:'la charca',puya:'la puya',canas:'la chusquea',par:'la otra danta',macolla:'la chusquea',baya:'el arbusto con frutos',jardin:'la dalia del jardín',cerco:'el arbusto del cerco',animal:'el perezoso',viaje:'las semillas',retoño:'el brote',fruta:'los frutos',mirador:'el mirador'})[o[0]]||ficha?.[0]||'el paisaje';
  return [o[0],'Buscá '+nombre.toLowerCase(),'Encontrá '+nombre.toLowerCase(),ficha?.[2]||'Observá el paisaje.',ficha?.[2]||'¡Bien!']
 }
 let audio=null,enAguaAntes=false;
@@ -90,8 +104,14 @@ function aviso(texto='',t=3.3,leer=false){
  $('aviso').textContent=texto;$('aviso').hidden=!texto;pendiente=texto?t:0;
  if(leer&&texto)voz(texto)
 }
+// Nombre del lugar donde está la danta: en el parque cambia por ambiente sin pausa ni menú.
+function nombreLugar(){
+ const amb=terreno().ambientes;
+ return amb?amb.find(a=>estado.x<a.hasta).nombre:fase().nombre
+}
 function actualizarMeta(hablar=false){
- let p=actual(),titulo=(libre?'Vida libre · '+fase().nombre:(estado.ruta+1)+' · '+fase().nombre)+(rasgo('visitantes')?' · '+datos.puntos+' puntos':'');
+ const r=fase(),prefijo=libre?'Vida libre':r.aventura?String(r.aventura):'Ruta extra';
+ let p=actual(),titulo=prefijo+' · '+(libre?nombreLugar():r.nombre)+(rasgo('visitantes')?' · '+datos.puntos+' puntos':'');
  $('lugar').textContent=titulo;
  let texto=p?p[datos.peques?1:2]:'¡Tramo completo!';
  if(enRiesgo())texto='Hay un cazador. Refugiate bajo el roble.';
@@ -103,20 +123,26 @@ function pararPaso(){arrastre=null;teclas.clear();destino=null;player.vx=player.
 function dejarControl(){centrarPalanca();pararPaso()}
 function restablecer(){
  dejarControl();huellas=[];enfocar=false;$('observar').classList.remove('activo');
- pistaT=premioT=bocado=espera=florecer=cruzando=inactivo=finLibre=tiempoLibre=0;
+ pistaT=premioT=bocado=espera=florecer=inactivo=finLibre=tiempoLibre=0;bordeAvisado=false;
  ultimoObjeto=null;avisado=false;libreId=null;enAguaAntes=false;aviso();resetDantaExpressions();gestureMode=datos.reducir?'off':'auto'
 }
+const esTutorial=()=>rutas[estado.ruta].id==='despertar'&&!estado.paso;
+const limites=()=>rutas[estado.ruta].limites||[2,98];
 function iniciar(n=0,modoLibre=false,continuar=false){
  prepararSonido();cerrar();if(juega&&!libre)guardar();
+ // Vida libre conserva su reloj al cambiar de lugar desde el mapa.
+ const reloj=juega&&libre&&modoLibre?tiempoLibre:0;
  libre=modoLibre;juega=true;
  const p=rutas[n].inicio;
- estado=continuar&&datos.partida?{...datos.partida}:{ruta:n,x:p[0],y:p[1],paso:0,cruzo:false,dir:1};
- restablecer();if(libre)retoLibre();
+ if(continuar&&datos.partida)estado={...datos.partida,ruta:rutaDePartida(datos.partida.ruta)};
+ else if(libre&&rutas[n].id==='parque'&&datos.paseo)estado={ruta:n,paso:0,...datos.paseo};
+ else estado={ruta:n,x:p[0],y:p[1],paso:0,dir:1};
+ restablecer();tiempoLibre=reloj;if(libre)retoLibre();lugarActual=nombreLugar();
  $('inicio').hidden=true;$('hud').hidden=false;
  reajustar();reiniciarSector();actualizarMeta(true);guardar();canvas.focus({preventScroll:true});
  if(estado.paso===3&&!libre){pregunta();return}
  if(libre)aviso(datos.mando==='tocar'?'Tocá lo que querás explorar. Cambiá de lugar desde la pausa.':'Mové la palanca para explorar. Podés cambiar de lugar en la pausa.',5.8);
- else if(!estado.paso&&estado.ruta===0)aviso(datos.mando==='tocar'?'Tocá el paisaje para caminar.':'Mové la palanca para caminar.',5.2);
+ else if(esTutorial())aviso(datos.mando==='tocar'?'Tocá el paisaje para caminar.':'Mové la palanca para caminar.',5.2);
  else if(sinGuardar)aviso('El avance queda solo en esta pestaña.',5.6);
  pintar()
 }
@@ -126,7 +152,7 @@ function casa(){
 }
 function nivel(peques){datos.peques=peques;guardar();menuInicio();if(juega)actualizarMeta()}
 function olfato(){
- if(!actual()||cruzando||espera>0)return;
+ if(!actual()||espera>0)return;
  prepararSonido();efecto('pista');pistaT=datos.peques?8:5;inactivo=0;avisado=true;
  // La pista siempre se entrega. Solo se anima si no interrumpe otro gesto.
  iniciarGestoDanta('olfatear');
@@ -148,7 +174,7 @@ function encontrar(mx,my){
  return mejor
 }
 function observar(){
- if(!juega||cruzando||espera>0||panel.open)return;
+ if(!juega||espera>0||panel.open)return;
  enfocar=!enfocar;$('observar').classList.toggle('activo',enfocar);
  if(enfocar){dejarControl();aviso('Tocá una planta o un animal para mirarlo de cerca.',7,true)}
  else aviso()
@@ -159,11 +185,8 @@ function inspeccion(o){
  if(o.base[5]&&['ave','avecita','pizote','animal','par'].includes(o.id))ganar(o.base[5]);
  cercaDe(o)
 }
-function regresarPorPaso(){
- dejarControl();estado.cruzo=false;estado.x=40;estado.y=73;retoLibre();actualizarMeta();aviso('Volviste por el paso de fauna.')
-}
 function ir(px,py,tocar){
- if(!juega||panel.open||cruzando||espera>0)return;
+ if(!juega||panel.open||espera>0)return;
  let o=tocar?encontrar(px,py):null;
  if(enfocar){inspeccion(o);return}
  if(o&&['pizote','animal','ave','avecita','par'].includes(o.id)){
@@ -171,39 +194,34 @@ function ir(px,py,tocar){
   if(libre&&actual()?.[0]===o.id){llegada(o);return}
   inspeccion(o);return
  }
- let x=clamp((px-rect.x+cam.x)/mundoW()*100,3,97),y=clamp((py-rect.y+cam.y)/mundoH()*100,1,98);
+ const [x0,x1]=limites();
+ let x=clamp((px-rect.x+cam.x)/mundoW()*100,Math.max(3,x0),Math.min(97,x1)),y=clamp((py-rect.y+cam.y)/mundoH()*100,1,98);
  if(o){x=o.base[2];y=o.base[3]}
- if(rasgo('via')){
-  if(o?.id==='tunel'&&libre&&estado.cruzo){regresarPorPaso();return}
-  if((!estado.cruzo&&y<61)||(estado.cruzo&&y>34)){
-   if(tocar)aviso(estado.cruzo?'Ya estás del lado del páramo.':'La calle es peligrosa. Quedate en el bosque y buscá el paso.',4.2);
-   dejarControl();return
-  }
+ if(rasgo('carretera')&&y<61){
+  if(tocar)aviso('La carretera es peligrosa. Quedate del lado del bosque.',4.2);
+  dejarControl();return
  }
  ultimoObjeto=null;destino={x,y,id:o?.id||null};
- if(estado.ruta===0&&!estado.paso&&pendiente>0&&!pistaT)aviso()
+ if(esTutorial()&&pendiente>0&&!pistaT)aviso()
 }
+// La danta nunca entra a la Interamericana: en el parque se queda al sur de su orilla y en la carretera del lado del bosque.
 function evitarVía(y){
- if(rasgo('interamericana'))return clamp(y,SECTOR.limiteDanta,99);
- if(!rasgo('via'))return clamp(y,0,99);
- return estado.cruzo?clamp(y,0,33):clamp(y,62,99)
+ if(rasgo('interamericana'))return clamp(y,terreno().limiteDanta,99);
+ if(rasgo('carretera'))return clamp(y,62,99);
+ return clamp(y,0,99)
 }
 function llegada(o){
- if(!o||cruzando||espera>0||panel.open)return;
+ if(!o||espera>0||panel.open)return;
  const p=actual();
  if(!p)return;
  const id=o.id;
  ultimoObjeto=id;pararPaso();inactivo=0;
- if(id==='tunel'||(!libre&&estado.paso===2))centrarPalanca();
- if(id==='tunel'&&(estado.paso===1||libre)&&!estado.cruzo){
-  pistaT=0;aviso('Bajo la carretera, lejos de los vehículos.',2.2);
-  cruzando=datos.reducir?.18:1.55;efecto('hojas');return
- }
+ if(!libre&&estado.paso===2)centrarPalanca();
  if(p[0]!==id){
   if(libre&&o.base[5]){
    ganar(o.base[5]);aviso(fichas[o.base[5]][0]+' · '+fichas[o.base[5]][2],5.3);return
   }
-  const alternativa={arbusto:'Este arbusto tiene ramas y hojas pequeñas.',hojas:'Mirá las hojas divididas. A esta dalia le faltan las flores.',bayas:'Son frutos, pero no tienen cúpula.',roseta:'Las hojas de la puya salen de un mismo centro.',bambu:'Son cañas con nudos. Buscá otra forma.',dalia2:'¡Esta tiene un botón cerrado! Buscá la de tres flores.',paso:'Primero esperá en un lugar alejado del tráfico.'};
+  const alternativa={arbusto:'Este arbusto tiene ramas y hojas pequeñas.',hojas:'Mirá las hojas divididas. A esta dalia le faltan las flores.',bayas:'Son frutos, pero no tienen cúpula.',roseta:'Las hojas de la puya salen de un mismo centro.',bambu:'Son cañas con nudos. Buscá otra forma.',dalia2:'¡Esta tiene un botón cerrado! Buscá la de tres flores.'};
   if(rasgo('colibri')&&p[0]==='otra'&&id==='flor'){aviso('¡Esa ya la viste! Buscá su compañera.');return}
   aviso(alternativa[o.k]||'Mirá bien la pista. Podés tocar la nariz para olfatear.',3.5);return
  }
@@ -213,14 +231,13 @@ function acertar(o){
  const paso=actual();
  if(!paso)return;
  let obtenido=ganar(o.base[5]);premioT=1.2;efecto(o.id==='poza'?'agua':o.id==='otra'?'ave':'acierto');
- if(rasgo('via')&&o.id==='canas'){bocado=1.2;dantaFace.chewStart=dantaFace.clock;ganar('danta')}
+ if(rasgo('carretera')&&o.id==='canas'){bocado=1.2;dantaFace.chewStart=dantaFace.clock;ganar('danta')}
  if(rasgo('germinar')&&o.id==='viaje')florecer=datos.reducir?0:1.4;
  if(o.id==='poza')bocado=1.2;
  pistaT=0;avisado=false;inactivo=0;
  if(libre){
   datos.libres++;finLibre=1.5;
-  if(rasgo('via')&&o.id==='canas')libreId='par';else if(rasgo('via')&&o.id==='par')libreId='canas';else retoLibre();
-  if(o.id==='tunel')ganar('danta');
+  retoLibre();
   espera=.4;aviso((obtenido?'¡Lámina nueva! ':'')+fichas[o.base[5]][0],2.6);actualizarMeta()
  }else{
   estado.paso++;
@@ -232,6 +249,16 @@ function acertar(o){
  }
  guardar()
 }
+// Al pasar de un ambiente a otro del parque cambia el nombre del lugar; la danta sigue caminando.
+function cambioDeLugar(){
+ const nombre=nombreLugar();
+ if(nombre!==lugarActual){lugarActual=nombre;actualizarMeta();if(libre&&pendiente<=0)aviso(nombre,2.2)}
+ // En el borde este del parque empieza el camino a la turbera, que por ahora se visita desde el mapa.
+ if(libre&&rutas[estado.ruta].id==='parque'){
+  if(estado.x>96&&!bordeAvisado){bordeAvisado=true;aviso('La turbera queda más allá. Por ahora la visitás desde el mapa de Vida libre.',4.5)}
+  else if(estado.x<92)bordeAvisado=false
+ }
+}
 function caminar(dt){
  let dx=0,dy=0,paso=Math.min(540,Math.max(165,239*S))*dt,objetivo=null;
  let x=X(estado.x),y=Y(estado.y),llego=false;
@@ -239,9 +266,6 @@ function caminar(dt){
  let vy=Number(teclas.has('ArrowDown')||teclas.has('s'))-Number(teclas.has('ArrowUp')||teclas.has('w'));
  if(mando.dedo!==null){
   destino=null;dx=mando.x*paso;dy=mando.y*paso;
-  if(rasgo('via')&&libre&&estado.cruzo&&estado.y>=32&&Math.abs(estado.x-40)<5&&mando.y>.45){
-   regresarPorPaso();return
-  }
  }else if(vx||vy){destino=null;const d=Math.hypot(vx,vy);dx=vx/d*paso;dy=vy/d*paso}
  else if(destino){
   const dest=destino,ox=X(dest.x)-x,oy=Y(dest.y)-y,d=Math.hypot(ox,oy);
@@ -251,9 +275,9 @@ function caminar(dt){
   dx=moverse*ox/(d||1);dy=moverse*oy/(d||1);
   if(d<=freno+paso+.1){destino=null;llego=true}
  }
- const ax=estado.x,ay=estado.y;
- estado.x=clamp(ax+dx*100/mundoW(),2,98);estado.y=evitarVía(ay+dy*100/mundoH());
- frenarEnCamino(ax);
+ const ax=estado.x,ay=estado.y,[x0,x1]=limites();
+ estado.x=clamp(ax+dx*100/mundoW(),x0,x1);estado.y=evitarVía(ay+dy*100/mundoH());
+ frenarEnCamino(ax);cambioDeLugar();
  dx=X(estado.x)-x;dy=Y(estado.y)-y;
  if(Math.abs(dx)>.1)estado.dir=Math.sign(dx);
  player.vx=dx/dt;player.vy=dy/dt;updateDantaGait(dt,dx/S,dy/S);
@@ -292,13 +316,6 @@ function avanzarPartida(dt){
  if(pendiente>0&&(pendiente-=dt)<=0){
   aviso();if(enfocar){enfocar=false;$('observar').classList.remove('activo')}
  }
- if(cruzando>0){
-  if((cruzando-=dt)<=0){
-   cruzando=0;estado.x=40;estado.y=29;estado.cruzo=true;
-   acertar(objetos().find(o=>o.id==='tunel'))
-  }
-  return
- }
  if(espera>0){
   if((espera-=dt)<=0&&estado.paso===3&&!libre){pregunta();return}
   return
@@ -312,7 +329,7 @@ function avanzarPartida(dt){
 }
 
 canvas.addEventListener('pointerdown',e=>{
- if(!juega||panel.open||cruzando||espera>0||!e.isPrimary||mando.dedo!==null)return;
+ if(!juega||panel.open||espera>0||!e.isPrimary||mando.dedo!==null)return;
  e.preventDefault();prepararSonido();canvas.setPointerCapture?.(e.pointerId);
  arrastre={x:e.clientX,y:e.clientY,id:e.pointerId,drag:false}
 });
@@ -329,7 +346,7 @@ canvas.addEventListener('pointerup',e=>{
  if(!tap)return;
  const o=encontrar(e.clientX,e.clientY);
  if(!o)return;
- if(['pizote','animal','ave','avecita','par'].includes(o.id)||(libre&&o.id==='tunel'&&estado.cruzo)){
+ if(['pizote','animal','ave','avecita','par'].includes(o.id)){
   ir(e.clientX,e.clientY,true)
  }else if(cerca(o))llegada(o);
  else aviso('Acercate con la palanca o usá los binoculares.',2.8)
