@@ -484,6 +484,53 @@ test('La altura en la orilla es gradual y queda fija al soltar el control',()=>{
   sim(4);assert.equal(nivelCharca(),orilla);
  })()`)
 })
+// Las dos pruebas siguientes vienen del parche arte-turbera.patch del PR 4 (3808144). La primera apaga arte() al componer
+// las orillas, porque sin los WebP de las plantas se dibujan sus respaldos provisionales, que este documento simulado
+// no puede crear.
+test('La turbera pide las trece piezas solo al entrar y deja la zona de barro sin sendero',()=>{
+ const nombres=['cielo','lejania','cerros','arboleda','suelo','laguna','charca','barro','puya','cojin','chusquea','helecho','arbusto'];
+ const registro=Object.fromEntries(nombres.map(n=>[n+'Turbera',{src:'arte/cap4-turbera/'+n+'.webp',ancho:80,alto:60,capitulos:[],anticipar:false}]));
+ mundo(390,844,{},{registro}).run(`
+  const t=escenas.turbera,alEntrar=recursos.clavesDe('turbera'),antes=recursos.clavesDe('turbera',true);
+  for(const k of ${JSON.stringify(Object.keys(registro))}){
+   assert.ok(alEntrar.has(k)&&!antes.has(k),k);
+   for(const id of ['portada','robledal','parque','paramo'])assert.ok(!recursos.clavesDe(id).has(k),id+' '+k)
+  }
+  assert.ok(!t.capas.some(c=>c.id==='camino'));
+  assert.deepEqual(t.capas.filter(c=>c.dinamica).map(c=>c.id),['niebla','motas']);
+  for(const c of t.capas.filter(c=>c.src))assert.ok(c.provisional&&capasProvisionales[c.provisional]);
+  iniciar(R('turbera'));assert.deepEqual(fase().pasos.map(p=>p[0]),['cojin','puya','poza']);
+  const g=${grabadora()},agua={},lodo={},hondo={},imagenes={charcaTurbera:agua,barroTurbera:lodo,lagunaTurbera:hondo};
+  recursos.imagen=k=>imagenes[k]||null;
+  const arteReal=arte;arte=()=>{};orillasTurbera(g);arte=arteReal;
+  const zonas=g.llamadas.filter(l=>l[0]==='drawImage');
+  assert.deepEqual(zonas.map(l=>l[1]),[hondo,lodo,agua]);
+  const [,,x,y,w,h]=zonas[2],a=espacioCharca(X(79),Y(84)),ancla=recursos.entrada('charcaTurbera').ancla||[.5,.5];
+  assert.ok(Math.abs(x+w*ancla[0]-a.cx)<1e-6&&Math.abs(y+h*ancla[1]-a.cy)<1e-6);
+  assert.equal(visitantes.length,0)`)
+});
+test('Las dos aguas conservan sus sitios, los toques y el único baño con y sin arte',async()=>{
+ const registro={puyaTurbera:{src:'arte/cap4-turbera/p.webp',ancho:178,alto:384,ancla:[.54,.935],capitulos:[],anticipar:false}};
+ for(const [w,h] of [[320,568],[390,844],[844,390],[1363,936]]){
+  const {run}=mundo(w,h,{},{registro});
+  run(`iniciar(R('turbera'));globalThis.Image=class{set src(url){this.onload()}};
+   const porId=id=>objetos().find(o=>o.id===id);
+   const comprobar=()=>{
+    for(const id of ['cojin','puya','poza']){
+     const o=porId(id);assert.equal(encontrar(o.cx,o.cy??o.y-o.h*.45)?.id,id)
+    }
+    const a=porId('poza');assert.equal(encontrar(X(79),Y(84))?.id,'poza');
+    assert.ok(a.cy-a.h*.34<Y(84)-23*S&&a.cy+a.h*.34>Y(84));
+    estado.x=17;estado.y=10;assert.equal(nivelCharca(),0);
+    estado.x=79;estado.y=84;assert.equal(nivelCharca(),1)
+   };
+   comprobar();assert.equal(porId('puya').imagen,undefined)`);
+  await run("recursos.cargar('puyaTurbera')");
+  run(`comprobar();assert.equal(porId('puya').imagen,'puyaTurbera');
+   assert.equal(porId('puya').k,'puya');assert.equal(porId('puya').h,S*131);
+   iniciar(R('paramo'));assert.ok(objetos().every(o=>o.imagen!=='puyaTurbera'))`)
+ }
+});
 test('Solo la salida de la charca dispara la sacudida y el agua, sin duplicarlas en la orilla',()=>{
  const env=mundo(844,390);
  env.run(`(()=>{
@@ -1481,7 +1528,7 @@ test('Los fondos del parque usan su WebP solo si la clave está registrada y las
   assert.deepEqual(p.filter(c=>c.z<60).map(c=>[c.id,c.z]),[['cielo',0],['astro',10],['nubes',20],['lejania',30],['cerros',40],['arboleda',50],['bruma',55]]);
   // Las demás escenas no reciben ningún fondo ni ninguna clave nueva.
   for(const [id,e] of Object.entries(escenas))if(id!=='parque')for(const c of e.capas){
-   assert.ok(!claves.includes(c.src)&&!c.clave,id+' '+c.id);if(c.id==='arboleda')assert.equal(c.tipo,'dispersos')
+   assert.ok(!claves.includes(c.src)&&!c.clave,id+' '+c.id);if(c.id==='arboleda')assert.equal(c.tipo,id==='turbera'?'banda':'dispersos')
   }
   const piezas=escenas.parque.piezas;assert.equal(new Set(piezas).size,piezas.length,'sin claves repetidas en piezas');
   for(const k of claves)assert.ok(!piezas.includes(k)&&!(escenas.parque.bajoDemanda||[]).includes(k))`);
@@ -1635,11 +1682,11 @@ test('La turbera conserva su inicio, sus tres objetivos en orden y sus fichas, s
    const o=r.objetos.find(o=>o[0]===id);assert.deepEqual([o[2],o[3],o[5]],[x,y,ficha]);assert.ok(fichas[ficha])
   }
   // Sin visitas, senderos, caminos ni construcciones.
-  assert.ok(!r.rasgos.includes('visitantes'));
+  assert.ok(!r.rasgos.includes('visitantes'));assert.deepEqual(r.objetos.find(o=>o[0]==='barro').slice(2,4),[33,66]);
   assert.ok(r.objetos.every(o=>!/^(tour_|visit|veh_|cabin|casa)/.test(o[1])),'ningún objeto de visitas o construcciones');
   const ids=escenas.turbera.capas.map(c=>c.id);
   assert.ok(!ids.includes('camino'),'sin camino provisional');assert.ok(!ids.includes('charca'),'la laguna ya no usa la charca clara');
-  assert.ok(ids.includes('laguna')&&ids.includes('humedal')&&ids.includes('transicion'));
+  assert.ok(ids.includes('orillas')&&ids.includes('primerPlano'));
   assert.ok(!escenas.turbera.trazados&&!escenas.turbera.visitantes);
   // El camino de los demás capítulos sigue igual.
   assert.ok(escenas.despertar.capas.some(c=>c.id==='camino')&&escenas.paramo.capas.some(c=>c.id==='camino'));
@@ -1652,24 +1699,30 @@ test('La turbera conserva su inicio, sus tres objetivos en orden y sus fichas, s
 });
 test('Solo la charca de baño moja a la danta: la laguna oscura no, y el agua coincide con el dibujo al girar',()=>{
  for(const [w,h] of [[320,568],[390,844],[844,390],[1363,936]])mundo(w,h).run(`(()=>{
-  iniciar(R('turbera'));
-  // La laguna del noroeste y los espejos del humedal no tienen nivel.
-  for(const [x,y] of [[17,10],[14,12],[20,8],...espejosTurbera.map(([u,v])=>[u,v])]){estado.x=x;estado.y=y;assert.equal(nivelCharca(),0,'seca en '+x+','+y)}
+  globalThis.Path2D=class{};iniciar(R('turbera'));
+  // La laguna del noroeste no tiene nivel.
+  for(const [x,y] of [[17,10],[14,12],[20,8],[12,6]]){estado.x=x;estado.y=y;assert.equal(nivelCharca(),0,'seca en '+x+','+y)}
   // El punto de llegada no se movió y queda bien adentro del agua.
   estado.x=79;estado.y=84;assert.equal(nivelCharca(),1);
   const o=objetos().find(o=>o.id==='poza'),a=aguaCharca(o);
-  assert.equal(a.real,false);assert.equal(o.base[2],79);assert.equal(o.base[3],84);
-  // El agua sale del mismo contorno que se dibuja, con el alto del objeto: el borde del contorno deja de mojar.
-  const fuera=[[a.x-a.rx*1.15,a.cy],[a.x+a.rx*1.2,a.cy],[a.cx,a.y0-a.ry*1.4],[a.cx,a.y0+a.ry*1.12]];
-  for(const [px,py] of fuera){
+  assert.equal(o.base[2],79);assert.equal(o.base[3],84);assert.equal(a.real,false);
+  // El fondo dibuja la charca con el mismo encuadre: el contorno provisional en el centro y con los radios del agua.
+  const g=${grabadora()},llamadas=[];const charcaReal=charca;charca=(gg,x,y,rx,ry)=>{llamadas.push([x,y,rx,ry]);charcaReal(gg,x,y,rx,ry)};
+  const arteReal=arte;arte=()=>{};orillasTurbera(g,{colores:escenas.turbera.colores});charca=charcaReal;arte=arteReal;
+  assert.equal(llamadas.length,1,'una sola charca clara en el fondo');
+  const [cx,cy,rx,ry]=llamadas[0];
+  assert.ok(Math.abs(cx-a.cx)<1e-6&&Math.abs(cy-a.cy)<1e-6&&Math.abs(rx-a.a)<1e-6&&Math.abs(ry-a.b)<1e-6,'el agua del nivel es la dibujada');
+  // Afuera del agua dibujada la danta está seca.
+  for(const [px,py] of [[a.cx-a.a*1.12,a.cy],[a.cx+a.a*1.12,a.cy],[a.cx,a.cy-a.b*1.15],[a.cx,a.cy+a.b*1.15]]){
    const u=(px-rect.x+cam.x)/mundoW()*100,v=(py-rect.y+cam.y)/mundoH()*100;
-   // Un punto fuera de la zona de juego no se puede pisar.
    if(u<0||u>100||v<0||v>100)continue;
-   estado.x=u;estado.y=v;
-   assert.equal(nivelCharca(),0,'fuera del agua dibujada en '+[px|0,py|0]+' con '+W+' × '+H)
+   estado.x=u;estado.y=v;assert.equal(nivelCharca(),0,'fuera del agua dibujada en '+[px|0,py|0]+' con '+W+' × '+H)
   }
-  // Se toca sobre el agua visible.
+  // Se toca sobre el agua visible, y el barro sobre el suyo.
   assert.equal(encontrar(a.cx,a.cy)?.id,'poza');
+  const b=espacioBarro();assert.equal(encontrar(b.cx,b.cy)?.id,'barro');
+  // El objeto barro (33, 66) cae dentro de su zona, a donde camina la danta al tocarlo.
+  const bx=X(33),by=Y(66);assert.ok(Math.abs(bx-b.cx)<b.w*.44&&Math.abs(by-b.cy)<b.h*.4,'barro en su zona '+W+' × '+H);
  })()`)
 });
 test('La danta se sacude una sola vez al salir del agua, aunque camine por la orilla',()=>{
@@ -1799,41 +1852,43 @@ test('En Vida libre el barro limpio abre el microjuego aparte, sin premios, y al
   datos.mando='tocar';iniciar(R('turbera'));const o=objetos().find(o=>o.id==='barro');
   let avisoTexto='';aviso=t=>{if(t)avisoTexto=t};inspeccion(o);assert.equal(barro.modo,'');assert.ok(/después de los tres hallazgos/.test(avisoTexto))})()`)
 });
-test('Las trece claves de la turbera son opcionales: src solo registradas, flora sustituida solo en la turbera y el microjuego bajo demanda',()=>{
- // Sin registro: ninguna capa de la turbera tiene src y no hay capa de suelo.
+test('Las trece claves de la turbera son opcionales: src solo registradas, plantas del PR 4 solo en la turbera y el microjuego bajo demanda',()=>{
+ // Con el registro que tenga la rama (vacío en la de código, el del PR 4 en la copia combinada): una capa tiene src
+ // solo si su clave está registrada, y una clave sin registrar nunca se pide.
  mundo(390,844).run(`(()=>{
-  assert.ok(escenas.turbera.capas.every(c=>!c.src));assert.ok(!escenas.turbera.capas.some(c=>c.id==='suelo'));
-  const pre=recursos.clavesDe('turbera');for(const k of ${JSON.stringify(CLAVES_TURBERA)})assert.ok(!pre.has(k),k);
+  const reg=k=>Object.hasOwn(recursosArte,k);
+  for(const c of escenas.turbera.capas)if(c.src)assert.ok(reg(c.src),c.id);else assert.ok(!reg(c.id+'Turbera'),c.id);
+  const pre=recursos.clavesDe('turbera');for(const k of ${JSON.stringify(CLAVES_TURBERA)})assert.equal(pre.has(k),reg(k),k);
  })()`);
  const registro={};
- for(const k of CLAVES_TURBERA)registro[k]={src:'arte/cap4-turbera/'+k+'.webp',ancho:512,alto:256,capitulos:[]};
- Object.assign(registro.lejaniaTurbera,{lineaHorizonte:200,banda:{alto:.2,altoMinS:80,dy:0}});
- Object.assign(registro.cieloTurbera,{foco:[.5,.9]});Object.assign(registro.lagunaTurbera,{altoS:120,ancla:[.5,.5]});
- Object.assign(registro.charcaTurbera,{ancla:[.48,.62],agua:[250,150,200,70]});
+ for(const k of CLAVES_TURBERA)registro[k]={src:'arte/cap4-turbera/'+k+'.webp',ancho:512,alto:256,capitulos:[],anticipar:false};
+ Object.assign(registro.lejaniaTurbera,{lineaHorizonte:156});Object.assign(registro.cieloTurbera,{foco:[.64,0]});
+ Object.assign(registro.charcaTurbera,{ancla:[.53,.52],agua:[256,128,180,70]});
  for(const k of ['huellaDanta','animalCoyote','insigniaDetectiveFauna'])registro[k]={src:'arte/cap4-turbera/'+k+'.webp',ancho:256,alto:256,capitulos:[]};
  mundo(390,844,{},{registro}).run(`(()=>{
   const c=id=>escenas.turbera.capas.find(c=>c.id===id);
-  assert.equal(c('cielo').src,'cieloTurbera');assert.deepEqual(c('cielo').foco,[.5,.9]);
-  assert.equal(c('lejania').src,'lejaniaTurbera');assert.equal(c('lejania').lineaHorizonte,200);assert.equal(c('lejania').alto,.2);
+  assert.equal(c('cielo').src,'cieloTurbera');assert.deepEqual(c('cielo').foco,[.64,0]);
+  assert.equal(c('lejania').src,'lejaniaTurbera');assert.equal(c('lejania').lineaHorizonte,156);
   assert.equal(c('cerros').src,'cerrosTurbera');assert.equal(c('arboleda').tipo,'banda');assert.equal(c('suelo').src,'sueloTurbera');
-  assert.equal(c('laguna').src,'lagunaTurbera');assert.equal(c('laguna').altoS,120);
   // El parque y los demás capítulos no cambian.
   assert.ok(escenas.paramo.capas.every(c=>!c.src));assert.ok(escenas.parque.capas.every(c=>!c.src||/Parque$/.test(c.src)));
   // Lo que se precarga y lo que espera al microjuego.
   const pre=recursos.clavesDe('turbera'),anticipo=recursos.clavesDe('turbera',true);
-  for(const k of ['charcaTurbera','cojinTurbera','puyaTurbera','helechoTurbera','chusqueaTurbera','arbustoTurbera','lagunaTurbera','cieloTurbera'])assert.ok(pre.has(k),k);
-  for(const k of ['barroTurbera','huellaDanta','animalCoyote','insigniaDetectiveFauna'])assert.ok(!pre.has(k),'bajo demanda '+k);
-  for(const k of ['cieloTurbera','lejaniaTurbera','cerrosTurbera','arboledaTurbera','sueloTurbera'])assert.ok(!anticipo.has(k),'sin anticipo '+k);
-  assert.deepEqual(escenas.turbera.bajoDemanda,['barroTurbera','huellaDanta','animalDanta','huellaCoyote','animalCoyote','huellaConejo','animalConejo','huellaCabro','animalCabro','insigniaDetectiveFauna']);
-  // Sustituciones: solo con el WebP listo y solo dentro de la turbera.
+  for(const k of ${JSON.stringify(CLAVES_TURBERA)})assert.ok(pre.has(k)&&!anticipo.has(k),k);
+  for(const k of ['huellaDanta','animalCoyote','insigniaDetectiveFauna'])assert.ok(!pre.has(k),'bajo demanda '+k);
+  assert.deepEqual(escenas.turbera.bajoDemanda,['huellaDanta','animalDanta','huellaCoyote','animalCoyote','huellaConejo','animalConejo','huellaCabro','animalCabro','insigniaDetectiveFauna']);
+  // Plantas: solo con el WebP listo y solo dentro de la turbera, con su alto de la nueva ilustración.
   const listas=new Set(['puyaTurbera','cojinTurbera','charcaTurbera']),imagenReal=recursos.imagen;recursos.imagen=k=>listas.has(k)?{}:null;
-  iniciar(R('turbera'));assert.equal(claveVisual('puya'),'puyaTurbera');assert.equal(claveVisual('musgo'),'cojinTurbera');assert.equal(claveVisual('bambu'),'bambu');
-  iniciar(R('paramo'));assert.equal(claveVisual('puya'),'puya','la puya del páramo no cambia');
-  iniciar(R('robledal'));assert.equal(claveVisual('musgo'),'musgo');
-  // Con charcaTurbera el agua sale de su entrada y la llegada sigue mojando.
-  iniciar(R('turbera'));estado.x=79;estado.y=84;const o=objetos().find(o=>o.id==='poza'),a=aguaCharca(o);
-  assert.equal(a.real,true);const s=o.h/256;assert.ok(Math.abs(a.a-200*s)<1e-9&&Math.abs(a.cx-(o.x-512*s*.48+250*s))<1e-9);
-  assert.ok(nivelCharca()>.9);
+  iniciar(R('turbera'));const ob=id=>objetos().find(o=>o.id===id);
+  assert.equal(ob('puya').imagen,'puyaTurbera');assert.equal(ob('puya').h,S*131);assert.equal(ob('cojin').h,S*46);
+  assert.equal(ob('macolla').imagen,undefined,'sin el WebP sigue el provisional');assert.equal(ob('puya').k,'puya');
+  iniciar(R('paramo'));assert.ok(objetos().every(o=>!o.imagen),'la puya del páramo no cambia');
+  // Con el campo agua de charcaTurbera el agua sale de su entrada y la llegada sigue mojando.
+  // En la copia combinada el registro real reemplaza al de la prueba: se fija aquí una entrada con el campo agua.
+  recursosArte.charcaTurbera={...recursosArte.charcaTurbera,ancho:512,alto:256,ancla:[.53,.52],agua:[256,128,180,70]};
+  iniciar(R('turbera'));estado.x=79;estado.y=84;const o=ob('poza'),a=aguaCharca(o),z=espacioCharca(o.x,o.y);
+  assert.equal(a.real,true);assert.ok(Math.abs(a.a-180*z.w/512)<1e-9&&Math.abs(a.cx-(z.cx-.53*z.w+256*z.w/512))<1e-9);
+  assert.equal(nivelCharca(),1);
   recursos.imagen=imagenReal
  })()`)
 });

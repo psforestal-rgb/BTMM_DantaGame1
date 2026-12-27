@@ -89,7 +89,7 @@ const rutas=[
  // abre Detectives del barro: en Aventura después de los tres hallazgos y en Vida libre cuando se toca (explora/barro.js).
  {id:'turbera',aventura:4,rasgos:['charca'],microjuego:'barro',nombre:'La turbera',arte:'puya',luz:'tarde',inicio:[47,81],objetos:[
  ['cojin','musgo',24,22,98,'musgo'],['puya','puya',77,16,113,'puya'],['poza','agua',79,84,105,'agua'],
- ['macolla','bambu',14,79,68],['borde','arbusto',80,48,65],['helecho','fern1',42,50,48],['barro','barro',61,66,62]],
+ ['macolla','bambu',14,79,68],['borde','arbusto',80,48,65],['helecho','fern1',42,50,48],['barro','barro',33,66,62]],
  pasos:[
  ['cojin','Buscá el musgo junto al agua','Identificá los cojines de la turbera','Parecen montañitas verdes que retienen agua. Mirá desde la orilla.','El musgo guarda agua como una esponja.'],
  ['puya','Buscá la puya con flores azules','Buscá una roseta con la floración en alto','Sus hojas salen juntas de un centro y en medio hay una vara alta.','¡Es una puya! Las hojas forman una roseta.'],

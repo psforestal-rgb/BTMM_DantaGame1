@@ -20,25 +20,21 @@ const sustitutos={robleVeterano:'oak1',robleAdulto:'oak2',robleJoven:'oak1',visi
 const provisionalDe=k=>atlas[k]?k:sustitutos[k]||k;
 // Un recurso registrado en escenas.js reemplaza al provisional con la misma clave (salvo la danta).
 // estado elige las celdas de un personaje con hoja de fotogramas por estados (ver recursos.js).
-// Sustituciones visuales de la escena actual (escenas.X.sustituir): solo dentro de esa escena y solo con el WebP listo.
-// Así la turbera usa su puya y sus cojines sin cambiar la puya del páramo ni los demás capítulos.
-function claveVisual(k){const s=juega&&escenas[idEscena()]?.sustituir?.[k];return s&&recursos.imagen(s)?s:k}
 function arte(g,k,x,y,h,flip=false,rot=0,estado){
- k=claveVisual(k);
  g.save();g.translate(x,y);if(flip)g.scale(-1,1);if(rot)g.rotate(rot);
  if(recursos.dibujar(g,k,h,tiempo,datos.reducir||componiendo,estado)){}
  else if(atlas[k=provisionalDe(k)]){
   const [a,b,w,v]=atlas[k],r=w*h/v;
   g.drawImage(bitmap,a,b,w,v,-r/2,-h,r,h)
  }else{
-  const img=dibujo(k),r=h/(k==='semilla'?46:k==='agua'||k==='barro'?66:k==='musgo'?68:k==='brote'?78:k==='roseta'?71:k==='paso'?96:108);
+  const img=dibujo(k),r=h/(k==='semilla'?46:k==='agua'?66:k==='musgo'?68:k==='brote'?78:k==='roseta'?71:k==='paso'?96:108);
   g.drawImage(img,-80*r,-112.6667*r,160*r,120*r)
  }
  g.restore()
 }
 function muestra(k){
  const c=document.createElement('canvas');c.width=320;c.height=230;
- const g=c.getContext('2d');const ratio=recursos.proporcion(k)??(atlas[k]?atlas[k][2]/atlas[k][3]:['agua','musgo','roseta','barro'].includes(k)?1.94:1.22);
+ const g=c.getContext('2d');const ratio=recursos.proporcion(k)??(atlas[k]?atlas[k][2]/atlas[k][3]:['agua','musgo','roseta'].includes(k)?1.94:1.22);
  const h=Math.min(205,294/ratio);
  arte(g,k,160,115+h*.5,h);return c
 }
@@ -128,8 +124,8 @@ function charca(g,x,y,rx,ry){
  for(let i=0;i<14;i++){const a=Math.sin(i*4.7)*60,b=Math.cos(1+i*1.7)*32;linea(g,a-6,b,a+4+i%4,b,'#e4ffea97',1.8)}
  g.restore()
 }
-/* La laguna oscura de la turbera: agua honda y quieta con una orilla de musgo alrededor. Es parte del humedal: la danta
-   no se baña aquí. Usa el mismo contorno que la charca para que el respaldo ocupe el mismo lugar que tenía. */
+/* Respaldo de la laguna oscura de la turbera, mientras lagunaTurbera no está o no cargó: agua honda y quieta con una
+   orilla de musgo alrededor. Es parte del humedal y la danta no se baña aquí. Usa el contorno de la charca, en oscuro. */
 const contornoCharca='M-98 -5 C-93 -42 -54 -31 -23 -44 C18 -67 55 -26 76 -25 C110 -19 114 24 64 31 Q48 53 3 46 C-47 42 -100 46 -98 -5Z';
 function laguna(g,x,y,rx,ry,colores){
  const rng=semillaAzar(411),hondo=colores?.agua||'#26494f';
@@ -143,28 +139,6 @@ function laguna(g,x,y,rx,ry,colores){
   const t=i/9*TAU+rng()*.3,px=x+Math.cos(t)*rx*1.06,py=y+Math.sin(t)*ry*.92+ry*.12;
   if(!fueraDeZona(px,py,40*S))arte(g,'musgo',px,py,(20+rng()*12)*S,rng()<.5)
  }
-}
-/* Centro del humedal: cojines de Sphagnum y espejos de agua pequeños y oscuros, siempre lejos de los objetos del
-   capítulo, del barro limpio y del inicio. Ninguno moja a la danta. Coordenadas en porcentajes de la zona de juego. */
-const espejosTurbera=[[33,30,4.2,2.6],[51,27,5,3],[58,42,3.6,2.2],[33,62,3.2,2],[68,30,3,1.8]];
-const cojinesTurbera=[[30,24,34],[38,34,30],[46,29,26],[55,33,32],[62,24,28],[29,42,26],[50,40,24],[66,40,30],[36,58,28],[56,52,26],[70,62,24],[27,66,30]];
-function humedal(g,colores){
- const hondo=colores?.agua||'#26494f';
- for(const [u,v,a,b] of espejosTurbera){
-  const x=X(u),y=Y(v),rx=a/100*rect.w,ry=b/100*rect.h;
-  if(fueraDeZona(x,y,rx*2.4))continue;
-  oval(g,x,y,rx*1.22,ry*1.4,'#6f8a48');
-  oval(g,x,y,rx,ry,hondo,'#3b5b45',1.4*S);
-  linea(g,x-rx*.4,y-ry*.2,x+rx*.2,y-ry*.2,'#c8dcd066',1.3*S)
- }
- for(const [u,v,h] of cojinesTurbera){const x=X(u),y=Y(v);if(!fueraDeZona(x,y,h*S*1.4))arte(g,'musgo',x,y,h*S)}
-}
-// Transición hacia el bosque: puyas, chusqueas, helechos y arbustos en el borde alto y a los lados.
-// Las rosetas decorativas son puyas sin vara florecida (roseta): la puya con flores es el objetivo del capítulo.
-const transicionTurberaLista=[['bambu',36,4,62],['roseta',45,6,44],['fern2',52,3,40],['arbusto',58,5,52],['roseta',66,3,40],
- ['bambu',88,6,66],['fern2',94,30,44],['arbusto',3,40,48],['roseta',6,56,40],['fern2',96,66,40]];
-function transicionTurbera(g){
- for(const [k,u,v,h] of transicionTurberaLista){const x=X(u),y=Y(v);if(!fueraDeZona(x,y,h*S*1.4))arte(g,k,x,y,h*S,u>50)}
 }
 // Rasgos de juego de cada capítulo, definidos en senderos.js. Evitan depender del número de capítulo.
 function rasgo(n,r=estado.ruta){return !!rutas[r]?.rasgos?.includes(n)}
@@ -184,8 +158,107 @@ let zonaTesela=null;
 // true si un dibujo con centro (x, y) y radio r cae fuera de la tesela: se salta el dibujo, no el azar.
 function fueraDeZona(x,y,r){const z=zonaTesela;return !!z&&(x+r<z[0]||x-r>z[2]||y<z[1]-r*.2||y-r*1.6>z[3])}
 const lienzoNulo=new Proxy(function(){},{get:(t,k)=>k===Symbol.toPrimitive?()=>0:lienzoNulo,apply:()=>lienzoNulo,set:()=>true});
+/* Composición de La turbera, tomada del parche arte-turbera.patch del PR 4 (commit 3808144). Una laguna oscura, una
+   charca de baño y un barro libre para las huellas, en los lienzos estáticos. Las tres zonas cambian de encuadre al
+   girar la pantalla. Solo la charca de (79, 84) moja (nivelCharca). Con el WebP de una zona se usa el archivo, apoyado
+   por su ancla en el centro de la zona; sin él, el respaldo provisional. */
+function espacioCharca(x,y){
+ return {cx:x,cy:y-9*S,w:rect.w*.44,h:Math.max(.255*rect.h,Math.min(110*S,.2*rect.w),ancho?90*S:0)}
+}
+// El barro del centro izquierdo, bajo el helecho. El objeto barro de la ruta (33, 66) cae dentro en los dos sentidos.
+function espacioBarro(){
+ return {cx:X(ancho?30:36),cy:Y(ancho?70:63),w:S*(ancho?178:157),h:S*(ancho?62:73)}
+}
+function dibujarZonaTurbera(g,k,x,y,w,h){
+ const img=recursos.imagen(k);
+ if(!img)return false;
+ const [ax,ay]=recursos.entrada(k).ancla||[.5,.5];
+ g.drawImage(img,x-ax*w,y-ay*h,w,h);return true
+}
+// Plantas de la orilla: el WebP de la turbera o, si no está o no cargó, su dibujo provisional.
+const respaldoTurbera={cojin:'musgo',puya:'roseta',chusquea:'bambu',helecho:'fern2',arbusto:'arbusto'};
+function mataTurbera(g,nombre,x,y,h,flip=false){
+ const k=nombre+'Turbera',img=recursos.imagen(k),r=img?recursos.proporcion(k):1.2;
+ sombra(g,x,y,h*r*.39,.73,'#143e32');arte(g,img?k:respaldoTurbera[nombre],x,y,h,flip)
+}
+function orillasTurbera(g,e){
+ // Composición estática. La semilla mantiene el mismo orden si alguna pieza todavía no llegó.
+ if(!(S>0))return;
+ const rng=semillaAzar(99),planta=mataTurbera;
+ // Las briznas quedan bajo el agua y el barro. Nunca se imprimen sobre el espacio de las huellas.
+ const hierba=semillaAzar(177);
+ g.save();
+ for(let j=0;j<Math.min(230,Math.floor(W*H/(S*S*1900)));j++){
+  const x=hierba()*W,y=H*(.35+hierba()*.65);
+  g.globalAlpha=.16+hierba()*.18;
+  for(let i=-1;i<=1;i++){
+   const alto=(1+hierba()*4)*S;
+   g.beginPath();g.moveTo(x-S*1.6,y);g.quadraticCurveTo(x+i*3*S,y-alto,x+i*5*S,y-alto);
+   g.lineTo(x+S*1.8,y);g.fillStyle=hierba()<.6?'#325f34':'#f3d776';g.fill()
+  }
+ }
+ g.restore();
+ for(let x=-20*S;x<W+30*S;x+=S*(12+11*rng())){
+  const y=H*(.316+rng()*.012);
+  planta(g,rng()<.4?'arbusto':'chusquea',x,y,S*(13+16*rng()),rng()<.5);
+  if(rng()<.52)planta(g,'cojin',x+8*S,y+5*S,S*(8+6*rng()),rng()<.5)
+ }
+ const w=rect.w*(ancho?.43:.64),h=ancho?Math.max(79*S,rect.h*.47):Math.min(rect.h*.25,92*S);
+ if(!dibujarZonaTurbera(g,'lagunaTurbera',X(17),Y(10),w,h))laguna(g,X(17),Y(10),w*.42,h*.42,e?.colores);
+ const b=espacioBarro();
+ if(!dibujarZonaTurbera(g,'barroTurbera',b.cx,b.cy,b.w,b.h))oval(g,b.cx,b.cy,b.w*.44,b.h*.4,'#936249');
+ const a=espacioCharca(X(79),Y(84));
+ if(!dibujarZonaTurbera(g,'charcaTurbera',a.cx,a.cy,a.w,a.h))charca(g,a.cx,a.cy,a.w*.36,a.h*.34);
+ const p=(k,x,y,h,f=false)=>planta(g,k,X(x),Y(y),S*h,f);
+ for(let lado of [-1,1]){
+  const borde=lado<0?X(0):X(100);
+  for(let i=0;i<Math.max(1,Math.floor(rect.x/(50*S)));i++){
+   for(let t=20;t<=100;t+=12){
+    const x=borde+lado*(S*(i*50+30+rng()*36));
+    planta(g,['arbusto','helecho','chusquea'][Math.floor(rng()*3)],x,Y(t),S*(48+38*rng()),rng()<.5)
+   }
+  }
+ }
+ p('chusquea',-2,31,65);p('helecho',3,35,36,true);p('cojin',1,41,31);
+ p('arbusto',97,15,59);p('chusquea',103,24,76,true);p('helecho',94,26,46);
+ p('cojin',97,33,35);p('helecho',-2,65,60,true);p('arbusto',4,88,53,true);
+ p('chusquea',101,63,63);p('arbusto',101,72,37,true);
+ if(!ancho){
+  p('cojin',4,96,34);p('helecho',-3,94,68);p('chusquea',3,59,48,true);p('arbusto',-5,52,42);
+  p('arbusto',99,55,49,true);p('helecho',91,62,40);p('cojin',100,101,41);p('chusquea',109,107,82,true)
+ }else{
+  p('helecho',18,93,21);p('helecho',86,54,34,true);p('chusquea',94,112,60);
+  p('chusquea',2,125,76,true);p('arbusto',9,129,46,true);p('helecho',14,124,34,true);p('cojin',17,135,24);
+  p('helecho',98,116,54);p('arbusto',97,137,56);p('helecho',88,134,40,true);p('cojin',84,139,26)
+ }
+}
+function frenteTurbera(g){
+ if(!(S>0))return;
+ const planta=mataTurbera;
+ // Sin ninguna planta de la turbera cargada se usa el primer plano provisional de siempre.
+ if(!Object.values(plantasTurbera).some(([k])=>recursos.imagen(k))){frente(g);return}
+ g.fillStyle=degradado(g,H*.83,H,'#143e3200','#143e3277');g.fillRect(0,H*.83,W,H*.18);
+ const rng=semillaAzar(719);
+ for(let x=-25*S;x<W+80*S;){
+  const a=.4+1.7*Math.abs(.5-x/W);
+  const h=S*a*(64+56*rng()),y=H+12*S;
+  planta(g,rng()>.6?'chusquea':'arbusto',x,y,h,rng()>.5);
+  planta(g,rng()>.5?'cojin':'helecho',x-S*15,y+S*4,h*.7,rng()>.5);
+  x+=Math.max(20*S,h*.87)
+ }
+ planta(g,'chusquea',W*.87,H+S*12,99*S,true);planta(g,'cojin',W*.79,H+S*5,46*S);
+ planta(g,'helecho',W*.04,H+10*S,121*S);planta(g,'helecho',W*.96,H+21*S,127*S,true);
+}
 // Capas dibujadas por código. Reproducen la escena publicada hasta que llegue el arte definitivo.
 const capasProvisionales={
+ solTurbera(g,e){
+  g.save();g.translate(-W*.12,-H*.027);g.globalAlpha=.7;capasProvisionales.astro(g,e);g.restore()
+ },
+ pisoTurbera(g,e,c){
+  const y=c.franja[0]*H;
+  g.fillStyle=degradado(g,y,H,...c.degradado);g.fillRect(0,y,W,H-y)
+ },
+ orillasTurbera,frenteTurbera,
  cielo(g,e){g.fillStyle=degradado(g,0,H*e.horizonte,e.tema[0],e.tema[1]);g.fillRect(0,0,W,H)},
  astro(g,e){
   const home=e.home,sx=W*(home?(ancho?.77:.75):.74),sy=H*(home?.265:.19);
@@ -245,11 +318,7 @@ const capasProvisionales={
  },
  portadaFlora(g){floraPortada(g)},
  charca(g,e,c){charca(g,X(c.x),Y(c.y),c.rx*rect.w,c.ry*rect.h);for(let k=0;k<4;k++)arte(g,'musgo',X(1+10*k),Y(23+6*e.rng()),(32+e.rng()*14)*S)},
- // La turbera (capítulo 4). Cada capa usa su propio azar: no cambia la secuencia de las demás capas provisionales.
- // La laguna se mide en unidades S, como los objetos: guarda su forma al girar la pantalla y el cojín queda en su orilla.
- laguna(g,e,c){laguna(g,X(c.x),Y(c.y),S*c.rxS,S*c.ryS,e.colores)},
- humedal(g,e){humedal(g,e.colores)},
- transicion(g){transicionTurbera(g)},
+
  carretera(g){carretera(g)},
  marco(g,e,c){
   const rng=e.rng;
@@ -346,13 +415,16 @@ function colocarCapa(g,c,e,t){
   g.drawImage(img,(W-w)*fx,(H-h)*fy,w,h)
  }else if(c.tipo==='banda'){
   const r=recursos.entrada(c.src),img=recursos.imagen(c.src),[sx,sy,sw,sh]=recursos.celda(r,t,quieto);
-  const h=Math.max(H*(c.alto??.15),S*(c.altoMinS??0)),k=h/sh;
+  // En un teléfono apaisado se evita que se repita varias veces la misma cumbre (escalaAncha, solo en la turbera).
+  const panoramica=ancho&&c.escalaAncha;
+  const h=Math.max(H*(c.alto??.15),S*(c.altoMinS??0))*(panoramica||1),k=h/sh;
+  const anchoBanda=panoramica?Math.min(Math.max(sw*k,W),sw*k*1.49):sw*k;
   // La banda se apoya por su fila de horizonte, sin usar el ancla de la entrada.
   const arriba=H*e.horizonte+H*(c.dy??0)-(c.lineaHorizonte??sh)*k;
   // d es la densidad del lienzo (la de la tesela al componer el parque). El ancho de cada copia y su comienzo caen
   // en píxeles enteros: dos copias vecinas comparten el borde exacto, sin una línea entre ellas, y cada tesela
   // calcula las mismas posiciones que el grupo entero.
-  const m=g.getTransform?.(),d=m&&typeof m.a==='number'&&m.a>0?m.a:1,w=Math.max(1,Math.round(sw*k*d))/d;
+  const m=g.getTransform?.(),d=m&&typeof m.a==='number'&&m.a>0?m.a:1,w=Math.max(1,Math.round(anchoBanda*d))/d;
   const corrimiento=quieto?0:((c.deriva??0)*t)%w;
   let x0=Math.round((W/2-w/2+corrimiento)*d)/d;
   // extender: la última fila del archivo se estira hasta abajo, para que no quede cielo entre la banda y el suelo.
@@ -640,19 +712,19 @@ function carretera(g){
  g.setLineDash([14*S,13*S]);linea(g,0,m,W,m,'#ffdf7a',2.7*S);g.setLineDash([]);
  for(let j=1;j<10;j++)for(let y of [a,b]){let x=X(j*10);linea(g,x,y,x,y-10*S,'#f6f4e1',4*S);linea(g,x,y-8*S,x,y-10*S,'#293f4b',4*S)}
 }
-/* Agua visible de la charca de baño, en píxeles de pantalla: la elipse {cx, cy, a, b} que ocupa el agua dibujada.
-   Con charcaTurbera cargado sale de su entrada: el archivo se dibuja con el alto del objeto, apoyado por su ancla en el
-   punto de llegada, y agua:[cx, cy, rx, ry] son el centro y los radios del agua en píxeles del archivo. Sin el WebP sale
-   del contorno provisional, que se dibuja con centro h·0,20 sobre el punto de llegada. Todo depende del alto h del
-   objeto y de su posición en pantalla, así que al girar la pantalla el agua, la llegada y el nivel siguen juntos. */
+/* Agua visible de la charca de baño, en píxeles de pantalla: la elipse {cx, cy, a, b}. Sale de la zona de la charca de la
+   composición (espacioCharca), la misma que dibuja el fondo con charcaTurbera o con el contorno provisional. Si la
+   entrada de charcaTurbera trae agua:[cx, cy, rx, ry] en píxeles del archivo, se usa esa elipse; si no, la elipse de
+   interacción de la composición (36 % del ancho y 34 % del alto de la zona), que aproxima el borde ilustrado y es la
+   misma del anillo de pista. Todo depende del encuadre de la zona, así que al girar la pantalla siguen juntos el agua
+   dibujada, el punto de llegada (9 S bajo el centro) y el nivel. */
 function aguaCharca(o){
- const {x,y,h}=o,e=idEscena()==='turbera'&&recursos.imagen('charcaTurbera')&&recursos.entrada('charcaTurbera');
+ const z=espacioCharca(o.x,o.y),e=recursos.imagen('charcaTurbera')&&recursos.entrada('charcaTurbera');
  if(e&&Array.isArray(e.agua)){
-  const s=h/e.alto,[ax,ay]=e.ancla||[.5,1],izq=x-e.ancho*s*ax,arr=y-h*ay,[cx,cy,rx,ry]=e.agua;
-  return {real:true,cx:izq+cx*s,cy:arr+cy*s,a:rx*s,b:ry*s,h}
+  const [ax,ay]=e.ancla||[.5,.5],sx=z.w/e.ancho,sy=z.h/e.alto,izq=z.cx-ax*z.w,arr=z.cy-ay*z.h,[cx,cy,rx,ry]=e.agua;
+  return {real:true,cx:izq+cx*sx,cy:arr+cy*sy,a:rx*sx,b:ry*sy,zona:z}
  }
- const rx=h*.86,ry=h*.42,y0=y-h*.2;
- return {real:false,x,y0,rx,ry,cx:x+rx*.06,cy:y0+ry*.03,a:rx*.98,b:ry*.86,h}
+ return {real:!!e,cx:z.cx,cy:z.cy,a:z.w*.36,b:z.h*.34,zona:z}
 }
 // El nivel depende de dónde pisa la danta dentro del agua visible, nunca del tiempo. Al parar se fija también la sombra.
 // Solo la charca de baño moja: la laguna y los espejos del humedal no tienen nivel.
@@ -661,7 +733,8 @@ function nivelCharca(){
  const base=rutas[estado.ruta].objetos.find(o=>o[1]==='agua');
  if(!base)return 0;
  const a=aguaCharca(lienzoObjeto(base)),d=Math.hypot((X(estado.x)-a.cx)/a.a,(Y(estado.y)-a.cy)/a.b);
- return smoothstep(0,.45,1-d)
+ // El agua sube en el 60 % exterior del radio: la danta entra y sale de a poco, y en la llegada está toda mojada.
+ return smoothstep(0,.6,1-d)
 }
 function danta(x,y,k,dir,comiendo=0){
  const sacudida=sacudidaDanta(),imagen=spriteExpresivo(sacudida);
@@ -753,6 +826,18 @@ function objetoVisible(o){
 }
 function lienzoObjeto(o){
  let [id,k,u,v,tam]=o,x=X(u),y=Y(v),h=S*tam;
+ if(idEscena()==='turbera'){
+  // Se conserva k para el cuaderno y las reglas. Solo cambian el dibujo y su zona de toque. La charca y el barro ya
+  // están en el fondo: el objeto es su zona, con el centro visible en cx, cy.
+  if(k==='agua')return {id,k,x,y,...espacioCharca(x,y),base:o};
+  if(k==='barro'){const b=espacioBarro();return {id,k,x:b.cx,y:b.cy,...b,base:o}}
+  const p=plantasTurbera[id];
+  if(p&&recursos.imagen(p[0])){
+   const imagen=p[0],ax=recursos.entrada(imagen).ancla?.[0]??.5;
+   h=S*p[1];const w=h*recursos.proporcion(imagen);
+   return {id,k,x,y,cx:x+(.5-ax)*w,w,h,imagen,base:o}
+  }
+ }
  if(k==='agua'&&ancho)h*=.78;
  // El quetzal posado ocupa una silueta vertical. El pie del área táctil
  // sigue en la misma coordenada del sendero, también en Vida libre.
@@ -763,12 +848,12 @@ function lienzoObjeto(o){
   return {id,k,x,y,cx:x,w:h*1.72,h:h*1.94,base:o,...(a?{yOrden:a.ry,oclusion:{cx:a.cx,w:a.w,h:a.h,y:a.ry}}:{})}
  }
  if(rasgo('carretera')&&id==='canas'&&estado.paso>=2)k='mordido';
- const kp=provisionalDe(k),kv=claveVisual(k);
- let r=recursos.proporcion(kv)??(atlas[kp]?atlas[kp][2]/atlas[kp][3]:({agua:1.96,barro:1.96,musgo:1.62,semilla:1.46,paso:1.31,brote:.93,roseta:1.6,dalia:.81,dalia2:.82,bambu:1.08,bayas:1.06,casaPoblado:1.46,torreTelecomunicaciones:.5}[k]||1));
+ const kp=provisionalDe(k);
+ let r=recursos.proporcion(k)??(atlas[kp]?atlas[kp][2]/atlas[kp][3]:({agua:1.96,musgo:1.62,semilla:1.46,paso:1.31,brote:.93,roseta:1.6,dalia:.81,dalia2:.82,bambu:1.08,bayas:1.06,casaPoblado:1.46,torreTelecomunicaciones:.5}[k]||1));
  // cx es el centro visible. Con un recurso de ancla desplazada (el roble veterano apoya el tronco en 0,42 del ancho)
  // la copa queda corrida hacia un lado: el área táctil y la transparencia al pasar detrás siguen a la copa,
  // mientras el apoyo y la distancia para encontrarlo siguen al pie del tronco.
- const ax=recursos.imagen(kv)?recursos.entrada(kv).ancla?.[0]??.5:.5;
+ const ax=recursos.imagen(k)?recursos.entrada(k).ancla?.[0]??.5:.5;
  return {id,k,x,y,cx:x+(.5-ax)*h*r,w:h*r,h,base:o}
 }
 function objetos(){return rutas[estado.ruta].objetos.filter(objetoVisible).map(lienzoObjeto)}
@@ -783,15 +868,23 @@ function brillos(x,y,r,t){
 function pintarObjeto(o,t){
  let {id,k,x,y,w,h}=o;
  const objetivo=id===actual()?.[0],focus=objetivo&&pistaT>0;
+ if(o.cy!=null&&(k==='agua'||k==='barro')){
+  // La charca y el barro de la turbera ya están en el fondo. La charca solo se destaca al pedir una pista.
+  if(k==='agua'&&focus){
+   anillo(x,o.cy,w*.36,h*.34,'#254d41',5*S);
+   anillo(x,o.cy,w*.36,h*.34,'#ffed75',3*S);
+   if(!datos.reducir)brillos(x,o.cy,Math.min(w*.36,h*.6),t)
+  }
+  return
+ }
  if(focus){
   oval(ctx,x,y,w*.58,h*.14,'#fff8ac9c');
   anillo(x,y,w*.59,h*.14,'#254d41',5*S);
   anillo(x,y,w*.59,h*.14,'#ffed75',3*S)
  }
  if(k==='agua'){
-  const a=aguaCharca(o);
-  if(a.real)arte(ctx,'charcaTurbera',x,y,a.h);else charca(ctx,a.x,a.y0,a.rx,a.ry);
-  anillo(a.cx,a.cy,(17+4*Math.sin(t*2))*S,6*S,'#ffffe5',1.1*S);
+  charca(ctx,x,y-h*.42,h*.86,h*.42);
+  anillo(x,y-.42*h,(17+4*Math.sin(t*2))*S,6*S,'#ffffe5',1.1*S);
  }else if(k==='quetzal'){
   // El quetzal se dibuja con 1,94 veces el tamaño del objeto (89 S en el parque), igual que antes.
   const hq=S*o.base[4]*1.94,a=aguacatillo(x,y,hq);
@@ -803,13 +896,13 @@ function pintarObjeto(o,t){
    quetzal.posar(ctx,a.gx,a.gy,hq,t,0,{sinRama:true,parte:'adelante'})
   }else quetzal.posar(ctx,x,y-hq*.475,hq,t)
  }else{
-  if(k!=='sloth'&&!esPlano(k))sombra(ctx,(x+o.cx)/2,y,w*.42,.65,esVegetal(k)?escenas[idEscena()]?.colores?.sombra:undefined);
+  if(k!=='sloth'&&!esPlano(k))sombra(ctx,(x+o.cx)/2,y,w*.42,.65,(o.imagen||esVegetal(k))?escenas[idEscena()]?.colores?.sombra:undefined);
   const rot=['dalia','dalia2','hojas','bambu','bayas','arbusto'].includes(k)?Math.sin(t*1.4+x)*.032:0;
   if(k==='coati')x+=Math.sin(t*1.05)*7*S;
   if(k==='brote'&&florecer>0){
    h*=.4+.6*smoothstep(0,1.4,1.4-florecer)
   }
-  arte(ctx,k,x,y,h,k==='coati'||k==='danto',rot);ctx.globalAlpha=1;
+  arte(ctx,o.imagen||k,x,y,h,k==='coati'||k==='danto',o.imagen?0:rot);ctx.globalAlpha=1;
  }
  if(k==='cabin'){
   sombra(ctx,x-w*.38,y+h*.07,h*.12,.5);

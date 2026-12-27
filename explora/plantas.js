@@ -168,11 +168,6 @@ function dibujo(k){
    trazo(g,`M${s*24-13} -22 h26 v6 h-26Z`,'#9b6b45',tinta,1.6);
    for(let j=0;j<3;j++)oval(g,s*24-8+j*8,-24,3.2,3.2,['#f5bbec','#ffde8a','#f87868'][j],tinta,.8)
   }
- }else if(k==='barro'){
-  // Barro limpio de la turbera, sin huellas dibujadas: las de Detectives del barro van en su propia capa.
-  oval(g,0,-24,62,25,'#7e6142','#4f3d2c',2.4);oval(g,-6,-27,47,16,'#957352');
-  oval(g,14,-31,20,6,'#b39673');oval(g,-26,-19,6,3.2,'#6b5139');oval(g,31,-17,4.4,2.6,'#6b5139');
-  for(const s of [-1,1])for(let i=0;i<4;i++)oval(g,s*(56+i*3),-30+i*6,7,5,['#90b44e','#a4bb4f','#74974d','#b9ca65'][i])
  }else if(k==='huella'){
   oval(g,0,-26,23,16,'#996240','#65382d',2);
   for(let i=-1;i<=1;i++)oval(g,i*23,-53+Math.abs(i)*9,8,14,'#996240','#633e2c',2,i*.57)

@@ -96,13 +96,15 @@ const barro=(()=>{
   const puntos=esquemas[k](g);g.restore();
   return {real:false,puntos:puntos.map(([u,v,r])=>[x+u*L,y+v*L,r*L])}
  }
- // Barro limpio: la textura barroTurbera repetida o, sin ella, un barro provisional con su propio azar.
+ // Barro limpio: el claro barroTurbera de la escena o, sin él, un barro provisional con su propio azar.
  function fondoBarro(g,w,h){
   const img=recursos.imagen('barroTurbera'),e=img&&recursos.entrada('barroTurbera');
   if(e){
-   // Como las texturas del juego, se diseña para densidad 2: el ancho del archivo ocupa la mitad en píxeles CSS.
-   const lado=e.ancho/2,alto=lado*e.alto/e.ancho;
-   for(let y=0;y<h;y+=alto)for(let x=0;x<w;x+=lado)g.drawImage(img,x,y,lado,alto);
+   // barroTurbera es el claro de barro de la escena, con orillas de pasto y el centro limpio. Se agranda sin
+   // deformarlo hasta que el 62 % central cubra la lámina, sobre un fondo del mismo barro.
+   g.fillStyle='#7a5134';g.fillRect(0,0,w,h);
+   const k=Math.max(w/(e.ancho*.62),h/(e.alto*.62)),[ax,ay]=e.ancla||[.5,.5];
+   g.drawImage(img,w/2-e.ancho*k*ax,h/2-e.alto*k*ay,e.ancho*k,e.alto*k);
    return
   }
   g.fillStyle=degradado(g,0,h,'#8c6c4b','#6f5339');g.fillRect(0,0,w,h);
@@ -372,7 +374,7 @@ const barro=(()=>{
  }
  function abrir2(t,volver){abrir(t,volver,'barro')}
  const api={
-  abrir:empezar,elegir,siguiente,seguir,salir,cerrarLibre,micro,completo,dibujarHuella,dibujarAnimal,pintarInsignia,
+  abrir:empezar,elegir,siguiente,seguir,salir,cerrarLibre,micro,completo,dibujarHuella,dibujarAnimal,fondoBarro,pintarInsignia,
   get modo(){return modo},get pedidas(){return [...pedidas]},get resultado(){return resultado},get errores(){return [...errores]},
   set azar(fn){azar=fn},
   // Arma la vista que corresponde al estado. Las pruebas la reemplazan para no tocar el documento.

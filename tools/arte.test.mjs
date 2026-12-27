@@ -192,7 +192,7 @@ test('El presupuesto sigue la sección 9: 800 KB para el parque, 500 KB por cap�
  const e=(n,capitulos,carpeta='parque')=>({src:`arte/${carpeta}/${n}.webp`,ancho:64,alto:64,capitulos});
  // 750 KB en el parque: «a» la piden dos capítulos que comparten la escena y la escena la pide como pieza.
  // Solo en esta prueba, el registro ficticio sustituye a todos los recursos reales.
- env.run(`escenas.parque.capas=escenas.parque.capas.map(({src,...c})=>c)`);
+ env.run(`for(const id of ['parque','turbera'])escenas[id].capas=escenas[id].capas.map(({src,...c})=>c)`);
  env.run(`escenas.parque.piezas=['a','c']`);
  let r=con({a:e('a',['senderos','parque']),b:e('b',['parque']),c:e('c',[])});
  assert.deepEqual(r.errores,[]);

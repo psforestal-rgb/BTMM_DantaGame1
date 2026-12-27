@@ -205,10 +205,10 @@ function cerca(o){
 function encontrar(mx,my){
  let mejor=null,n=Infinity;
  for(const o of objetos()){
-  // La charca de baño se toca sobre su agua visible, que queda un poco más abajo que el centro de otros objetos.
-  const a=o.k==='agua'?aguaCharca(o):null;
-  const ancho=a?Math.max(24,a.a):Math.max(24,o.w*.53),alto=a?Math.max(24,a.b*1.3):Math.max(24,o.h*.575);
-  const rx=(mx-(a?a.cx:o.cx??o.x))/ancho,ry=(my-(a?a.cy:o.y-o.h*.465))/alto;
+  // La charca y el barro de la turbera se tocan sobre su centro visible (cy), con la elipse de su zona.
+  const zona=o.cy!=null,charca=zona&&o.k==='agua';
+  const ancho=Math.max(24,o.w*(charca?.36:zona?.44:.53)),alto=Math.max(24,o.h*(charca?.36:zona?.4:.575));
+  const rx=(mx-(o.cx??o.x))/ancho,ry=(my-(o.cy??o.y-o.h*.465))/alto;
   if(Math.abs(rx)>1.04||Math.abs(ry)>1.08)continue;
   let valor=rx*rx+.73*ry*ry;
   if(o.id==='animal'||o.id==='ave')valor-=.25;

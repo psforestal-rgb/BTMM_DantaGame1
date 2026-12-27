@@ -65,20 +65,18 @@ const fondoParque=id=>{
  if(!e)return {...c,anticipar:false};
  return {...c,anticipar:false,src:c.clave,...(e.lineaHorizonte!=null?{lineaHorizonte:e.lineaHorizonte}:{}),...(e.foco?{foco:[...e.foco]}:{})}
 };
-/* Arte de un capítulo de una sola pantalla (por ahora la turbera; docs/contrato-arte.md, sección 20). La capa recibe
-   src solo si la clave está registrada, igual que en el parque. Lo que fija quien dibuja se lee de la entrada: la fila
-   de horizonte (lineaHorizonte), el foco del cielo, las medidas de una banda (banda:{alto,altoMinS,dy,extender}) y el
-   alto de una zona en unidades S (altoS). Los valores escritos en la capa son solo el respaldo de esa entrada.
-   tipo cambia el tipo de capa cuando llega el archivo (la arboleda provisional es dispersa y la real es una banda). */
-function conArte(c,clave,{tipo,anticipar=true}={}){
- const e=Object.hasOwn(recursosArte,clave)?recursosArte[clave]:null;
- if(!e)return c;
- return {...c,...(tipo?{tipo}:{}),src:clave,...(anticipar?{}:{anticipar:false}),
-  ...(e.lineaHorizonte!=null?{lineaHorizonte:e.lineaHorizonte}:{}),...(e.foco?{foco:[...e.foco]}:{}),
-  ...(e.banda||{}),...(e.altoS!=null?{altoS:e.altoS}:{})}
+/* La turbera (docs/contrato-arte.md, sección 20, y docs/identidad-visual/la-turbera.md del PR 4). Cada plano recibe
+   src solo si su clave está registrada, con la fila de horizonte y el foco que trae la entrada; las medidas de pantalla
+   (alto, altoMinS, dy, escalaAncha) son las de la composición del PR 4. Sin la clave se dibuja el provisional del plano.
+   Las imágenes de la turbera solo se piden al entrar al humedal (anticipar:false). */
+function planoTurbera(id,z,tipo,provisional,ajustes={}){
+ const k=id+'Turbera',r=Object.hasOwn(recursosArte,k)?recursosArte[k]:null;
+ return {id,z,tipo,provisional,anticipar:false,...ajustes,...(r?{src:k}:{}),
+  ...(r?.lineaHorizonte!=null?{lineaHorizonte:r.lineaHorizonte}:{}),...(r?.foco?{foco:[...r.foco]}:{})}
 }
-// Una capa que no tiene dibujo provisional solo existe cuando su clave está registrada.
-const siRegistrada=(clave,c)=>Object.hasOwn(recursosArte,clave)?[conArte(c,clave,{anticipar:false})]:[];
+// Plantas de los objetivos y del borde: id del objeto, clave del WebP y alto en unidades S con la nueva ilustración.
+const plantasTurbera={cojin:['cojinTurbera',46],puya:['puyaTurbera',131],macolla:['chusqueaTurbera',86],
+ borde:['arbustoTurbera',58],helecho:['helechoTurbera',42]};
 // Capas provisionales de un capítulo. Las opciones reproducen la escena publicada sin cambiar un píxel.
 // camino:false deja la escena sin sendero (la carretera no lleva ningún camino hacia el asfalto).
 function escenaProvisional({arboleda='robles',marco='helechos',marcoAncho=true,camino={},extra=[],niebla=null}={}){
@@ -114,31 +112,28 @@ const escenas={
   bajoDemanda:[...bosqueEscondido.robles.map(r=>r[0]),...bosqueEscondido.plantas.map(p=>p[0]),bosqueEscondido.detalle]},
  /* Capítulo 4: la turbera, humedal de montaña con espejos de agua y cojines de Sphagnum, y una transición de puyas,
     helechos, chusqueas y arbustos hacia el bosque (León Alfaro y Reyes Chaves, 2018, doi:10.22458/urj.v10i1.2030).
-    Sin visitas, senderos públicos, caminos, pasarelas ni construcciones: la escena no tiene camino. La laguna oscura
-    del noroeste (17, 10) tiene musgo alrededor y no moja a la danta; la charca de baño es el objeto poza (79, 84),
-    aparte del centro del humedal, y es la única que la moja (nivelCharca en paisaje.js). Paleta C, como el parque,
-    con la luz de la tarde de la ruta. Las trece claves del PR 4 son opcionales: cada una reemplaza solo a su dibujo
-    provisional y, mientras no esté registrada, la capa no recibe src. */
- turbera:{horizonte:.245,semilla:99,
-  paleta:['#8dbdcf','#f7d8ab','#c3d16f','#a1bc56','#74a165','#2a6964'],
+    Sin visitas, senderos públicos, caminos, pasarelas ni construcciones: la escena no tiene camino. La composición es
+    la del PR 4 (capa orillas en paisaje.js): la laguna oscura del noroeste (17, 10) es parte del humedal y no moja a la
+    danta; la charca de baño (79, 84) es la única que moja (nivelCharca), y el barro del centro izquierdo queda limpio
+    para las huellas de Detectives del barro, que se pintan aparte. Paleta C con la luz de la tarde de la ruta. Solo la
+    niebla y las motas se dibujan en cada cuadro. */
+ turbera:{horizonte:.245,semilla:99,paleta:['#8dbdcf','#f7d8ab','#c3d16f','#a1bc56','#74a165','#2a6964'],
   colores:{sombra:'#143e32',bosque:'#347b7a',bruma:'#8dbdcf',follaje:'#b4c750',acento:'#eaa449',lejos:'#619ca5',agua:'#26494f'},
-  // Dentro de esta escena, y solo en ella, los dibujos provisionales de la flora usan el WebP de la turbera cuando está
-  // cargado. La puya del páramo y los demás capítulos no cambian.
-  sustituir:{musgo:'cojinTurbera',puya:'puyaTurbera',fern1:'helechoTurbera',fern2:'helechoTurbera',bambu:'chusqueaTurbera',
-   arbusto:'arbustoTurbera',shrub1:'arbustoTurbera',shrub2:'arbustoTurbera'},
-  piezas:['charcaTurbera','cojinTurbera','puyaTurbera','helechoTurbera','chusqueaTurbera','arbustoTurbera'],
-  // Detectives del barro: el barro limpio, las cuatro huellas, los animales y la insignia, solo al abrir el microjuego.
-  bajoDemanda:['barroTurbera',...detectivesBarro.animales.flatMap(({id})=>[claveHuella(id),claveAnimal(id)]),'insigniaDetectiveFauna'],
-  capas:escenaProvisional({camino:false,niebla:{opacidad:.22},
-   extra:[{id:'laguna',z:86,tipo:'zona',provisional:'laguna',x:17,y:10,rxS:112,ryS:46},
-    {id:'humedal',z:87,tipo:'pantalla',provisional:'humedal'},
-    {id:'transicion',z:89,tipo:'pantalla',provisional:'transicion'}]}).map(c=>
-   c.id==='cielo'?conArte(c,'cieloTurbera',{anticipar:false}):
-   c.id==='lejania'?conArte(c,'lejaniaTurbera',{anticipar:false}):
-   c.id==='cerros'?conArte(c,'cerrosTurbera',{anticipar:false}):
-   c.id==='arboleda'?conArte(c,'arboledaTurbera',{tipo:'banda',anticipar:false}):
-   c.id==='laguna'?conArte({...c,altoS:110},'lagunaTurbera'):c)
-   .flatMap(c=>c.id==='bruma'?[c,...siRegistrada('sueloTurbera',{id:'suelo',z:60,tipo:'textura',franja:[.245,1]})]:[c])},
+  piezas:['lagunaTurbera','charcaTurbera','barroTurbera',...Object.values(plantasTurbera).map(p=>p[0])],
+  // Detectives del barro: las cuatro huellas, los animales y la insignia, solo al abrir el microjuego.
+  bajoDemanda:[...detectivesBarro.animales.flatMap(({id})=>[claveHuella(id),claveAnimal(id)]),'insigniaDetectiveFauna'],
+  capas:[
+   planoTurbera('cielo',0,'cielo','cielo'),
+   {id:'astro',z:10,tipo:'pantalla',provisional:'solTurbera'},
+   planoTurbera('lejania',30,'banda','lejania',{alto:.162,altoMinS:68,dy:0,escalaAncha:1.16}),
+   planoTurbera('cerros',40,'banda','cerros',{alto:.132,altoMinS:61,dy:.028,escalaAncha:1.21,extender:true}),
+   planoTurbera('suelo',48,'textura','pisoTurbera',{franja:[.286,1],degradado:['#afb864','#8eaa65','#2a655a'],opacidad:.44}),
+   planoTurbera('arboleda',50,'banda','arboleda',{alto:.102,altoMinS:50,dy:.054,escalaAncha:1.36,especie:'robles'}),
+   {id:'bruma',z:55,tipo:'pantalla',provisional:'bruma'},
+   {id:'orillas',z:90,tipo:'zona',provisional:'orillasTurbera'},
+   {id:'niebla',z:200,tipo:'banda',provisional:'niebla',dinamica:true,opacidad:.115},
+   {id:'motas',z:210,tipo:'pantalla',provisional:'motas',dinamica:true},
+   {id:'primerPlano',z:220,tipo:'pantalla',provisional:'frenteTurbera'}]},
  // Capítulo 6: la carretera (escena de «Rumbo al páramo» sin el túnel ni el camino que llevaba al asfalto).
  carretera:{horizonte:.245,semilla:100,paleta:['#8fc2dc','#fce5bb','#c6d975','#93b86b','#668e74','#45745d'],
   capas:escenaProvisional({arboleda:'bambu',marco:'bambu',marcoAncho:false,camino:false,
