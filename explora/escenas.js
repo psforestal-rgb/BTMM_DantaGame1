@@ -113,7 +113,9 @@ const escenas={
   // texturas del terreno se piden una sola vez para Vida libre y Los senderos.
   piezas:['robleJoven','robleAdulto','robleVeterano','aguacatillo',
    'pastoParque','senderoTierra','lastreProvidencia','interamericanaTramo',
-   'visitanteCamara','visitanteComida','visitanteSaluda','iconoFoto','comidaVisitante'],
+   'visitanteCamara','visitanteComida','visitanteSaluda','iconoFoto','comidaVisitante',
+   'estacionamientoParque','vehiculoFrente1','vehiculoEspalda1','vehiculoFrente2','vehiculoEspalda2',
+   'vehiculoFrente3','vehiculoEspalda3'],
   // Al volver al roble veterano en Vida libre se abre El jardín del roble con sus cuatro epífitas.
   bajoDemanda:[...bosqueEscondido.plantas.map(p=>p[0]),bosqueEscondido.detalle],
   interamericana:[2,8],limiteDanta:10.5,

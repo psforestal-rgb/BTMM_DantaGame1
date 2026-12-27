@@ -208,14 +208,26 @@ function claroPuesto(g){
  }
  g.restore();
  const a=X(a0),b=X(b0),c=Y(c0),d=Y(d0);
- // Con arte: el estacionamiento sin vehículos, centrado en su rectángulo y con 84 unidades S de alto.
- if(recursos.imagen('estacionamientoParque'))arte(g,'estacionamientoParque',(a+b)/2,(c+d)/2,84*S);
- else{
-  g.save();g.fillStyle='#ddd0a8';g.strokeStyle='#a68e63';g.lineWidth=2*S;
-  g.beginPath();g.roundRect?g.roundRect(a,c,b-a,d-c,10*S):g.rect(a,c,b-a,d-c);g.fill();g.stroke();
-  for(let i=1;i<5;i++){const x=lerp(a,b,i/5);linea(g,x,c+6*S,x,c+(d-c)*.45,'#fffbe8',2*S);linea(g,x,d-6*S,x,d-(d-c)*.45,'#fffbe8',2*S)}
-  g.restore()
+ // El rectángulo del mundo cambia de proporción al girar. Las plazas pertenecen al
+ // dibujo de 168 × 84 S, así que los autos conservan sus posiciones dentro de él.
+ if(recursos.imagen('estacionamientoParque')){
+  const x=(a+b)/2,y=(c+d)/2,alto=84*S,ancho=alto*2,h=alto*.29;
+  // Acceso de lastre por el lado derecho, en la misma capa estática del suelo.
+  const inicio=x+ancho*.45,fin=X(terreno().providencia[0]);
+  if(fin>inicio){
+   g.save();g.fillStyle=patron(g,'lastreProvidencia')||'#c9b083';
+   g.fillRect(inicio,y-15*S,fin-inicio,30*S);g.restore()
+  }
+  arte(g,'estacionamientoParque',x,y,alto);
+  arte(g,'veh_suv',x-ancho*.2,y-alto*.06,h);
+  arte(g,'veh_car_red',x+ancho*.2,y-alto*.06,h,true);
+  arte(g,'veh_sinac_r',x,y+alto*.34,h);
+  return
  }
+ g.save();g.fillStyle='#ddd0a8';g.strokeStyle='#a68e63';g.lineWidth=2*S;
+ g.beginPath();g.roundRect?g.roundRect(a,c,b-a,d-c,10*S):g.rect(a,c,b-a,d-c);g.fill();g.stroke();
+ for(let i=1;i<5;i++){const x=lerp(a,b,i/5);linea(g,x,c+6*S,x,c+(d-c)*.45,'#fffbe8',2*S);linea(g,x,d-6*S,x,d-(d-c)*.45,'#fffbe8',2*S)}
+ g.restore()
  const h=Math.min(40*S,rect.h*.16);
  arte(g,'veh_suv',lerp(a,b,.3),lerp(c,d,.44),h);arte(g,'veh_car_red',lerp(a,b,.7),lerp(c,d,.44),h,true);
  arte(g,'veh_sinac_r',lerp(a,b,.5),d-4*S,h)

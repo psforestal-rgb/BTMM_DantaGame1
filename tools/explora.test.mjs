@@ -1285,6 +1285,48 @@ test('Las imágenes del microjuego se piden al abrirlo, la lupa de la orquídea 
   for(const k of PLANTAS)bosque.hallar(k);bosque.seguir();
   assert.deepEqual(bosque.pedidas,[]);assert.ok(bajo.every(k=>!recursos.retenida(k)))`)
 });
+test('El parqueo mantiene cada carro dentro de su espacio en las dos orientaciones y conserva el respaldo',()=>{
+ for(const [w,h] of [[320,568],[390,844],[844,390],[873,393],[1363,936]])mundo(w,h).run(`
+  iniciar(R('parque'),true);estado.x=84;estado.y=47;centrarCamara();
+  const g=${grabadora()},vistas={};
+  assert.ok(terreno().piezas.includes('estacionamientoParque'));
+  recursos.imagen=k=>k==='estacionamientoParque'?{}:null;
+  arte=(g,k,x,y,h)=>{vistas[k]=[x,y,h]};
+  claroPuesto(g);
+  const [x,y,alto]=vistas.estacionamientoParque;
+  assert.equal(alto,84*S);
+  const [a,b,c,d]=terreno().claro.parqueo;
+  assert.equal(x,(X(a)+X(b))/2);assert.equal(y,(Y(c)+Y(d))/2);
+  const acceso=g.llamadas.find(l=>l[0]==='fillRect');
+  assert.ok(acceso[1]<x+alto&&acceso[1]+acceso[3]>=X(terreno().providencia[0])-.01);
+  for(const [k,izq,der,arriba,abajo] of [['veh_suv',.1,.5,.145,.45],['veh_car_red',.5,.9,.145,.45],['veh_sinac_r',.33,.67,.54,.85]]){
+   const [cx,cy,h]=vistas[k],r=h*atlas[k][2]/atlas[k][3]/2;
+   assert.ok(cx-r>=x+(izq-.5)*2*alto&&cx+r<=x+(der-.5)*2*alto,k);
+   assert.ok(cy-h>=y+(arriba-.5)*alto&&cy<=y+(abajo-.5)*alto,k)
+  }
+  const P=[x-alto,y-alto/2,2*alto,alto];
+  for(const o of objetos().filter(o=>esVegetal(o.k)||['flor','otra','mata'].includes(o.id))){
+   const ox=o.cx??o.x;
+   assert.ok(ox+o.w/2<=P[0]||ox-o.w/2>=P[0]+P[2]||o.y<=P[1]||o.y-o.h>=P[1]+P[3],o.id)
+  }
+  recursos.imagen=()=>null;
+  for(const k of Object.keys(vistas))delete vistas[k];
+  claroPuesto(g);assert.deepEqual(Object.keys(vistas),['veh_suv','veh_car_red','veh_sinac_r'])
+ `)
+});
+test('El camino a Providencia elige la vista correcta de cada vehículo y mantiene el dibujo provisional',()=>{
+ mundo(390,844).run(`
+  iniciar(R('parque'),true);estado.x=87;estado.y=49;centrarCamara();
+  const vistas=[];sombra=()=>{};arte=(g,k)=>vistas.push(k);cocheFrontal=()=>vistas.push('provisional');
+  for(const dir of [1,-1])for(const tipo of [0,1,2]){
+   const k=(dir>0?'vehiculoFrente':'vehiculoEspalda')+(tipo+1);
+   assert.ok(terreno().piezas.includes(k));
+   vehiculoCamino={dir,tipo,y:49};recursos.imagen=id=>id===k?{}:null;
+   pintarVehiculoCamino();assert.equal(vistas.pop(),k);
+   recursos.imagen=()=>null;pintarVehiculoCamino();assert.equal(vistas.pop(),'provisional')
+  }
+ `)
+});
 test('Ninguna planta del claro tapa el estacionamiento, en vertical ni en horizontal',()=>{
  for(const [w,h] of [[320,568],[390,844],[844,390],[873,393],[1363,936]])mundo(w,h).run(`
   iniciar(indiceRuta('parque'),true);estado.x=80;estado.y=60;centrarCamara();
