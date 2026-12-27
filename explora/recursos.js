@@ -69,11 +69,14 @@ const recursos=(()=>{
  }
  const usaCapitulo=(e,id)=>!e.capitulos||e.capitulos.includes(id);
  // Claves que necesita un capítulo: las suyas, las comunes, las piezas de su escena y las que nombran sus capas.
- function clavesDe(id){
+ // anticipo: se piden para la escena siguiente; entonces se omiten las capas con anticipar:false (los fondos del
+ // parque no se descargan mientras se juega El despertar).
+ function clavesDe(id,anticipo){
   const set=new Set();
   for(const k of Object.keys(recursosArte))if(entrada(k)&&usaCapitulo(recursosArte[k],id))set.add(k);
   for(const k of escenas[id]?.piezas||[])if(entrada(k))set.add(k);
   for(const c of escenas[id]?.capas||[]){
+   if(anticipo&&c.anticipar===false)continue;
    if(c.src&&entrada(c.src))set.add(c.src);
    for(const k of c.claves||[])if(entrada(k))set.add(k)
   }
@@ -85,7 +88,7 @@ const recursos=(()=>{
   }
  }
  function preparar(id,siguiente){
-  const usar=new Set([...clavesDe(id),...(siguiente?clavesDe(siguiente):[])]);
+  const usar=new Set([...clavesDe(id),...(siguiente?clavesDe(siguiente,true):[])]);
   enUso=usar;liberar();
   return Promise.all([...usar].map(cargar))
  }

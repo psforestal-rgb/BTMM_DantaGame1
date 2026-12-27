@@ -284,16 +284,23 @@ function colocarCapa(g,c,e,t){
   const img=recursos.imagen(c.src),r=recursos.entrada(c.src),k=Math.max(W/r.ancho,H/r.alto),w=r.ancho*k,h=r.alto*k,[fx,fy]=c.foco||[.5,.5];
   g.drawImage(img,(W-w)*fx,(H-h)*fy,w,h)
  }else if(c.tipo==='banda'){
-  const r=recursos.entrada(c.src),[,,sw,sh]=recursos.celda(r,t,quieto);
-  const h=Math.max(H*(c.alto??.15),S*(c.altoMinS??0)),k=h/sh,w=sw*k;
-  const arriba=H*e.horizonte+H*(c.dy??0)-(c.lineaHorizonte??sh)*k;
-  const corrimiento=quieto?0:((c.deriva??0)*t)%w,img=recursos.imagen(c.src),[sx,sy]=recursos.celda(r,t,quieto);
+  const r=recursos.entrada(c.src),img=recursos.imagen(c.src),[sx,sy,sw,sh]=recursos.celda(r,t,quieto);
+  const h=Math.max(H*(c.alto??.15),S*(c.altoMinS??0)),k=h/sh;
   // La banda se apoya por su fila de horizonte, sin usar el ancla de la entrada.
-  if(c.repetir===false)g.drawImage(img,sx,sy,sw,sh,W/2-w/2+corrimiento,arriba,w,h);
-  else{
-   let x=W/2-w/2+corrimiento;while(x>0)x-=w;
-   for(;x<W;x+=w)g.drawImage(img,sx,sy,sw,sh,x,arriba,w,h)
-  }
+  const arriba=H*e.horizonte+H*(c.dy??0)-(c.lineaHorizonte??sh)*k;
+  // d es la densidad del lienzo (la de la tesela al componer el parque). El ancho de cada copia y su comienzo caen
+  // en píxeles enteros: dos copias vecinas comparten el borde exacto, sin una línea entre ellas, y cada tesela
+  // calcula las mismas posiciones que el grupo entero.
+  const m=g.getTransform?.(),d=m&&typeof m.a==='number'&&m.a>0?m.a:1,w=Math.max(1,Math.round(sw*k*d))/d;
+  const corrimiento=quieto?0:((c.deriva??0)*t)%w;
+  let x0=Math.round((W/2-w/2+corrimiento)*d)/d;
+  // extender: la última fila del archivo se estira hasta abajo, para que no quede cielo entre la banda y el suelo.
+  const copia=x=>{
+   g.drawImage(img,sx,sy,sw,sh,x,arriba,w,h);
+   if(c.extender&&arriba+h<H)g.drawImage(img,sx,sy+sh-1,sw,1,x,arriba+h-1/d,w,H-arriba-h+1/d)
+  };
+  if(c.repetir===false)copia(x0);
+  else{x0-=Math.ceil(x0/w)*w;for(let i=0;x0+i*w<W;i++)copia(x0+i*w)}
  }else if(c.tipo==='dispersos'){
   const rng=semillaAzar(c.semilla??1),claves=(c.claves||[]).filter(k=>recursos.imagen(k)||atlas[k]),[a,b]=c.franja||[e.horizonte,1],[lo,hi]=c.altoS||[20,40];
   const n=Math.round((c.cantidad??20)*Math.min(1.6,W*H/(S*S*740*477))),lista=[];

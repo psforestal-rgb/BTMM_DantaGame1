@@ -8,7 +8,8 @@ import vm from 'node:vm';
 import {portada} from './publicar-explora.mjs';
 const dir=process.env.EXPLORA_DIR||fileURLToPath(new URL('../explora/',import.meta.url));
 const guiones=[...readFileSync(join(dir,'index.html'),'utf8').matchAll(/<script defer src="([^"?]+)\.js/g)].map(m=>m[1]);
-function mundo(W,H,datos={}){
+// registro: entradas que se agregan a recursosArte antes de construir las escenas (arte simulado, solo en pruebas).
+function mundo(W,H,datos={},{registro}={}){
  const listeners={},nodemap={};
  function el(id){
   const events={};let pointer=null;
@@ -23,6 +24,7 @@ function mundo(W,H,datos={}){
  // Mismo orden de carga que la página.
  for(const n of guiones) {
   let codigo=readFileSync(join(dir,n+'.js'),'utf8');
+  if(n==='escenas'&&registro)codigo=codigo.replace('const recursosArte={','const recursosArte={...'+JSON.stringify(registro)+',');
   if(n==='paneles')codigo=codigo.split('for(const b of document.querySelectorAll')[0]+codigo.match(/const primeraPendiente=.*\n/)[0];
   vm.runInContext(codigo,ctx,{filename:n+'.js'})
  }
@@ -1336,4 +1338,166 @@ test('Ninguna planta del claro tapa el estacionamiento, en vertical ni en horizo
    const caja=[(o.cx??o.x)-o.w/2,o.y-o.h,o.w,o.h];
    assert.ok(!cruzan(caja,P),o.id+' sobre el estacionamiento en ${w} × ${h}')
   }`)
+});
+
+// Los cuatro fondos del parque con archivos simulados: solo existen en estas pruebas, nunca en la rama.
+const FONDOS={cieloParque:{src:'arte/parque/prueba-cielo.webp',ancho:1024,alto:768,version:1,capitulos:[]},
+ lejaniaParque:{src:'arte/parque/prueba-lejania.webp',ancho:2048,alto:512,version:1,capitulos:[]},
+ cerrosParque:{src:'arte/parque/prueba-cerros.webp',ancho:2048,alto:384,version:1,capitulos:[]},
+ arboledaParque:{src:'arte/parque/prueba-arboleda.webp',ancho:2048,alto:256,version:1,capitulos:[]}};
+const CAPA_FONDO={cieloParque:'cielo',lejaniaParque:'lejania',cerrosParque:'cerros',arboledaParque:'arboleda'};
+// Lienzo que graba las llamadas y conoce su escala, como el de una tesela.
+function grabadoraEscala(){
+ return `(()=>{const llamadas=[];let a=1;const g=new Proxy({},{get(t,k){
+   if(k==='llamadas')return llamadas;
+   if(k==='getTransform')return ()=>({a});
+   if(k==='setTransform')return (...v)=>{a=v[0];llamadas.push(['setTransform',...v])};
+   if(k in t)return t[k];
+   return (...v)=>{llamadas.push([k,...v]);if(k==='createLinearGradient'||k==='createRadialGradient')return {addColorStop(){}}}
+  },set(t,k,v){t[k]=v;llamadas.push(['='+k,v]);return true}});return g})()`
+}
+test('Los fondos del parque usan su WebP solo si la clave está registrada y las demás escenas no cambian',()=>{
+ const comunes=JSON.stringify([{id:'cielo',z:0,tipo:'cielo',provisional:'cielo'},{id:'astro',z:10,tipo:'pantalla',provisional:'astro'},
+  {id:'nubes',z:20,tipo:'banda',provisional:'nubes'},{id:'lejania',z:30,tipo:'banda',provisional:'lejania'},{id:'cerros',z:40,tipo:'banda',provisional:'cerros'}]);
+ // Se esperan los fondos registrados: los de la prueba y, en la copia unida al PR 4, los que ya entregó ChatGPT.
+ const comprobar=registro=>mundo(390,844,{},{registro}).run(`
+  const claves=${JSON.stringify(Object.keys(FONDOS))},capa=${JSON.stringify(CAPA_FONDO)},esperadas=new Set(claves.filter(k=>Object.hasOwn(recursosArte,k)));
+  for(const k of ${JSON.stringify(Object.keys(registro||{}))})assert.ok(esperadas.has(k),k+' registrado en la prueba');
+  assert.equal(JSON.stringify(capasComunes),${JSON.stringify(comunes)},'capasComunes queda igual');
+  const p=escenas.parque.capas,por=id=>p.find(c=>c.id===id);
+  for(const k of claves){
+   const c=por(capa[k]);
+   assert.equal(c.clave,k);assert.equal(c.anticipar,false);assert.ok(c.provisional,'conserva su dibujo provisional');
+   if(esperadas.has(k))assert.equal(c.src,k);else assert.ok(!('src' in c),k+' no debe tener src');
+   assert.equal(recursos.clavesDe('parque').has(k),esperadas.has(k));
+   assert.ok(!recursos.clavesDe('parque',true).has(k),'no se anticipa desde El despertar');
+   for(const id of ['portada','despertar','robledal'])assert.ok(!recursos.clavesDe(id).has(k))
+  }
+  // La arboleda pasa a banda y conserva sus robles provisionales; el sol, las nubes y la bruma siguen iguales.
+  assert.equal(por('arboleda').tipo,'banda');assert.equal(por('arboleda').especie,'robles');
+  for(const id of ['astro','nubes'])assert.equal(JSON.stringify(por(id)),JSON.stringify(capasComunes.find(c=>c.id===id)));
+  assert.notEqual(por('astro'),capasComunes.find(c=>c.id==='astro'),'el parque usa copias');
+  assert.deepEqual(p.filter(c=>c.z<60).map(c=>[c.id,c.z]),[['cielo',0],['astro',10],['nubes',20],['lejania',30],['cerros',40],['arboleda',50],['bruma',55]]);
+  // Las demás escenas no reciben ningún fondo ni ninguna clave nueva.
+  for(const [id,e] of Object.entries(escenas))if(id!=='parque')for(const c of e.capas){
+   assert.ok(!claves.includes(c.src)&&!c.clave,id+' '+c.id);if(c.id==='arboleda')assert.equal(c.tipo,'dispersos')
+  }
+  const piezas=escenas.parque.piezas;assert.equal(new Set(piezas).size,piezas.length,'sin claves repetidas en piezas');
+  for(const k of claves)assert.ok(!piezas.includes(k)&&!(escenas.parque.bajoDemanda||[]).includes(k))`);
+ comprobar(undefined);
+ comprobar({cerrosParque:FONDOS.cerrosParque});
+ comprobar(FONDOS)
+});
+test('Carga completa, parcial, tardía y fallida de los fondos: cada plano llega por su cuenta y lo demás no se mueve',async()=>{
+ const env=mundo(844,390,{},{registro:FONDOS});
+ env.run(`globalThis.Path2D=class{};globalThis.setTimeout=fn=>Promise.resolve().then(fn);
+  globalThis.pedidos=[];globalThis.soltarCerros=null;globalThis.redibujos=0;
+  globalThis.requestAnimationFrame=fn=>Promise.resolve().then(fn);
+  globalThis.caches={open:async()=>({match:async()=>undefined,put:async()=>{}})};
+  globalThis.fetch=u=>{pedidos.push(u);
+   if(u.includes('lejania'))return Promise.resolve({ok:false,status:404});
+   const r={ok:true,clone(){return this},blob:async()=>({u})};
+   if(u.includes('cerros'))return new Promise(ok=>{soltarCerros=()=>ok(r)});
+   return Promise.resolve(r)};
+  globalThis.createImageBitmap=async b=>({desde:b.u,close(){}});
+  globalThis.Image=class{set src(v){setTimeout(()=>this.onerror?.(),0)}};
+  const warnReal=console.warn;globalThis.avisos=[];console.warn=m=>avisos.push(m);globalThis.restaurar=()=>{console.warn=warnReal};
+  const fuente=k=>recursosArte[k].src;globalThis.fuente=fuente;
+  globalThis.esFondo=u=>${JSON.stringify(Object.keys(FONDOS))}.some(k=>u.startsWith(fuente(k)));
+  iniciar(R('despertar'));recursos.alCambiar(()=>redibujos++)`);
+ // Mientras se juega El despertar se anticipa el parque, pero no sus fondos.
+ await env.run(`recursos.preparar('despertar','parque')`);
+ env.run(`assert.deepEqual(pedidos.filter(esFondo),[]);
+  // Todo lo pedido está registrado: nunca se pide un archivo que no existe.
+  for(const u of pedidos)assert.ok(Object.values(recursosArte).some(e=>u.startsWith(e.src)),u)`);
+ // Los cerros quedan esperando: no se espera la promesa de preparar, solo unos turnos.
+ const turnos=async(n=6)=>{for(let i=0;i<n;i++)await env.run(`new Promise(ok=>setTimeout(ok,0))`)};
+ env.run(`iniciar(R('parque'),true);recursos.preparar('parque','robledal');null`);await turnos();
+ env.run(`restaurar();
+  for(const k of ['cieloParque','arboledaParque'])assert.ok(recursos.imagen(k),k);
+  assert.equal(recursos.imagen('lejaniaParque'),null,'la lejanía que falla usa su dibujo');
+  assert.equal(recursos.imagen('cerrosParque'),null,'los cerros todavía cargan');
+  assert.ok(avisos.some(m=>m.includes('lejaniaParque')));
+  const lienzo=()=>${grabadora()},esc=escenas.parque;
+  globalThis.componer=()=>{const g=lienzo(),e={home:false,i:estado.ruta,tema:esc.paleta,colores:esc.colores,rng:semillaAzar(esc.semilla),horizonte:esc.horizonte,y:H*esc.horizonte,inicio:H*esc.horizonte+.049*H},marcas={};
+   for(const c of capasOrdenadas('parque'))if(!c.dinamica){const n=g.llamadas.length;pintarCapa(g,c,e,0);marcas[c.id]=g.llamadas.slice(n)}return marcas};
+  // Dibujo de referencia sin ningún fondo cargado.
+  const imagenReal=recursos.imagen;recursos.imagen=k=>k in ${JSON.stringify(FONDOS)}?null:imagenReal(k);
+  globalThis.sinFondos=componer();recursos.imagen=imagenReal;
+  globalThis.usa=(m,k)=>m.some(l=>l[0]==='drawImage'&&l[1]?.desde?.startsWith(fuente(k)));
+  globalThis.igual=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
+  const parcial=componer();
+  assert.ok(usa(parcial.cielo,'cieloParque')&&usa(parcial.arboleda,'arboledaParque'));
+  assert.ok(igual(parcial.lejania,sinFondos.lejania)&&igual(parcial.cerros,sinFondos.cerros),'lejanía y cerros provisionales');
+  // El azar de las capas provisionales sigue igual: nubes, pradera, bosque y marco no se mueven.
+  for(const id of Object.keys(sinFondos))if(!['cielo','arboleda'].includes(id))assert.ok(igual(parcial[id],sinFondos[id]),'la capa '+id+' cambió');
+  globalThis.antes=redibujos;soltarCerros()`);
+ await turnos();
+ env.run(`assert.ok(recursos.imagen('cerrosParque'),'los cerros tardíos entran');assert.ok(redibujos>antes,'su llegada recompone el paisaje');
+  const completa=componer();assert.ok(usa(completa.cerros,'cerrosParque'));assert.ok(igual(completa.lejania,sinFondos.lejania));
+  for(const id of Object.keys(sinFondos))if(!['cielo','cerros','arboleda'].includes(id))assert.ok(igual(completa[id],sinFondos[id]),'la capa '+id+' cambió');
+  // Cada archivo se pidió una sola vez, también después de girar, volver a prepararlo y abrir el mapa.
+  reajustar();recursos.preparar('parque','robledal');recursos.preparar('parque');
+  for(const k of ${JSON.stringify(Object.keys(FONDOS))})assert.equal(pedidos.filter(u=>u.startsWith(fuente(k))).length,1,k);
+  document.createElement=()=>({width:0,height:0,getContext:()=>${grabadora()}});reiniciarMosaico('parque',{...esc,home:false,i:estado.ruta,tema:esc.paleta,colores:esc.colores,horizonte:esc.horizonte,y:H*esc.horizonte,inicio:H*esc.horizonte+.049*H,semilla:esc.semilla});
+  sueloCompleto();assert.equal(pedidos.filter(esFondo).length,4);
+  // Al salir del parque se liberan.
+  recursos.preparar('robledal','turbera');for(const k of ${JSON.stringify(Object.keys(FONDOS))})assert.equal(recursos.imagen(k),null)`)
+});
+test('Las bandas del parque se apoyan en el horizonte, empalman en píxeles enteros y coinciden entre teselas',()=>{
+ for(const [w,h] of [[320,568],[568,320],[390,844],[844,390],[393,873],[873,393],[1363,936]])mundo(w,h,{},{registro:FONDOS}).run(`
+  globalThis.Path2D=class{};iniciar(R('parque'),true);
+  const imgs={};for(const k of Object.keys(recursosArte))imgs[k]={k};
+  recursos.imagen=k=>k in ${JSON.stringify(FONDOS)}?imgs[k]:null;
+  const lienzo=()=>${grabadoraEscala()},esc=escenas.parque,p=id=>esc.capas.find(c=>c.id===id);
+  const base={home:false,i:estado.ruta,tema:esc.paleta,colores:esc.colores,horizonte:esc.horizonte,y:H*esc.horizonte,inicio:H*esc.horizonte+.049*H,semilla:esc.semilla};
+  // Profundidad: el cielo fijo, la lejanía y los cerros al 30 % y la arboleda al 60 %.
+  assert.deepEqual(['cielo','lejania','cerros','arboleda'].map(id=>grupoDe(p(id))),[0,.3,.3,.6]);
+  const tiras=(g,k)=>g.llamadas.filter(l=>l[0]==='drawImage'&&l[1]===imgs[k]);
+  for(const d of [1,1.37,2]){
+   for(const id of ['lejania','cerros','arboleda']){
+    const c=p(id),r=recursosArte[c.src],g=lienzo();g.setTransform(d,0,0,d,0,0);colocarCapa(g,c,{...base,rng:semillaAzar(1)},0);
+    const t=tiras(g,c.src),banda=t.filter(l=>l[5]===r.alto),alto=banda[0][9],k=alto/r.alto,ancho=banda[0][8];
+    assert.ok(Math.abs(alto-Math.max(H*c.alto,S*c.altoMinS))<1e-9);
+    assert.ok(Math.abs(banda[0][7]+c.lineaHorizonte*k-H*(esc.horizonte+c.dy))<1e-9,id+' horizonte');
+    assert.ok(banda[0][7]>=0,id+' cabe debajo del borde superior');
+    assert.ok(banda[0][6]<=0&&banda.at(-1)[6]+ancho>=W,id+' cubre el ancho');
+    assert.ok(Math.abs(ancho/alto-r.ancho/r.alto)<2/(d*alto),id+' conserva la proporción');
+    for(const [n,l] of banda.entries()){
+     assert.ok(Math.abs(l[6]*d-Math.round(l[6]*d))<1e-6,id+' empieza en un píxel entero');
+     if(n)assert.ok(Math.abs(l[6]-banda[n-1][6]-ancho)<1e-9,id+' sin hueco ni encimado entre copias')
+    }
+    // Los cerros estiran su última fila hasta el borde inferior: no asoma el cielo entre la banda y el suelo.
+    const ext=t.filter(l=>l[5]===1);
+    if(c.extender){assert.equal(ext.length,banda.length);for(const l of ext){assert.equal(l[3],r.alto-1);assert.ok(Math.abs(l[7]+l[9]-H)<1e-9)}}
+    else assert.equal(ext.length,0)
+   }
+  }
+  // Teselas: cada una calcula las mismas copias que el grupo entero, también al volver y al girar.
+  document.createElement=()=>{const g=lienzo();return {width:0,height:0,getContext:()=>g}};
+  reiniciarMosaico('parque',base);
+  const copias=(gr,i,j)=>{mosaico.reserva.length=0;gr.teselas.delete(i+','+j);const t=componerTesela(gr,i,j),g=t.lienzo.getContext();
+   return ['lejaniaParque','cerrosParque','arboledaParque','cieloParque'].map(k=>tiras(g,k).map(l=>l.slice(5).map(v=>+v.toFixed(9))))};
+  const fotos=[];
+  for(const gr of mosaico.grupos){
+   const ref=copias(gr,0,0);
+   assert.ok(ref[3].length===0,'el cielo nunca va en una tesela');
+   for(let i=1;i<gr.columnas;i+=Math.max(1,Math.floor(gr.columnas/5)))assert.deepEqual(copias(gr,i,0),ref,'tesela '+i);
+   if(gr.f===.3){assert.ok(ref[0].length&&ref[1].length);for(const l of [...ref[0],...ref[1]])assert.ok(Math.abs(l[1]*gr.d-Math.round(l[1]*gr.d))<1e-6)}
+   if(gr.f===.6)assert.ok(ref[2].length);
+   if(gr.f===1)assert.ok(ref.every(x=>x.length===0),'el suelo no lleva fondos');
+   fotos.push(JSON.stringify(ref))
+  }
+  const otra=${JSON.stringify([w,h].reverse())};
+  canvas.clientWidth=otra[0];canvas.clientHeight=otra[1];reajustar();reiniciarMosaico('parque',{...base,y:H*esc.horizonte,inicio:H*esc.horizonte+.049*H});
+  canvas.clientWidth=${w};canvas.clientHeight=${h};reajustar();reiniciarMosaico('parque',base);
+  assert.deepEqual(mosaico.grupos.map(gr=>JSON.stringify(copias(gr,0,0))),fotos,'igual al volver a la misma orientación');
+  // Con Reducir el movimiento las bandas no cambian: no tienen deriva.
+  datos.reducir=true;assert.deepEqual(mosaico.grupos.map(gr=>JSON.stringify(copias(gr,0,0))),fotos);datos.reducir=false;
+  // El cielo cubre la pantalla apoyado abajo y se compone una sola vez en el fondo fijo.
+  const g=lienzo();colocarCapa(g,p('cielo'),{...base,rng:semillaAzar(1)},0);
+  const [cl]=tiras(g,'cieloParque'),r=recursosArte.cieloParque;
+  // drawImage(img,x,y,ancho,alto): cubre de lado a lado y de arriba abajo, con el borde inferior del archivo abajo.
+  assert.ok(cl[2]<=1e-9&&cl[2]+cl[4]>=W-1e-9&&Math.abs(cl[3]+cl[5]-H)<1e-9&&cl[3]<=1e-9,'cubre con foco abajo');
+  assert.ok(Math.abs(cl[2]+cl[4]/2-W/2)<1e-9&&Math.abs(cl[4]/cl[5]-r.ancho/r.alto)<1e-9)`)
 });

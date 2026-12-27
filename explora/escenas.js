@@ -44,6 +44,21 @@ const capasComunes=[
  {id:'lejania',z:30,tipo:'banda',provisional:'lejania'},
  {id:'cerros',z:40,tipo:'banda',provisional:'cerros'}
 ];
+/* Fondos panorámicos del parque (docs/contrato-arte.md, secciones 3, 13 y 14). Solo el parque los usa: capasComunes
+   sigue igual para las demás escenas. clave es la entrada que ChatGPT registrará en recursosArte con capitulos:[].
+   La capa recibe src únicamente si esa clave está registrada, porque el validador rechaza un src sin registro: con la
+   rama de código sola se ven los dibujos provisionales y, en una entrega parcial, cada plano que llega reemplaza solo
+   al suyo. anticipar:false evita descargarlos mientras se juega El despertar; se piden al entrar al parque.
+   lineaHorizonte es la fila del archivo que se apoya en el horizonte, contada desde arriba. Los valores son la
+   propuesta para ChatGPT y se cambian por la fila real de cada WebP cuando llegue; alto, altoMinS y dy también se
+   pueden ajustar aquí sin tocar el motor. extender alarga la última fila de los cerros hasta el suelo. */
+const fondosParque={
+ cielo:{id:'cielo',z:0,tipo:'cielo',provisional:'cielo',clave:'cieloParque',foco:[.5,1]},
+ lejania:{id:'lejania',z:30,tipo:'banda',provisional:'lejania',clave:'lejaniaParque',alto:.16,altoMinS:88,dy:0,lineaHorizonte:448,repetir:true},
+ cerros:{id:'cerros',z:40,tipo:'banda',provisional:'cerros',clave:'cerrosParque',alto:.12,altoMinS:66,dy:0,lineaHorizonte:256,repetir:true,extender:true},
+ arboleda:{id:'arboleda',z:50,tipo:'banda',provisional:'arboleda',especie:'robles',clave:'arboledaParque',alto:.04,altoMinS:56,dy:.056,lineaHorizonte:240,repetir:true}
+};
+const fondoParque=id=>{const c=fondosParque[id];return {...c,anticipar:false,...(Object.hasOwn(recursosArte,c.clave)?{src:c.clave}:{})}};
 // Capas provisionales de un capítulo. Las opciones reproducen la escena publicada sin cambiar un píxel.
 // camino:false deja la escena sin sendero (la carretera no lleva ningún camino hacia el asfalto).
 function escenaProvisional({arboleda='robles',marco='helechos',marcoAncho=true,camino={},extra=[],niebla=null}={}){
@@ -139,9 +154,11 @@ const escenas={
   // Árboles del bosque por franjas: el robledal es denso y los senderos más abiertos.
   // roble: clave de los árboles grandes de la franja. joven: entre esas abscisas los grandes son robles jóvenes.
   bosque:[{x:[1,29],grandes:22,chicos:16,semilla:733,roble:'robleAdulto'},{x:[29,70],grandes:12,chicos:24,semilla:734,joven:[29,37]}],
+  // El sol y su halo (z 10), las nubes (z 20) y la bruma (z 55) siguen como están; el suelo va a profundidad 1.
   capas:[
-  ...capasComunes,
-  {id:'arboleda',z:50,tipo:'dispersos',provisional:'arboleda',especie:'robles'},
+  fondoParque('cielo'),
+  ...capasComunes.filter(c=>c.id==='astro'||c.id==='nubes').map(c=>({...c})),
+  fondoParque('lejania'),fondoParque('cerros'),fondoParque('arboleda'),
   {id:'bruma',z:55,tipo:'pantalla',provisional:'bruma'},
   {id:'suelo',z:60,tipo:'textura',provisional:'suelo'},
   {id:'pradera',z:80,tipo:'dispersos',provisional:'pradera'},
