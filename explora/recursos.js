@@ -5,7 +5,9 @@ const recursos=(()=>{
  const PROTEGIDAS=new Set(['danta','gp_1_visera','gp_2_rubia','gp_3_rizada','gp_4_gorro']);
  const CACHE='explora-arte-1';
  const cargas=new Map(),avisos=new Set();
- let alCambiar=null,pendienteAviso=false;
+ // Claves pedidas por una vista abierta (un microjuego). preparar no las libera hasta que la vista las suelta.
+ const retenidas=new Map();
+ let alCambiar=null,pendienteAviso=false,enUso=new Set();
  function entrada(k){
   if(PROTEGIDAS.has(k)||!Object.hasOwn(recursosArte,k))return null;
   return recursosArte[k]
@@ -77,12 +79,28 @@ const recursos=(()=>{
   }
   return set
  }
- function preparar(id,siguiente){
-  const usar=new Set([...clavesDe(id),...(siguiente?clavesDe(siguiente):[])]);
-  for(const k of [...cargas.keys()])if(!usar.has(k)){
+ function liberar(){
+  for(const k of [...cargas.keys()])if(!enUso.has(k)&&!retenidas.has(k)){
    const img=cargas.get(k).img;img?.close?.();cargas.delete(k)
   }
+ }
+ function preparar(id,siguiente){
+  const usar=new Set([...clavesDe(id),...(siguiente?clavesDe(siguiente):[])]);
+  enUso=usar;liberar();
   return Promise.all([...usar].map(cargar))
+ }
+ // Bajo demanda: una vista pide sus claves al abrirse y las suelta al cerrarse. Mientras tanto quedan en memoria
+ // aunque se recomponga la escena. Una clave sin registrar o que no carga se resuelve con null.
+ function pedir(claves){
+  for(const k of claves)if(entrada(k))retenidas.set(k,(retenidas.get(k)||0)+1);
+  return Promise.all(claves.map(cargar))
+ }
+ function soltar(claves){
+  for(const k of claves){
+   const n=(retenidas.get(k)||0)-1;
+   if(n>0)retenidas.set(k,n);else retenidas.delete(k)
+  }
+  liberar()
  }
  // Celda de una hoja de fotogramas según el tiempo. Con Reducir el movimiento siempre el fotograma de reposo.
  // Con fotogramas.estados ({camina:[0,5],foto:[7],...}) un personaje usa solo las celdas de su estado: el
@@ -112,7 +130,7 @@ const recursos=(()=>{
   g.drawImage(img,sx,sy,sw,sh,-w*ax,-h*ay,w,h);return true
  }
  return {
-  entrada,imagen,cargar,preparar,clavesDe,celda,proporcion,dibujar,protegida:k=>PROTEGIDAS.has(k),
+  entrada,imagen,cargar,preparar,pedir,soltar,retenida:k=>retenidas.has(k),clavesDe,celda,proporcion,dibujar,protegida:k=>PROTEGIDAS.has(k),
   alCambiar(fn){alCambiar=fn}
  }
 })();

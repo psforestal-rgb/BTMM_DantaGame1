@@ -74,7 +74,7 @@ const rutas=[
  ['baya','Buscá el arbusto con frutos','Encontrá el arbusto de altura junto al sendero del sur','Entre hojas pequeñas hay frutos redondos. Miralos sin comerlos.','Son frutos de un arbusto de altura.'],
  ['hoja','Buscá la hoja del roble','Reconocé la hoja entera del roble al borde del robledal','Seguí los senderos hacia el oeste, donde empiezan los robles.','¡Es la hoja del roble! El robledal empieza aquí.']],
  final:['turistas','Ahora sos visitante','Ves una danta cerca del sendero. ¿Qué hacés?','Me quedo en el sendero y le tomo una foto de lejos.','Le ofrezco algo de comer para que se acerque.','La comida humana puede hacerle daño y la acostumbra a acercarse a la gente.','Le diste espacio. La danta siguió tranquila hacia el robledal.']},
- {id:'robledal',aventura:3,rasgos:['cazador'],nombre:'El robledal',arte:'oak1',luz:'mañana',inicio:[48,82],objetos:[
+ {id:'robledal',aventura:3,rasgos:['cazador'],microjuego:'bosque',nombre:'El robledal',arte:'oak1',luz:'mañana',inicio:[48,82],objetos:[
  ['arbol','oak1',76,30,179,'roble'],['fruto','bellota',22,65,62,'bellota'],['hoja','hoja',62,75,55,'roble'],
  ['ave','quetzal',28,14,46,'quetzal'],['baya','bayas',87,89,68],['ramo','hojas',14,32,70],
  ['matorral','arbusto',45,39,52]],
@@ -136,6 +136,35 @@ const rutas=[
 // Orden de Aventura y búsqueda por id.
 const aventura=rutas.filter(r=>r.aventura).sort((a,b)=>a.aventura-b.aventura);
 const indiceRuta=id=>rutas.findIndex(r=>r.id===id);
+// El bosque escondido y El jardín del roble, microjuego del capítulo 3. Los textos son los aprobados en la guía de
+// arte del PR 4 («Robles de Talamanca» y «El jardín del roble»). Las claves son las del registro: el dibujo, las anclas
+// y el lugar de cada planta sobre el roble salen de recursosArte (robleVeterano.epifitas). Mientras falte un WebP el
+// juego usa un dibujo provisional o deja visible el nombre de la planta (explora/bosque.js).
+//   robles   [clave, nombre, alto sugerido en unidades S]; el orden es el de la lámina
+//   recorte  rectángulo [x, y, ancho, alto] en píxeles de robleVeterano que muestra la lupa de la pregunta
+//   plantas  [clave, nombre, pista de la guardaparque, nombre científico si la ficha lo lleva]
+//   lupa     centro de la flor superior en fracciones de orquideaEpifita y diámetro del círculo en píxeles CSS
+const bosqueEscondido={
+ guarda:'guarda',
+ pregunta:'¿En cuál de los tres robles se esconde este helecho?',
+ pista:'Buscá donde se juntan las ramas.',
+ acierto:'¡Lo encontraste! Este helecho crece sobre la rama del roble.',
+ invitacion:'Tocá una planta para verla de cerca.',
+ cierre:'¡Las cuatro son epífitas! Crecen sobre el roble.',
+ robles:[['robleJoven','Roble joven',112],['robleAdulto','Roble adulto',153],['robleVeterano','Roble veterano',180]],
+ respuesta:'robleVeterano',
+ recorte:[169,212,187,187],
+ plantas:[
+  ['helechoEpifito','Helecho','¿Ves la hoja enrollada? Es una hoja nueva. Al crecer, se desenrolla.'],
+  ['bromeliaTanque','Bromelia','¿Ves el agua en el centro? Las hojas de esta bromelia guardan agua de lluvia.'],
+  ['orquideaEpifita','Orquídea mosca','¡Cuatro flores en una cepa! El centro de cada una parece una mosquita.','Telipogon costaricensis'],
+  ['musgoRama','Musgo','¿Ves las tres cápsulas? Guardan esporas. De ellas pueden nacer más musgos.']
+ ],
+ detalle:'detalleOrquideaMosca',lupa:[.356,.108,84],
+ insignia:'guardianRobles'
+};
+// Insignias que se pueden ganar. Cada una se otorga una sola vez.
+const insignias={guardianRobles:'Guardián de los robles'};
 const ensayos=[
  ['dalia','dah1.png','puy2.jpg','¿Dónde están las dalias?','Buscá flores lilas agrupadas al final de tallos altos.'],
  ['puya','puy1.jpg','blue2.jpg','¿Cuál planta forma una roseta?','En la puya las hojas largas parten de la base.'],

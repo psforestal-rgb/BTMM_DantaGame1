@@ -43,6 +43,8 @@ function cerrar(){
 function abrir(titulo,volver=cerrar,tipo=''){
  dejarControl();if(datos.voz)window.speechSynthesis?.cancel();
  atras=volver;vista=tipo;
+ // El microjuego del capítulo 3 usa un panel más ancho para la lámina de los robles.
+ panel.classList.toggle('amplio',tipo==='bosque');
  const c=$('contenido');c.replaceChildren();
  const cab=nodo('div','cab');let t=nodo('h2','',titulo,cab);t.id='encabezado';
  if(volver){
@@ -261,6 +263,12 @@ function mostrarAlbum(volver=cerrar){
    const marca=nodo('span','recogida','',b);marca.innerHTML=svg('book');
    marca.setAttribute('role','img');marca.setAttribute('aria-label','Lámina ganada')
   }
+ }
+ // Insignias de los microjuegos, una por capítulo y una sola vez.
+ if(datos.insignias.length){
+  nodo('h3','titulo-guardas','Insignias');
+  const l=nodo('div','lista insignias');
+  for(const id of datos.insignias){const d=nodo('div','','',l),c=nodo('canvas','','',d);c.setAttribute('aria-hidden','true');bosque.pintarInsignia(c,id,44);nodo('span','',insignias[id],d)}
  }
  boton('Jugar con fotos reales',()=>retoFoto(0,retornar),'principal');
  const l=nodo('div','lista');

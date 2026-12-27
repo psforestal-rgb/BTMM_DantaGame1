@@ -5,7 +5,7 @@ const KEY='huellas.explora.2',KEY_ANTERIOR='huellas.explora.1';
 const RUTAS_ANTERIORES=['despertar','robledal','turbera','carretera','jardinera','paramo','senderos'];
 // Capítulos cuyos objetivos cambiaron: una partida que venía en curso empieza ese capítulo desde el inicio.
 const OBJETIVOS_NUEVOS=new Set(['carretera','senderos']);
-const nuevosDatos=()=>({peques:true,mando:'derecha',sonido:true,voz:false,reducir:!!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches,encuentro:false,ciclo:true,acc:'none',album:[],hechas:[],recuerdo:[],sellos:[],partida:null,paseo:null,libres:0,puntos:0,migrada:false});
+const nuevosDatos=()=>({peques:true,mando:'derecha',sonido:true,voz:false,reducir:!!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches,encuentro:false,ciclo:true,acc:'none',album:[],hechas:[],recuerdo:[],sellos:[],insignias:[],jardinLibre:[],partida:null,paseo:null,libres:0,puntos:0,migrada:false});
 let sinGuardar=false;
 const datos=nuevosDatos();
 // Una ruta jugable en Aventura o como extra (no la de Vida libre).
@@ -24,10 +24,17 @@ function leer(){
   const id=k=>anterior?(Number.isInteger(k)?RUTAS_ANTERIORES[k]:null):k;
   if(Array.isArray(raw.hechas))datos.hechas=[...new Set(raw.hechas.map(id).filter(k=>rutaDePartida(k)>=0))];
   if(Array.isArray(raw.sellos))datos.sellos=[...new Set(raw.sellos.filter(id=>typeof id==='string'&&esGuarda(id)))];
+  if(Array.isArray(raw.insignias))datos.insignias=[...new Set(raw.insignias.filter(id=>typeof id==='string'&&Object.hasOwn(insignias,id)))];
+  // Plantas vistas al volver al roble veterano en Vida libre. No tocan la partida de Aventura.
+  datos.jardinLibre=plantasValidas(raw.jardinLibre);
   const p=raw.partida,ruta=p?id(p.ruta):null,i=rutaDePartida(ruta);
   if(i>=0&&Number.isInteger(p.paso)&&p.paso>=0&&p.paso<=3&&Number.isFinite(p.x)&&Number.isFinite(p.y)){
    if(anterior&&OBJETIVOS_NUEVOS.has(ruta))datos.partida={ruta,paso:0,dir:1,x:rutas[i].inicio[0],y:rutas[i].inicio[1]};
    else datos.partida={ruta,paso:p.paso,dir:p.dir===-1?-1:1,x:clamp(p.x,2,98),y:clamp(p.y,0,98)};
+   // Avance del microjuego del capítulo: solo después de los tres hallazgos y con datos reconocibles.
+   const m=p.micro;
+   if(!anterior&&rutas[i].microjuego&&datos.partida.paso===3&&m&&['robles','jardin','hecho'].includes(m.fase))
+    datos.partida.micro={fase:m.fase,intentos:Number.isSafeInteger(m.intentos)?clamp(m.intentos,0,99):0,hallados:m.fase==='robles'?[]:plantasValidas(m.hallados)};
    if(rasgo('carretera',i))datos.partida.y=Math.max(62,datos.partida.y)
   }
   // Último lugar de la danta en el parque de Vida libre.
@@ -35,6 +42,11 @@ function leer(){
   if(q&&Number.isFinite(q.x)&&Number.isFinite(q.y))datos.paseo={x:clamp(q.x,2,98),y:clamp(q.y,escenas.parque.limiteDanta,98),dir:q.dir===-1?-1:1};
   if(anterior&&Object.keys(raw).length)datos.migrada=true
  }catch{sinGuardar=true}
+}
+// Claves conocidas de las epífitas, sin repetir y en el orden en que se vieron.
+function plantasValidas(lista){
+ const ids=bosqueEscondido.plantas.map(p=>p[0]);
+ return Array.isArray(lista)?[...new Set(lista.filter(k=>typeof k==='string'&&ids.includes(k)))]:[]
 }
 leer();
 let estado={},juega=false,libre=false,destino=null,pistaT=0,premioT=0,florecer=0,bocado=0,lugarActual='',bordeAvisado=false;
@@ -45,7 +57,7 @@ const fase=()=>rutas[estado.ruta];
 const enRiesgo=()=>juega&&!libre&&rasgo('cazador')&&estado.paso===2&&datos.encuentro&&!datos.peques;
 function guardar(){
  // Aventura guarda su partida por id. Vida libre guarda solo el lugar de la danta en el parque y nunca toca la partida.
- if(juega&&!libre)datos.partida={ruta:rutas[estado.ruta].id,paso:estado.paso,x:estado.x,y:estado.y,dir:estado.dir};
+ if(juega&&!libre)datos.partida={ruta:rutas[estado.ruta].id,paso:estado.paso,x:estado.x,y:estado.y,dir:estado.dir,...(estado.micro?{micro:estado.micro}:{})};
  if(juega&&libre&&rutas[estado.ruta].id==='parque')datos.paseo={x:estado.x,y:estado.y,dir:estado.dir};
  try{localStorage.setItem(KEY,JSON.stringify(datos));sinGuardar=false}catch{sinGuardar=true}
 }
@@ -140,12 +152,19 @@ function iniciar(n=0,modoLibre=false,continuar=false){
  restablecer();tiempoLibre=reloj;if(libre)retoLibre();lugarActual=nombreLugar();
  $('inicio').hidden=true;$('hud').hidden=false;
  reajustar();reiniciarSector();actualizarMeta(true);guardar();canvas.focus({preventScroll:true});
- if(estado.paso===3&&!libre){pregunta();return}
+ if(estado.paso===3&&!libre){cierre();return}
  if(libre)aviso(datos.mando==='tocar'?'Tocá lo que querás explorar. Cambiá de lugar desde la pausa.':'Mové la palanca para explorar. Podés cambiar de lugar en la pausa.',5.8);
  else if(esTutorial())aviso(datos.mando==='tocar'?'Tocá el paisaje para caminar.':'Mové la palanca para caminar.',5.2);
  else if(sinGuardar)aviso('El avance queda solo en esta pestaña.',5.6);
  pintar()
 }
+// Después de los tres hallazgos: el microjuego del capítulo si lo tiene y falta, y luego la decisión final.
+function cierre(){
+ if(fase().microjuego==='bosque'&&estado.micro?.fase!=='hecho'){bosque.abrir();return}
+ pregunta()
+}
+// En Vida libre el roble veterano del parque abre El jardín del roble. El capítulo 2 conserva sus límites.
+const esVeterano=o=>libre&&!!o&&o.k==='robleVeterano'&&rutas[estado.ruta].id==='parque';
 function casa(){
  guardar();cerrar();juega=false;libre=false;restablecer();
  $('inicio').hidden=false;$('hud').hidden=true;menuInicio();escenario();pintar()
@@ -181,6 +200,7 @@ function observar(){
 }
 function inspeccion(o){
  enfocar=false;$('observar').classList.remove('activo');aviso();
+ if(esVeterano(o)){dejarControl();bosque.abrir('libre');return}
  if(!o){aviso('Probá con las hojas, las flores o un animal.');return}
  if(o.base[5]&&['ave','avecita','pizote','animal','par'].includes(o.id))ganar(o.base[5]);
  cercaDe(o)
@@ -217,6 +237,10 @@ function llegada(o){
  const id=o.id;
  ultimoObjeto=id;pararPaso();inactivo=0;
  if(!libre&&estado.paso===2)centrarPalanca();
+ if(esVeterano(o)){
+  if(p[0]===id)acertar(o);
+  bosque.abrir('libre');return
+ }
  if(p[0]!==id){
   if(libre&&o.base[5]){
    ganar(o.base[5]);aviso(fichas[o.base[5]][0]+' · '+fichas[o.base[5]][2],5.3);return
@@ -317,10 +341,10 @@ function avanzarPartida(dt){
   aviso();if(enfocar){enfocar=false;$('observar').classList.remove('activo')}
  }
  if(espera>0){
-  if((espera-=dt)<=0&&estado.paso===3&&!libre){pregunta();return}
+  if((espera-=dt)<=0&&estado.paso===3&&!libre){cierre();return}
   return
  }
- if(!libre&&estado.paso===3){pregunta();return}
+ if(!libre&&estado.paso===3){cierre();return}
  if(!enfocar)caminar(dt);
  centrarCamara(dt);avanzarSector(dt);
  inactivo+=dt;
@@ -371,7 +395,7 @@ window.addEventListener('keyup',e=>teclas.delete(e.key.length===1?e.key.toLowerC
 window.addEventListener('blur',()=>{dejarControl();if(juega)guardar()});
 window.addEventListener('pagehide',()=>{dejarControl();guardar()});
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&juega){guardar();if(!panel.open)pausar()}});
-window.addEventListener('resize',()=>{dejarControl();reajustar()});
+window.addEventListener('resize',()=>{dejarControl();reajustar();bosque.reajustar()});
 let anterior=0,autoT=0;
 function cuadro(ms){
  const dt=Math.min(.35,(ms-anterior)/1000);

@@ -32,6 +32,8 @@ function mundo(W,H,datos={}){
   escenario=pintar=abrir=galeria=parrafo=boton=nodo=menuInicio=silenciar;
   cercaDe=()=>detalles++;
   pregunta=()=>{preguntas++;panel.open=true};cerrar=()=>panel.open=false;
+  // El microjuego del capítulo 3 se prueba por su estado; sus vistas no tocan este documento simulado.
+  let vistasBosque=0;bosque.mostrar=()=>{vistasBosque++;panel.open=true};
   function sim(seconds){for(let i=0;i<seconds*60;i++)avanzar(1/60)}
   // Índice de una ruta por su id: las pruebas no dependen del número de capítulo.
   const R=id=>{const i=indiceRuta(id);if(i<0)throw Error('Falta la ruta '+id);return i};
@@ -66,6 +68,13 @@ for(const [w,h] of [[320,568],[390,844],[844,390],[1363,936]])for(const peq of [
    if(r.id==='carretera'&&j===0){ir(X(78),Y(12),false);sim(3);assert.ok(estado.y>=62);ir(X(40),Y(45),true);sim(2);assert.ok(estado.y>=62)}
    visita(fase().pasos[j][0]);
    assert.equal(estado.paso,j+1,fase().nombre+' paso '+j);
+  }
+  // En El robledal, antes de la decisión final: El bosque escondido y El jardín del roble.
+  if(r.microjuego){
+   sim(3);assert.equal(preguntas,n,'el microjuego va antes de la decisión final');assert.equal(estado.micro.fase,'robles');
+   assert.equal(bosque.elegir('robleJoven'),'pista');assert.equal(bosque.elegir('robleVeterano'),'bien');
+   for(const [k] of bosqueEscondido.plantas)bosque.hallar(k);
+   assert.ok(bosque.seguir());panel.open=false
   }
   assert.equal(preguntas,n+1);
   completar();assert.equal(datos.hechas.length,n+1);assert.ok(datos.hechas.includes(r.id))
@@ -255,6 +264,7 @@ for(const [w,h] of [[320,568],[390,844],[568,320],[844,390],[1363,936]])for(cons
      assert.equal(estado.paso,j+1,'Objetivo '+fase().pasos[j][0]+' en '+fase().nombre);
      assert.equal(mando.dedo,null)
     }
+    if(r.microjuego){bosque.elegir('robleVeterano');for(const [k] of bosqueEscondido.plantas)bosque.hallar(k);bosque.seguir()}
     completar()
    }
    assert.equal(datos.hechas.length,7);assert.equal(preguntas,7)`)
@@ -1025,4 +1035,194 @@ test('El aguacatillo registrado sostiene al quetzal con una sola rama bajo las p
   assert.equal(sombras.length,1);assert.ok(Math.abs(sombras[0][0]-rx)<1e-9&&Math.abs(sombras[0][1]-ry)<1e-9,'una sola sombra al pie del tronco');
   assert.ok(Math.abs(o.yOrden-ry)<1e-9&&o.oclusion.w>o.w,'se ordena por la raíz y se aclara con el árbol');
   assert.equal(encontrar(o.x,o.y-o.h*.45)?.id,'ave')`)
+});
+
+/* El bosque escondido y El jardín del roble (capítulo 3). Las entradas del registro son las del PR 4; en la rama sola se
+   agregan aquí como datos de prueba y en la copia combinada se usan las reales. */
+const fixturaBosque=`
+ const fx={robleJoven:{src:'arte/comun/roble-joven.webp',ancho:198,alto:336,ancla:[.48,1],version:1,capitulos:[]},
+  robleAdulto:{src:'arte/comun/roble-adulto.webp',ancho:325,alto:459,ancla:[.47,1],version:1,capitulos:[]},
+  robleVeterano:{src:'arte/comun/roble-veterano.webp',ancho:670,alto:540,ancla:[.42,1],version:1,capitulos:[],
+   epifitas:{helechoEpifito:[276,308,119],bromeliaTanque:[283,167,107],orquideaEpifita:[431,340,63],musgoRama:[127,290,70]}},
+  helechoEpifito:{src:'arte/comun/helecho-epifito.webp',ancho:137,alto:120,ancla:[.5,.57],version:1,capitulos:[]},
+  bromeliaTanque:{src:'arte/comun/bromelia-tanque.webp',ancho:143,alto:120,ancla:[.5,.75],version:2,capitulos:[]},
+  orquideaEpifita:{src:'arte/comun/orquidea-epifita.webp',ancho:178,alto:102,ancla:[.5,.885],version:2,capitulos:[]},
+  detalleOrquideaMosca:{src:'arte/interfaz/detalle-orquidea-mosca.webp',ancho:168,alto:168,ancla:[.5,.5],version:1,capitulos:[]},
+  musgoRama:{src:'arte/comun/musgo-rama.webp',ancho:178,alto:120,ancla:[.5,.62],version:2,capitulos:[]}};
+ for(const [k,e] of Object.entries(fx))if(!recursosArte[k])recursosArte[k]=e;
+ const PLANTAS=bosqueEscondido.plantas.map(p=>p[0]);
+ // Lleva el capítulo 3 hasta después de los tres hallazgos.
+ function alRoble(){iniciar(R('robledal'));for(const [id] of fase().pasos)visita(id);sim(3)}
+`;
+test('El bosque escondido: tres robles, la pista sin castigo y el acierto abren El jardín del roble',()=>{
+ mundo(390,844).run(fixturaBosque+`
+  alRoble();
+  assert.equal(estado.paso,3);assert.equal(preguntas,0,'la decisión final espera al microjuego');
+  assert.equal(bosque.modo,'aventura');assert.deepEqual(estado.micro,{fase:'robles',intentos:0,hallados:[]});
+  const album=datos.album.join(),antes=vistasBosque;
+  // Errores: solo la pista. Ni láminas que se pierden, ni pasos que retroceden, ni tiempo que corre.
+  assert.equal(bosque.elegir('robleJoven'),'pista');assert.equal(bosque.elegir('robleAdulto'),'pista');assert.equal(bosque.elegir('robleJoven'),'pista');
+  assert.equal(estado.micro.intentos,3);assert.equal(estado.paso,3);assert.equal(datos.album.join(),album);
+  panel.open=true;sim(120);assert.equal(estado.micro.fase,'robles','sin cronómetro');assert.equal(preguntas,0);
+  assert.equal(bosque.elegir('oak1'),'');assert.equal(bosque.elegir('__proto__'),'');
+  // Se acepta el árbol completo: la elección es por roble, no por un punto del dibujo.
+  assert.equal(bosque.elegir('robleVeterano'),'bien');assert.equal(estado.micro.fase,'jardin');
+  assert.equal(bosque.elegir('robleVeterano'),'','un acierto no se cuenta dos veces');
+  assert.equal(datos.partida.micro.fase,'jardin','el acierto queda guardado');
+  assert.equal(bosqueEscondido.pista,'Buscá donde se juntan las ramas.');
+  assert.equal(bosqueEscondido.pregunta,'¿En cuál de los tres robles se esconde este helecho?');
+  assert.ok(vistasBosque>antes||vistasBosque>0)`)
+});
+test('El jardín del roble: cuatro hallazgos únicos en cualquier orden, la explicación y la decisión final',()=>{
+ mundo(844,390).run(fixturaBosque+`
+  alRoble();bosque.elegir('robleVeterano');
+  assert.equal(bosque.seguir(),false,'no se sigue sin las cuatro');
+  const orden=['musgoRama','orquideaEpifita','helechoEpifito','bromeliaTanque'];
+  assert.equal(bosque.hallar(orden[0]),true);assert.equal(bosque.hallar(orden[0]),false,'la misma planta no cuenta dos veces');
+  assert.equal(bosque.ficha,orden[0],'cada hallazgo abre su ficha');
+  assert.equal(bosque.hallar('danta'),false);assert.equal(bosque.hallar('constructor'),false);
+  for(const k of orden.slice(1)){assert.equal(bosque.completo(),false);assert.equal(bosque.hallar(k),true)}
+  assert.deepEqual(estado.micro.hallados,orden);assert.ok(bosque.completo());
+  assert.deepEqual(datos.insignias,['guardianRobles']);assert.equal(insignias.guardianRobles,'Guardián de los robles');
+  assert.equal(bosqueEscondido.cierre,'¡Las cuatro son epífitas! Crecen sobre el roble.');
+  assert.equal(bosque.seguir(),true);assert.equal(preguntas,1);assert.equal(estado.micro.fase,'hecho');assert.equal(datos.partida.micro.fase,'hecho');
+  // Las pistas son las aprobadas en la guía de arte.
+  assert.deepEqual(bosqueEscondido.plantas.map(p=>p[1]),['Helecho','Bromelia','Orquídea mosca','Musgo']);
+  assert.equal(bosqueEscondido.plantas[2][3],'Telipogon costaricensis')`)
+});
+test('El microjuego se guarda y se reanuda donde quedó, y descarta datos ajenos',()=>{
+ const datos={};
+ mundo(390,844,datos).run(fixturaBosque+`alRoble();bosque.elegir('robleAdulto');bosque.elegir('robleVeterano');bosque.hallar('helechoEpifito');bosque.hallar('musgoRama');guardar()`);
+ const env=mundo(844,390,datos);
+ env.run(fixturaBosque+`
+  assert.deepEqual(datos.partida.micro,{fase:'jardin',intentos:1,hallados:['helechoEpifito','musgoRama']});
+  iniciar(0,false,true);
+  assert.equal(fase().id,'robledal');assert.equal(estado.paso,3);assert.equal(bosque.modo,'aventura');assert.equal(vistasBosque,1);
+  assert.deepEqual(estado.micro.hallados,['helechoEpifito','musgoRama']);
+  bosque.hallar('bromeliaTanque');bosque.hallar('orquideaEpifita');bosque.seguir();assert.equal(preguntas,1)`);
+ // Datos ajenos o rotos: se limpian sin perder la partida.
+ for(const [micro,esperado] of [
+  [{fase:'jardin',intentos:-4,hallados:['__proto__','helechoEpifito','helechoEpifito',3,'danta']},{fase:'jardin',intentos:0,hallados:['helechoEpifito']}],
+  [{fase:'robles',intentos:2.5,hallados:['musgoRama']},{fase:'robles',intentos:0,hallados:[]}],
+  [{fase:'otra'},undefined],['no',undefined]]){
+  const e=mundo(390,844,{'huellas.explora.2':JSON.stringify({partida:{ruta:'robledal',paso:3,x:50,y:60,dir:1,micro}})});
+  e.run(`assert.equal(datos.partida.ruta,'robledal');assert.deepEqual(datos.partida.micro,${JSON.stringify(esperado)})`)
+ }
+ // Antes de los tres hallazgos no hay microjuego que guardar.
+ mundo(390,844,{'huellas.explora.2':JSON.stringify({partida:{ruta:'robledal',paso:2,x:50,y:60,dir:1,micro:{fase:'jardin',hallados:[]}}})}).run(`assert.equal(datos.partida.micro,undefined)`)
+});
+test('Al girar la pantalla el microjuego conserva el avance y las zonas siguen tocables',()=>{
+ const env=mundo(390,844);
+ env.run(fixturaBosque+`
+  alRoble();bosque.elegir('robleVeterano');bosque.hallar('bromeliaTanque');bosque.volverAlJardin();
+  const antes=JSON.stringify(estado.micro);reajustar();bosque.reajustar();
+  assert.equal(JSON.stringify(estado.micro),antes);assert.equal(bosque.modo,'aventura');assert.ok(panel.open);
+  const dentro=(a,[x,y])=>x>=a[0]-.01&&x<=a[0]+a[2]+.01&&y>=a[1]-.01&&y<=a[1]+a[3]+.01;
+  const cruzan=(a,b)=>a[0]<b[0]+b[2]&&b[0]<a[0]+a[2]&&a[1]<b[1]+b[3]&&b[1]<a[1]+a[3];
+  const imagenReal=recursos.imagen;
+  for(const conArte of [false,true]){
+   recursos.imagen=conArte?(k=>recursosArte[k]?{}:null):imagenReal;
+   // Lámina: cada zona cubre el árbol completo, mide al menos 44 × 44 y no pisa la de al lado.
+   for(const [w,h] of [[300,300],[340,180],[470,320],[700,240]]){
+    const L=bosque.disposicionLamina(w,h);
+    assert.equal(L.robles.length,3);
+    for(const r of L.robles){
+     assert.ok(r.zona[2]>=44&&r.zona[3]>=44,'zona '+r.k);
+     assert.ok(dentro(r.zona,[r.caja[0],r.caja[1]])&&dentro(r.zona,[r.caja[0]+r.caja[2],r.caja[1]+r.caja[3]]),'árbol completo '+r.k)
+    }
+    for(let i=0;i<2;i++)assert.ok(!cruzan(L.robles[i].zona,L.robles[i+1].zona),'zonas separadas '+w);
+    assert.ok(L.robles[0].h<L.robles[1].h&&L.robles[1].h<L.robles[2].h);
+    // El helecho se ve en la horqueta del veterano.
+    assert.ok(dentro(L.robles[2].caja,L.helecho),'helecho en el veterano '+w);
+    assert.equal(bosque.veterano().real,conArte)
+   }
+   // Jardín: cuatro zonas de 44 × 44 o más, cada una sobre su planta, sin pisarse y dentro del dibujo.
+   for(const [w,h] of [[320,300],[360,330],[470,240],[700,230]]){
+    const J=bosque.disposicionJardin(w,h);
+    assert.deepEqual(J.plantas.map(p=>p.k),PLANTAS);
+    for(const p of J.plantas){
+     assert.ok(p.zona[2]>=44&&p.zona[3]>=44,p.k);assert.ok(dentro(p.zona,p.punto),p.k);
+     assert.ok(p.zona[0]>=-1&&p.zona[1]>=-1&&p.zona[0]+p.zona[2]<=J.ancho+1&&p.zona[1]+p.zona[3]<=J.alto+1,'dentro del lienzo '+p.k+' '+w)
+    }
+    for(let i=0;i<4;i++)for(let j=i+1;j<4;j++)assert.ok(!cruzan(J.plantas[i].zona,J.plantas[j].zona),J.plantas[i].k+' y '+J.plantas[j].k+' '+w+'×'+h);
+    assert.ok(J.alto<=h+.5)
+   }
+  }
+  recursos.imagen=imagenReal`);
+});
+test('Si falta una pieza o falla su carga el microjuego usa el respaldo y el capítulo sigue',async()=>{
+ const env=mundo(390,844);
+ env.run(fixturaBosque+`globalThis.setTimeout=fn=>Promise.resolve().then(fn);
+  globalThis.Image=class{set src(v){setTimeout(()=>this.onerror?.(),0)}};
+  globalThis.avisos=[];const warnReal=console.warn;console.warn=m=>avisos.push(m);globalThis.restaurar=()=>{console.warn=warnReal};
+  alRoble()`);
+ await env.run(`Promise.all(bosque.pedidas.map(k=>recursos.cargar(k)))`);
+ env.run(`restaurar();
+  assert.ok(bosque.pedidas.length===4&&bosque.pedidas.every(k=>recursos.imagen(k)===null));
+  assert.equal(bosque.veterano().real,false,'sin el roble se usa el dibujo provisional');
+  assert.ok(avisos.length>=4);
+  assert.equal(bosque.elegir('robleVeterano'),'bien');for(const k of PLANTAS)bosque.hallar(k);
+  assert.ok(bosque.seguir());assert.equal(preguntas,1);
+  // Sin ninguna entrada en el registro (la rama sin el arte del PR 4) también se juega completo.
+  for(const k of [...PLANTAS,'robleJoven','robleAdulto','robleVeterano','detalleOrquideaMosca'])delete recursosArte[k];
+  completar();iniciar(R('robledal'));for(const [id] of fase().pasos)visita(id);sim(3);
+  assert.equal(bosque.modo,'aventura');assert.equal(bosque.elegir('robleVeterano'),'bien');
+  const J=bosque.disposicionJardin(360,320);assert.equal(J.plantas.length,4);
+  for(const k of PLANTAS)bosque.hallar(k);assert.ok(bosque.seguir());assert.equal(preguntas,2)`)
+});
+test('La insignia Guardián de los robles se otorga una sola vez y Vida libre no la regala',()=>{
+ mundo(390,844).run(fixturaBosque+`
+  const libres=datos.album.length;
+  for(let vez=0;vez<2;vez++){
+   alRoble();bosque.elegir('robleVeterano');for(const k of PLANTAS)bosque.hallar(k);bosque.seguir();completar();panel.open=false
+  }
+  assert.deepEqual(datos.insignias,['guardianRobles']);
+  datos.insignias=[];iniciar(indiceRuta('parque'),true);estado.x=14;estado.y=33;
+  inspeccion(objetos().find(o=>o.k==='robleVeterano'));assert.equal(bosque.modo,'libre');
+  for(const k of PLANTAS)bosque.hallar(k);assert.ok(bosque.completo());bosque.seguir();
+  assert.deepEqual(datos.insignias,[],'Vida libre no otorga la insignia')`)
+});
+test('Vida libre vuelve al roble veterano sin tocar la partida de Aventura y restaura posición y cámara',()=>{
+ const env=mundo(844,390);
+ env.run(fixturaBosque+`
+  alRoble();bosque.elegir('robleVeterano');bosque.hallar('helechoEpifito');guardar();panel.open=false;
+  const partidaAntes=JSON.stringify(datos.partida),album=datos.album.join(),hechas=datos.hechas.join();
+  iniciar(indiceRuta('parque'),true);estado.x=14;estado.y=33;estado.dir=-1;centrarCamara();
+  const pos={x:estado.x,y:estado.y,dir:estado.dir,cx:cam.x,cy:cam.y};
+  const v=objetos().find(o=>o.k==='robleVeterano');assert.deepEqual([v.base[2],v.base[3]],[12,30]);
+  inspeccion(v);
+  assert.equal(bosque.modo,'libre');assert.deepEqual(bosque.micro().hallados,[],'las marcas de Vida libre van aparte');
+  assert.equal(bosque.elegir('robleVeterano'),'','en Vida libre no hay lámina de robles');
+  bosque.hallar('musgoRama');bosque.hallar('musgoRama');bosque.hallar('bromeliaTanque');
+  assert.deepEqual(datos.jardinLibre,['musgoRama','bromeliaTanque']);
+  // Algo movió a la danta y la cámara mientras estaba abierta: al cerrar vuelve todo a su lugar.
+  estado.x=50;estado.y=70;cam.x+=300;bosque.cerrarLibre();
+  assert.deepEqual({x:estado.x,y:estado.y,dir:estado.dir,cx:cam.x,cy:cam.y},pos);assert.equal(bosque.modo,'');
+  assert.equal(JSON.stringify(datos.partida),partidaAntes);assert.equal(datos.album.join(),album);assert.equal(datos.hechas.join(),hechas);
+  assert.equal(datos.paseo.x,14);
+  // Al tocarlo otra vez se abre de nuevo, con las mismas marcas.
+  llegada(objetos().find(o=>o.k==='robleVeterano'));assert.equal(bosque.modo,'libre');assert.equal(bosque.micro().hallados.length,2);bosque.cerrarLibre();
+  // El capítulo de Aventura sigue con su propio avance.
+  iniciar(0,false,true);assert.deepEqual(estado.micro.hallados,['helechoEpifito']);
+  // El capítulo 2 conserva sus límites: la danta no llega al robledal y el veterano no abre el jardín.
+  iniciar(R('senderos'));const [x0]=limites();assert.ok(x0>12);
+  panel.open=false;const vs=vistasBosque;inspeccion(objetos().find(o=>o.k==='robleVeterano'));assert.equal(vistasBosque,vs)`);
+});
+test('Las imágenes del microjuego se piden al abrirlo, la lupa de la orquídea solo con su ficha, y se sueltan al terminar',()=>{
+ mundo(390,844).run(fixturaBosque+`
+  const bajo=[...bosqueEscondido.robles.map(r=>r[0]),...PLANTAS,bosqueEscondido.detalle];
+  for(const id of ['portada','despertar','robledal','senderos'])assert.ok(bajo.every(k=>!recursos.clavesDe(id).has(k)),'sin precarga en '+id);
+  assert.ok([...PLANTAS,bosqueEscondido.detalle].every(k=>!recursos.clavesDe('parque').has(k)),'el parque no precarga las epífitas');
+  assert.deepEqual(escenas.robledal.bajoDemanda,bajo);assert.deepEqual(escenas.parque.bajoDemanda,[...PLANTAS,bosqueEscondido.detalle]);
+  alRoble();
+  assert.deepEqual(bosque.pedidas,['robleJoven','robleAdulto','robleVeterano','helechoEpifito']);
+  assert.ok(bosque.pedidas.every(k=>recursos.retenida(k)));
+  recursos.preparar('robledal');assert.ok(bosque.pedidas.every(k=>recursos.retenida(k)),'recomponer la escena no suelta lo pedido');
+  bosque.elegir('robleVeterano');assert.ok(recursos.retenida('robleJoven'),'la lámina sigue a la vista con su mensaje');bosque.irAlJardin();
+  assert.deepEqual(bosque.pedidas,['robleVeterano',...PLANTAS]);assert.ok(!recursos.retenida('robleJoven'));
+  bosque.hallar('helechoEpifito');assert.ok(!bosque.pedidas.includes(bosqueEscondido.detalle));
+  bosque.hallar('orquideaEpifita');assert.ok(bosque.pedidas.includes(bosqueEscondido.detalle),'la lupa se pide al abrir su ficha');
+  bosque.volverAlJardin();assert.ok(!bosque.pedidas.includes(bosqueEscondido.detalle));
+  for(const k of PLANTAS)bosque.hallar(k);bosque.seguir();
+  assert.deepEqual(bosque.pedidas,[]);assert.ok(bajo.every(k=>!recursos.retenida(k)))`)
 });

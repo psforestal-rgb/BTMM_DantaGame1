@@ -82,12 +82,12 @@ export function validar({recursosArte,escenas,rutas,provisionales,atlas},carpeta
   datos[k]={bytes:transferido(ruta),memoria:d.ancho*d.alto*4};
   if(!e.capitulos){memoria.comun+=d.ancho*d.alto*4;peso.comun+=transferido(ruta)}
  }
- // Arte propio de cada escena: las entradas que nombran alguno de sus capítulos, las piezas de la escena y las claves
- // de sus capas. Cada recurso cuenta una sola vez aunque lo pidan dos capítulos de la misma escena.
+ // Arte propio de cada escena: las entradas que nombran alguno de sus capítulos, las piezas de la escena, las que pide
+ // bajo demanda (un microjuego) y las claves de sus capas. Cada recurso cuenta una sola vez aunque lo pidan dos capítulos de la misma escena.
  for(const [id,esc] of Object.entries(escenas)){
   const caps=new Set([id,...rutas.filter(r=>(r.escena||r.id)===id).map(r=>r.id)]),claves=new Set();
   for(const [k,e] of Object.entries(recursosArte))if(datos[k]&&e.capitulos?.some(c=>caps.has(c)))claves.add(k);
-  for(const k of esc.piezas||[])if(datos[k]&&recursosArte[k].capitulos)claves.add(k);
+  for(const k of [...(esc.piezas||[]),...(esc.bajoDemanda||[])])if(datos[k]&&recursosArte[k].capitulos)claves.add(k);
   for(const c of esc.capas||[])for(const k of [c.src,...(c.claves||[])])if(k&&datos[k]&&recursosArte[k].capitulos)claves.add(k);
   porEscena[id]=claves;
   peso[id]=[...claves].reduce((a,k)=>a+datos[k].bytes,0);memoria[id]=[...claves].reduce((a,k)=>a+datos[k].memoria,0)
@@ -204,6 +204,14 @@ test('El presupuesto sigue la sección 9: 800 KB para el parque, 500 KB por cap�
  assert.ok(r.errores.some(t=>t.includes('escena turbera pesa 520 KB y el límite es 500 KB')));
  r=con({d:e('d',['parque']),e:e('e',['senderos'])});
  assert.deepEqual(r.errores,[]);
+ // Lo que un microjuego pide bajo demanda cuenta en su escena: 520 KB en el robledal pasan de 500 KB.
+ const bajo=env.run('JSON.stringify(escenas.robledal.bajoDemanda)');
+ env.run(`escenas.robledal.bajoDemanda=['d','e']`);
+ r=con({d:e('d',[]),e:e('e',[])});
+ assert.ok(r.errores.some(t=>t.includes('escena robledal pesa 520 KB y el límite es 500 KB')),r.errores.join('; '));
+ env.run(`escenas.robledal.bajoDemanda=['d']`);
+ r=con({d:e('d',[]),e:e('e',[])});assert.equal(r.peso.robledal,260*1024);assert.deepEqual(r.errores,[]);
+ env.run(`escenas.robledal.bajoDemanda=${bajo}`);
  // Una entrada con capitulos:[] que ninguna escena pide no se descarga con ningún capítulo.
  env.run(`escenas.parque.piezas=[]`);
  r=con({b:e('b',[])});assert.equal(r.peso.parque,0)

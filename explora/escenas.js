@@ -23,6 +23,8 @@ const recursosArte={};
      paleta     seis colores de la escena provisional: cielo alto, cielo bajo y cuatro verdes del suelo
      colores    (opcional) tonos por plano de las capas provisionales: sombra, bosque, bruma, follaje, acento, lejos
      piezas     (opcional) claves del registro que la escena necesita aunque su entrada tenga capitulos:[]
+     bajoDemanda (opcional) claves que solo se piden al abrir una vista (un microjuego); no se precargan, pero cuentan
+                en el presupuesto de la escena
      capas      de atrás hacia adelante según z. z<100 detrás de los objetos y la danta, z>=200 delante.
    Cada capa tiene id, z y tipo (cielo, banda, textura, dispersos, zona o pantalla), y además src (clave de
    recursosArte), provisional (nombre de una capa dibujada por código en paisaje.js) o ambos: el recurso se usa
@@ -72,7 +74,9 @@ const escenas={
  despertar:{horizonte:.245,semilla:97,paleta:['#8acfdc','#fff6c7','#b4d983','#7ab875','#438766','#42866b'],
   capas:escenaProvisional({camino:{fase:0}})},
  robledal:{horizonte:.245,semilla:98,paleta:['#79bebb','#f9f1be','#a0c779','#5d9e75','#2a6c59','#306855'],
-  capas:escenaProvisional({marco:'robles',camino:{fase:1}})},
+  capas:escenaProvisional({marco:'robles',camino:{fase:1}}),
+  // El bosque escondido y El jardín del roble: los tres robles, las cuatro epífitas y la lupa de la orquídea.
+  bajoDemanda:[...bosqueEscondido.robles.map(r=>r[0]),...bosqueEscondido.plantas.map(p=>p[0]),bosqueEscondido.detalle]},
  turbera:{horizonte:.245,semilla:99,paleta:['#97c6d8','#ffedc5','#c0d185','#81ab80','#578271','#3e7963'],
   capas:escenaProvisional({camino:{fase:2},niebla:{opacidad:.22},
    extra:[{id:'charca',z:90,tipo:'zona',provisional:'charca',x:17,y:10,rx:.236,ry:.2}]})},
@@ -107,6 +111,8 @@ const escenas={
   // Mientras no estén registradas o si falla la carga, el bosque y el árbol de referencia usan oak1 y oak2, y el
   // quetzal su propia rama.
   piezas:['robleJoven','robleAdulto','robleVeterano','aguacatillo'],
+  // Al volver al roble veterano en Vida libre se abre El jardín del roble con sus cuatro epífitas.
+  bajoDemanda:[...bosqueEscondido.plantas.map(p=>p[0]),bosqueEscondido.detalle],
   interamericana:[2,8],limiteDanta:10.5,
   providencia:[88.4,92],
   // Los ambientes cambian de nombre en la pantalla sin pausa: hasta qué abscisa llega cada uno.

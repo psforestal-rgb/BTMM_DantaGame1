@@ -231,3 +231,41 @@ button.guia:hover,button.guia:active{transform:none;filter:none}
 @media(max-height:460px) and (orientation:portrait){.acciones{flex-direction:row}}
 #panel .archivo{display:flex;align-items:center;min-height:48px;border-radius:16px;background:var(--light);padding:.65rem .95rem;font-weight:600;text-decoration:none}
 #panel .archivo::after{content:'↗';margin-left:auto;padding-left:.8rem}
+
+/* El bosque escondido y El jardín del roble (capítulo 3). Zonas de toque de 44 × 44 píxeles CSS como mínimo. */
+#panel.amplio{width:min(96vw,760px)}
+.bosque{display:grid;gap:.6rem;align-items:start}
+.bosque .habla{display:flex;align-items:center;gap:.6rem}
+.bosque .habla .guia{height:clamp(72px,13vh,112px)}
+.bosque .globo{flex:1;margin:0!important;background:#fffbed;border:2.5px solid var(--ink);border-radius:18px;padding:.5rem .8rem;font-size:1.12rem;line-height:1.2}
+.bosque .lupa{width:84px;height:84px;border-radius:50%;border:3px solid var(--ink);flex:none;background:#cfe3d5;box-shadow:0 3px 0 var(--ink)}
+.bosque .lamina{position:relative;width:100%;border-radius:20px;overflow:hidden;background:#dfeee0;border:2.5px solid var(--ink)}
+.bosque .lamina canvas{display:block;max-width:100%}
+.bosque .zona{position:absolute;min-width:44px;min-height:44px;padding:0;background:transparent;border-radius:16px;box-shadow:none}
+.bosque .zona:hover,.bosque .zona:active{transform:none;filter:none}
+.bosque .zona.mira{outline:3px dashed #eaa449;outline-offset:-3px}
+.bosque .zona.bien{outline:4px solid #2f8f5b;outline-offset:-4px}
+.bosque .zona:focus-visible{outline:4px solid #ee8b39;outline-offset:-4px}
+.bosque .lado .titulo-guardas{margin:.2rem 0 .1rem}
+.cuaderno{display:grid;grid-template-columns:1fr 1fr;gap:.5rem;margin:.4rem 0 .6rem}
+.cuaderno button{flex-direction:column;gap:.15rem;background:var(--light);border-radius:17px;padding:.4rem .3rem;min-height:64px;font-size:1rem}
+.cuaderno button.visto{background:#b6e7ab}
+.cuaderno canvas{width:72px;height:50px}
+.cuaderno small{display:flex;align-items:center;gap:.25rem;font-size:.85rem;color:#245b51}
+.cuaderno small svg{width:16px;height:16px}
+.bosque .insignia{display:flex;align-items:center;gap:.7rem;background:#fff0bf;border-radius:16px;padding:.4rem .7rem}
+.bosque .insignia p{margin:0!important;font-weight:600}
+.ficha-planta .marco{position:relative;border-radius:20px;overflow:hidden;border:2.5px solid var(--ink)}
+.ficha-planta .marco canvas{display:block}
+.ficha-planta .marco .lupa{position:absolute;right:8px;top:8px}
+.lista.insignias{display:flex;gap:.6rem;flex-wrap:wrap;margin:.4rem 0 .9rem}
+.lista.insignias div{display:flex;align-items:center;gap:.5rem;background:#fff0bf;border-radius:16px;padding:.35rem .7rem;font-weight:600}
+@media(orientation:landscape) and (max-height:560px){
+ .bosque{grid-template-columns:minmax(0,1fr) minmax(0,1.4fr)}
+ .bosque .lamina{grid-column:2;grid-row:1/span 6}
+ .bosque.ficha-planta{grid-template-columns:minmax(0,1.2fr) minmax(0,1fr)}
+ .bosque.ficha-planta .marco{grid-column:1;grid-row:1/span 6}
+ .bosque .habla .guia{height:68px}
+ .cuaderno button{flex-direction:row;justify-content:flex-start;min-height:48px;padding:.25rem .5rem;gap:.4rem;text-align:left}
+ .cuaderno small{font-size:0;margin-left:auto}
+}
