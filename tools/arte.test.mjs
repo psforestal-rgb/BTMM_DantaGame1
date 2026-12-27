@@ -213,13 +213,40 @@ test('Las tres visitas comparten las poses de marcha, reposo, foto y mano extend
   assert.ok(statSync(join(dir,e.src)).size<=3*KB,k);
  }
 });
-test('El parque con las visitas, el jardín y la lupa cabe en 800 KB antes de integrar la escena',()=>{
+const piezasProvidencia=['estacionamientoParque','vehiculoFrente1','vehiculoEspalda1',
+ 'vehiculoFrente2','vehiculoEspalda2','vehiculoFrente3','vehiculoEspalda3'];
+test('El estacionamiento y las dos vistas de cada carro conservan su ancla y se cargan una sola vez',async()=>{
+ const {ctx,run}=cargar(),rec=run('recursos'),pedidos=[];
+ ctx.Image=class{set src(url){pedidos.push(url);this.onload()}};
+ for(const k of piezasProvidencia){
+  const e=rec.entrada(k),parqueo=k==='estacionamientoParque';
+  assert.ok(e,k);
+  assert.deepEqual([e.ancho,e.alto,...e.ancla],parqueo?[768,384,.5,.5]:[256,224,.5,1],k);
+  assert.equal(rec.clavesDe('portada').has(k),false,k);
+  assert.ok(!e.fotogramas,k);
+  const b=readFileSync(join(dir,e.src));
+  assert.ok(b.length<=(parqueo?30:9)*KB,k);
+  const tipo=b.toString('ascii',12,16);
+  assert.ok((tipo==='VP8X' && b[20]&0x10) || (tipo==='VP8L' && b[24]&0x10),k);
+  const [a,c]=await Promise.all([rec.cargar(k),rec.cargar(k)]);
+  assert.ok(a,k);assert.equal(a,c,k);
+  const trazos=[],g={drawImage(...args){trazos.push(args)}},h=parqueo?84:35;
+  for(const reducir of [true,false])assert.ok(rec.dibujar(g,k,h,2,reducir),k);
+  const w=h*e.ancho/e.alto;
+  const esperado=[a,0,0,e.ancho,e.alto,-w/2,parqueo?-h/2:-h,w,h];
+  assert.deepEqual(trazos,[esperado,esperado],k)
+ }
+ assert.equal(pedidos.length,piezasProvidencia.length);
+ assert.equal(new Set(pedidos).size,piezasProvidencia.length);
+});
+test('El parque con las visitas, el estacionamiento, los carros y el jardín cabe en 800 KB antes de integrar la escena',()=>{
  const rec=cargar().run('recursos');
  // Esta rama de arte también se prueba sin el recorrido. Al combinarla con
  // la rama de código, incluimos las piezas adicionales de la escena una sola vez.
  const piezas=new Set(['robleJoven','robleAdulto','robleVeterano','aguacatillo',
   'pastoParque','senderoTierra','lastreProvidencia','interamericanaTramo',
   'visitanteCamara','visitanteComida','visitanteSaluda','iconoFoto','comidaVisitante',
+  ...piezasProvidencia,
   ...Object.keys(rec.entrada('robleVeterano').epifitas),'detalleOrquideaMosca']);
  for(const k of rec.clavesDe('parque'))if(rec.entrada(k).capitulos)piezas.add(k);
  const archivos=new Set([...piezas].map(k=>rec.entrada(k).src));

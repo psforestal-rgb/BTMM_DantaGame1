@@ -21,6 +21,10 @@ function hojaVisitante(src){
   fotogramas:{n:8,columnas:4,fps:8,bucle:true,reposo:4,
    estados:{camina:[0,3],reposo:[4],foto:[5],ofrece:[6],retrocede:[0,3]}}}
 }
+// El punto entre las llantas apoya ambas vistas en la sombra que pone el motor.
+function vistaVehiculo(src){
+ return {src,ancho:256,alto:224,ancla:[.5,1],version:1,capitulos:[]}
+}
 const recursosArte={
  // La libreta puede solicitarla con recursos.cargar al mostrar el premio.
  // Sin precarga por capítulo mientras la recompensa esté en revisión.
@@ -46,6 +50,16 @@ const recursosArte={
   ancho:256,alto:256,version:1,capitulos:[]},
  interamericanaTramo:{src:'arte/parque/interamericana-tramo.webp',
   ancho:1024,alto:128,version:1,capitulos:[]},
+ // El estacionamiento queda vacío para que el motor coloque los tres vehículos del atlas.
+ estacionamientoParque:{src:'arte/parque/estacionamiento-parque.webp',
+  ancho:768,alto:384,ancla:[.5,.5],version:1,capitulos:[]},
+ // Camino a Providencia. El orden de los colores coincide con el dibujo provisional.
+ vehiculoFrente1:vistaVehiculo('arte/parque/vehiculo-frente-1.webp'),
+ vehiculoEspalda1:vistaVehiculo('arte/parque/vehiculo-espalda-1.webp'),
+ vehiculoFrente2:vistaVehiculo('arte/parque/vehiculo-frente-2.webp'),
+ vehiculoEspalda2:vistaVehiculo('arte/parque/vehiculo-espalda-2.webp'),
+ vehiculoFrente3:vistaVehiculo('arte/parque/vehiculo-frente-3.webp'),
+ vehiculoEspalda3:vistaVehiculo('arte/parque/vehiculo-espalda-3.webp'),
  // El motor refleja las figuras, proyecta la sombra y agrega la comida sobre la mano vacía.
  visitanteCamara:hojaVisitante('arte/parque/visitante-camara.webp'),
  visitanteComida:hojaVisitante('arte/parque/visitante-comida.webp'),

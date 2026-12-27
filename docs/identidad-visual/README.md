@@ -85,10 +85,11 @@ El límite acordado es **800 KB** de arte propio del parque. Como en las pruebas
 | Árboles y cuatro texturas | 288 802 | 282,03 | 517,97 |
 | Con las tres visitas, la cámara y el pan | 422 594 | 412,69 | 387,31 |
 | Con el jardín y la lupa bajo demanda | 482 304 | 471,00 | 329,00 |
+| Con el estacionamiento y las seis vistas de vehículos | 552 734 | 539,78 | 260,22 |
 
-El total incluye cada archivo una sola vez. El jardín y la lupa suman 59 710 bytes. Las 18 imágenes del parque ocupan 10,57 MiB en RGBA. El robledal usa **225 874 bytes, 220,58 de 500 KB**. Las insignias pertenecen a la interfaz común y se piden al mostrarlas.
+El total incluye cada archivo una sola vez. El jardín y la lupa suman 59 710 bytes. Las 25 imágenes del parque ocupan 13,01 MiB en RGBA. El robledal usa **225 874 bytes, 220,58 de 500 KB**. Las insignias pertenecen a la interfaz común y se piden al mostrarlas.
 
-Quedan 30 KB previstos para el estacionamiento, 54 KB para las seis vistas de vehículos y 185 KB para los cuatro planos de fondo. Si todos llegan a su máximo, el parque ocuparía 740 KB y quedarían 60 KB libres. Se conserva la resolución original de los tres robles y del aguacatillo.
+Quedan 185 KB previstos para los cuatro planos de fondo. Si se usan completos, el parque ocuparía 724,78 KB y quedarían 75,22 KB libres. Se conserva la resolución original de los tres robles y del aguacatillo.
 
 ### Integración con Vida libre y Los senderos
 
@@ -100,6 +101,40 @@ La lámina original combina esta rama con el [PR de código n.º 5 en `8007b04`]
 4. Componer el terreno en las teselas estáticas y reutilizarlo en el mapa de pausa. El suelo carece de animación y sonido. Agrega cero poses y conserva el apoyo de la danta, la marcha y el ajuste de movimiento reducido.
 
 Se revisaron los bordes de los WebP tras decodificarlos y se simularon desplazamientos, giro de pantalla y consulta del mapa en Canvas con 320 × 568, 360 × 800 y 390 × 844 píxeles CSS y sus orientaciones horizontales. Al girar se mantuvieron la posición y el sentido de marcha, sin volver a solicitar las cuatro texturas. Queda por comprobar la fluidez en Android físico.
+
+## Estacionamiento y camino a Providencia
+
+Al acercarse un carro se ven los ojos y la sonrisa. Al alejarse se ven las luces rojas, el vidrio trasero y el limpiaparabrisas. Cada par conserva el color y la silueta del vehículo. La parrilla del techo distingue al azul. El jugador puede reconocer el sentido de marcha sin leer y sin depender solo del color.
+
+<a href="muestras/estacionamiento-y-vehiculos.webp"><img src="muestras/estacionamiento-y-vehiculos.webp" width="432" alt="La danta espera junto al estacionamiento de lastre. Un carro amarillo baja por el camino a Providencia. Debajo se comparan los frentes y las partes traseras de los tres carros."></a>
+
+La lámina combina una vista del motor en Canvas con una guía para comparar las seis ilustraciones. Las flechas y los textos de la guía forman parte de la lámina.
+
+| Pieza | Clave | Dimensiones en píxeles | Ancla | Bytes | Máximo en KB |
+| --- | --- | ---: | --- | ---: | ---: |
+| [Estacionamiento de lastre](../../explora/arte/parque/estacionamiento-parque.webp) | `estacionamientoParque` | 768 × 384 | Centro | 25 146 | 30 |
+| [Amarillo de frente](../../explora/arte/parque/vehiculo-frente-1.webp) | `vehiculoFrente1` | 256 × 224 | Entre llantas | 7 756 | 9 |
+| [Amarillo de espaldas](../../explora/arte/parque/vehiculo-espalda-1.webp) | `vehiculoEspalda1` | 256 × 224 | Entre llantas | 7 848 | 9 |
+| [Coral de frente](../../explora/arte/parque/vehiculo-frente-2.webp) | `vehiculoFrente2` | 256 × 224 | Entre llantas | 6 974 | 9 |
+| [Coral de espaldas](../../explora/arte/parque/vehiculo-espalda-2.webp) | `vehiculoEspalda2` | 256 × 224 | Entre llantas | 7 458 | 9 |
+| [Azul de frente](../../explora/arte/parque/vehiculo-frente-3.webp) | `vehiculoFrente3` | 256 × 224 | Entre llantas | 7 652 | 9 |
+| [Azul de espaldas](../../explora/arte/parque/vehiculo-espalda-3.webp) | `vehiculoEspalda3` | 256 × 224 | Entre llantas | 7 596 | 9 |
+
+Las siete piezas transparentes suman **70 430 bytes, 68,78 de 84 KB**, y ocupan 2,44 MiB decodificadas en RGBA. El registro las deja fuera de la portada. El [parche de integración para el PR 5](estacionamiento-y-vehiculos.patch) activa las siete claves en `escenas.parque.piezas` para ambos modos y añade dos pruebas. El parche se probó en copias temporales. Su aplicación en la rama de código queda pendiente.
+
+- **En el puesto.** El lastre tiene cinco espacios vacíos. El motor superpone tres vehículos del atlas y deja dos espacios libres. Al girar el teléfono cambia la proporción del rectángulo del mundo. Por eso se centra el dibujo de 168 × 84 unidades S en ese rectángulo y se colocan los vehículos respecto del dibujo. Los centros entre llantas quedan al 30 % y al 70 % del ancho en la fila del 44 % y al 50 % en la del 84 %. La altura de cada vehículo es el 29 % del alto del estacionamiento. El acceso de la derecha reutiliza el lastre del camino. Todo queda en las teselas estáticas que utiliza también el mapa de pausa.
+- **En el camino.** El motor elige el frente cuando el carro baja hacia la cámara y la espalda cuando sube hacia la Interamericana. Dibuja su propia sombra. Se conservan los intervalos de 25 a 40 segundos, la velocidad y las reglas de circulación. La Ruta 2 sigue igual. Se mantienen los dibujos provisionales si falta el estacionamiento o una vista de un carro.
+- **En pantalla chica.** Se simuló la escena en Canvas con las imágenes reales en Vida libre a 390 × 844 y en Los senderos a 320 × 568, además de las dos orientaciones horizontales. Al girar y abrir el mapa se conservaron los recursos. Al repetir la misma vista se reutilizaron las teselas. Falta verificar en un Android físico la fluidez y comprobar con niños si reconocen el sentido de marcha a primera vista.
+
+Para reproducir la integración, combinar esta rama de arte con el [PR 5 en `a7587d3`](https://github.com/psforestal-rgb/BTMM_DantaGame1/commit/a7587d39d9645b8e83c79678b727a19ff4d274b1) en una copia temporal. Si la rama de código todavía no tiene activadas las piezas, ejecutar en esa copia lo siguiente.
+
+```sh
+git apply --check docs/identidad-visual/estacionamiento-y-vehiculos.patch
+git apply docs/identidad-visual/estacionamiento-y-vehiculos.patch
+npm test
+```
+
+Pasaron 81 pruebas en la rama de arte, 85 con la base de desarrollo `18812d4`, 109 con el PR 5 antes de aplicar el parche y 111 después de aplicarlo. En una copia del PR 5 con el parche y sin los archivos de arte pasaron 96 pruebas.
 
 ## Guardián de los robles y visitantes
 
@@ -122,9 +157,9 @@ La insignia lleva una bellota, hojas y montañas con el borde cosido de la colec
 
 ### Cómo probar la integración
 
-La rama de arte registra las piezas con `capitulos: []`. El [PR 5 en `a7587d3`](https://github.com/psforestal-rgb/BTMM_DantaGame1/commit/a7587d39d9645b8e83c79678b727a19ff4d274b1) ya activa los recursos de visitas y solicita el premio al abrirlo. El [parche de visitas e insignia](visitas-e-insignia.patch) se conserva como referencia histórica. La comprobación actual consiste en reunir ambas ramas en una copia temporal y ejecutar `npm test`, sin aplicar parches.
+La rama de arte registra las piezas con `capitulos: []`. El [PR 5 en `a7587d3`](https://github.com/psforestal-rgb/BTMM_DantaGame1/commit/a7587d39d9645b8e83c79678b727a19ff4d274b1) ya activa los recursos de visitas y solicita el premio al abrirlo. El [parche de visitas e insignia](visitas-e-insignia.patch) se conserva como referencia histórica. Para revisar solo las visitas y la insignia basta con reunir ambas ramas en una copia temporal y ejecutar `npm test`.
 
-Pasaron las 108 pruebas de la copia conjunta, las 80 de esta rama y las 84 con la base de desarrollo `18812d4`. No se añaden dependencias, descargas en la portada, destellos, sonidos ni poses de la danta. Los visitantes comparten sus hojas entre las instancias del parque.
+Los visitantes comparten sus hojas entre las instancias del parque. No se añaden dependencias, descargas en la portada, destellos, sonidos ni poses de la danta.
 
 En una simulación de Canvas con los WebP reales se revisaron las 24 celdas, el premio, el álbum, el movimiento reducido y el giro entre 390 × 844 y 844 × 390. La pregunta se dibujó a seis anchos entre 280 y 740 píxeles CSS. A 320, el helecho mide 27,7 píxeles de alto y se puede seleccionar el árbol completo. Falta comprobar la lectura con niños, los controles táctiles, el audio y la fluidez en Android físico.
 
