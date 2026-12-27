@@ -87,10 +87,11 @@ El límite acordado es **800 KB** de arte propio del parque. Como en las pruebas
 | Con el jardín y la lupa bajo demanda | 482 304 | 471,00 | 329,00 |
 | Con el estacionamiento y las seis vistas de vehículos | 552 734 | 539,78 | 260,22 |
 | Con el cielo y la cordillera lejana | 653 274 | 637,96 | 162,04 |
+| **Con los cerros y la arboleda** | **738 686** | **721,37** | **78,63** |
 
-El total incluye cada archivo una sola vez. El jardín y la lupa suman 59 710 bytes. Las 27 imágenes del parque ocupan **20,01 de 32 MiB** en RGBA. El robledal usa **225 874 bytes, 220,58 de 500 KB**. Las insignias pertenecen a la interfaz común y se piden al mostrarlas.
+El total incluye cada archivo una sola vez. El jardín y la lupa suman 59 710 bytes. Las 29 imágenes del parque ocupan **25,01 de 32 MiB** en RGBA. El robledal usa **225 874 bytes, 220,58 de 500 KB**. Las insignias pertenecen a la interfaz común y se piden al mostrarlas.
 
-De los 185 KB previstos para los cuatro fondos se han usado 98,18 KB. Reservamos 50 KB para los cerros intermedios y 35 KB para la arboleda. Con esos dos tamaños estimados el parque ocuparía 722,96 KB y quedarían 77,04 KB libres. Se conserva la resolución original de los tres robles y del aguacatillo.
+Los [cuatro fondos del parque](#cerros-y-dosel-de-robles) ocupan 181,59 de 185 KB. Se conserva la resolución original de los tres robles y del aguacatillo. El puesto de guardaparques pertenece al arte común.
 
 ### Integración con Vida libre y Los senderos
 
@@ -103,7 +104,49 @@ La lámina original combina esta rama con el [PR de código n.º 5 en `8007b04`]
 
 Se revisaron los bordes de los WebP tras decodificarlos y se simularon desplazamientos, giro de pantalla y consulta del mapa en Canvas con 320 × 568, 360 × 800 y 390 × 844 píxeles CSS y sus orientaciones horizontales. Al girar se mantuvieron la posición y el sentido de marcha, sin volver a solicitar las cuatro texturas. Queda por comprobar la fluidez en Android físico.
 
+## Cerros y dosel de robles
+
+[![Vista panorámica de las cumbres azules, las laderas verdes, la neblina de los valles y las copas de los robles al amanecer.](muestras/panorama-del-parque.webp)](muestras/panorama-del-parque.webp)
+
+Los cerros verdes dejan una abertura entre laderas para ver la neblina al pie de la cordillera. En el dosel, las ramas torcidas y las copas desiguales ayudan a reconocer los robles del recorrido. Cuando la danta camina, las copas se desplazan el doble que los cerros. El cielo y el sol quedan fijos.
+
+<a href="muestras/cerros-y-robles.webp"><img src="muestras/cerros-y-robles.webp" width="432" alt="Arriba, los cuatro planos ampliados. Abajo, el cielo, los cerros y el dosel a escala de juego junto al puesto de guardaparques."></a>
+
+El panorama y la vista superior amplían las piezas para apreciar los detalles. La vista inferior muestra el lienzo de Vida libre en una simulación de Canvas con los WebP reales y sin controles táctiles. Las dos muestras quedan fuera del juego. Los senderos y Vida libre componen el paisaje a partir de los mismos cuatro archivos.
+
+| Plano | Clave | Píxeles | Bytes | KB | RGBA |
+| --- | --- | ---: | ---: | ---: | ---: |
+| [Cielo](../../explora/arte/parque/cielo-parque.webp) | `cieloParque` | 1024 × 768 | 34 396 | 33,59 | 3 MiB |
+| [Cordillera](../../explora/arte/parque/lejania-parque.webp) | `lejaniaParque` | 2048 × 512 | 66 144 | 64,59 | 4 MiB |
+| [Cerros intermedios](../../explora/arte/parque/cerros-parque.webp) | `cerrosParque` | 2048 × 384 | 50 098 | 48,92 | 3 MiB |
+| [Dosel de robles](../../explora/arte/parque/arboleda-parque.webp) | `arboledaParque` | 2048 × 256 | 35 314 | 34,49 | 2 MiB |
+| **Cuatro planos** | | | **185 952** | **181,59** | **12 MiB** |
+
+### Ajuste del horizonte
+
+El [registro de arte](../../explora/escenas.js) aporta las claves, las filas de referencia y el foco. El [PR de integración en `41b21aa`](https://github.com/psforestal-rgb/BTMM_DantaGame1/commit/41b21aaa71b128e45e0b7825f123ea3a58a00923) ya los lee en `escenas.parque`. Los fondos se solicitan por capa, con `anticipar: false`. La portada y El despertar quedan libres de estas descargas. Cada fondo conserva su dibujo provisional si la carga falla.
+
+| Capa | Orden | Profundidad | Fila de referencia | Alto | Mínimo en S | Desplazamiento vertical |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Cielo | 0 | 0 | Foco `[0.5, 1]` | Cubrir | — | — |
+| Lejanía | 30 | 0,3 | 226 | 0,25 | 90 | 0 |
+| Cerros | 40 | 0,3 | **164** | 0,12 | 66 | 0 |
+| Arboleda | 50 | 0,6 | **240** | 0,04 | 56 | 0,056 |
+
+- **Cerros.** Se compararon las filas 256, 190, 144 y 116. Con 256, los cerros cubrían las cumbres azules en parte del recorrido horizontal. La fila 164, entre las dos opciones centrales, permite distinguir la cordillera sin perder la ladera intermedia detrás de las copas. El motor alinea esa fila con el horizonte del 24,5 %. Desde la fila 184 hasta la base, todos los píxeles son opacos. La última fila conserva un solo color, `#195F59`, para que `extender: true` alcance el terreno sin rayas.
+- **Arboleda.** La última fila con dibujo es la 239. La fila 240 sitúa el pie de los árboles detrás del terreno. Los extremos transparentes forman un claro entre grupos al repetir la banda. Se conservan el sol, las nubes y la bruma del motor, así como la cámara, la marcha y los límites de la danta. Las dos bandas son estáticas y silenciosas.
+
+### Verificación con los cuatro archivos
+
+Pasaron 85 pruebas en la rama de arte, 89 con desarrollo en `18812d4` y 119 al reunir temporalmente el arte y el PR 5 en `41b21aa`. La combinación funciona directamente. El motor alinea los extremos de las bandas con píxeles enteros. El parche de la entrega anterior queda como referencia histórica. El validador calcula **791,12 de 900 KB** de carga inicial.
+
+En Canvas se examinaron las uniones de las dos franjas nuevas con 33 alturas y cinco densidades por franja. El alfa mínimo de las zonas opacas muestreadas en los cerros y su extensión fue 255 de 255. Las dos columnas del claro de la arboleda conservaron alfa cero. Se probaron 320 × 568, 390 × 844, 393 × 873 y 936 × 1363 en ambas orientaciones, el mapa de pausa, la noche, el movimiento reducido y fallos de carga por separado y en conjunto.
+
+Cada fondo se solicitó una sola vez por recorrido, incluido el giro de pantalla. En 56 posiciones comprobadas se reutilizaron las teselas al repintar con cámara fija. Los máximos observados fueron 11,60 MiB visibles y 21,92 MiB en total con la reserva. Son mediciones del contador de teselas de la simulación. Queda por medir la fluidez y la memoria del dispositivo en Android físico.
+
 ## Cielo y cordillera de Talamanca
+
+Esta sección registra el primer ensayo con dos planos, anterior a los [cuatro fondos terminados](#cerros-y-dosel-de-robles). Los pesos y las pruebas de ese ensayo se mantienen para comparar ambas etapas.
 
 <a href="muestras/cielo-y-cordillera.webp"><img src="muestras/cielo-y-cordillera.webp" width="432" alt="Al amanecer, la luz ámbar alcanza las cumbres y deja neblina en los valles. Abajo se ve la danta junto al puesto y el mismo horizonte en Vida libre."></a>
 
@@ -130,7 +173,7 @@ La fila **226** se alinea al 24,5 % de la altura de referencia. Deja espacio par
 
 Al dibujar dos copias contiguas con `drawImage` se filtraba el cielo donde los extremos caían entre píxeles. En una prueba de Canvas con la banda real a escala 0,255 y 33 desplazamientos fraccionarios, el alfa mínimo de la zona opaca en la unión fue 192 de 255. Con un relleno `repeat-x` en una sola pasada fue 255 de 255. El [parche para el PR 5](bandas-repetidas.patch) conserva el recorte de las hojas de animación, comprueba el horizonte y aísla las referencias reales en la prueba que sustituye el registro por archivos ficticios. El validador del juego sigue comprobando los archivos reales.
 
-La propuesta se verificó contra [el código de integración en `be9b9b8`](https://github.com/psforestal-rgb/BTMM_DantaGame1/commit/be9b9b8cd01db932a56efe8acbebe217e337f42c). El parche se incluye como documento. La conexión de las dos capas se ensayó únicamente en una copia local. Antes de aplicar el parche en una revisión posterior, comprobar si ya se corrigieron las uniones y la prueba de presupuesto.
+La propuesta se verificó contra [el código de integración en `be9b9b8`](https://github.com/psforestal-rgb/BTMM_DantaGame1/commit/be9b9b8cd01db932a56efe8acbebe217e337f42c). La conexión de las dos capas se ensayó en una copia local. La revisión `41b21aa` ya resuelve las uniones y la prueba de presupuesto. No volver a aplicar el parche.
 
 | Entorno de prueba | Pruebas aprobadas |
 | --- | ---: |

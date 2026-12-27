@@ -276,28 +276,53 @@ test('El estacionamiento y las dos vistas de cada carro conservan su ancla y se 
  assert.equal(pedidos.length,piezasProvidencia.length);
  assert.equal(new Set(pedidos).size,piezasProvidencia.length);
 });
-const fondosParque=['cieloParque','lejaniaParque'];
-test('El cielo opaco y la cordillera transparente conservan el encuadre y se piden una sola vez',async()=>{
+const planosParque={
+ cieloParque:{ancho:1024,alto:768},
+ lejaniaParque:{ancho:2048,alto:512,fila:226},
+ cerrosParque:{ancho:2048,alto:384,fila:164},
+ arboledaParque:{ancho:2048,alto:256,fila:240}
+};
+const fondosParque=Object.keys(planosParque);
+test('El cielo y las tres bandas del parque conservan su encuadre y se piden una sola vez',async()=>{
  const {ctx,run}=cargar(),rec=run('recursos'),pedidos=[];
  ctx.Image=class{set src(url){pedidos.push(url);this.onload()}};
  for(const k of fondosParque){
-  const e=rec.entrada(k),cielo=k==='cieloParque';
+  const e=rec.entrada(k),{ancho,alto,fila}=planosParque[k],cielo=k==='cieloParque';
   assert.ok(e,k);
   assert.deepEqual([...e.capitulos],[]);
   assert.ok(!e.fotogramas);
-  for(const id of ['portada','despertar','robledal'])assert.ok(!rec.clavesDe(id).has(k),id);
+  for(const id of run('Object.keys(escenas)'))if(id!=='parque')assert.ok(!rec.clavesDe(id).has(k),id);
   const ruta=join(dir,e.src),b=readFileSync(ruta),tipo=b.toString('ascii',12,16);
-  assert.deepEqual(dimensiones(ruta),{formato:'webp',ancho:cielo?1024:2048,alto:cielo?768:512});
+  assert.deepEqual(dimensiones(ruta),{formato:'webp',ancho,alto});
   const alfa=(tipo==='VP8X' && !!(b[20]&0x10)) || (tipo==='VP8L' && !!(b[24]&0x10));
   assert.equal(alfa,!cielo,k);
-  assert.ok(b.length<=(cielo?35:65)*KB,k);
   if(cielo)assert.deepEqual([...e.foco],[.5,1]);
-  else assert.equal(e.lineaHorizonte,226);
+  else assert.equal(e.lineaHorizonte,fila,k);
   const [a,bis]=await Promise.all([rec.cargar(k),rec.cargar(k)]);
   assert.ok(a,k);assert.equal(a,bis,k);
   assert.equal(await rec.cargar(k),a,k);
   assert.equal(pedidos.filter(url=>url===e.src+'?v='+e.version).length,1,k);
  }
+ assert.equal(new Set(pedidos).size,4)
+});
+test('Los cuatro panoramas comparten 185 KB y ocupan 12 MiB en RGBA',()=>{
+ const {run}=cargar(),rec=run('recursos'),capas=run('escenas.parque?.capas');
+ let peso=0,memoria=0;
+ for(const k of fondosParque){
+  const e=rec.entrada(k);
+  peso+=statSync(join(dir,e.src)).size;
+  memoria+=e.ancho*e.alto*4;
+  // La escena compartida por Senderos y Vida libre llega con la rama de integración.
+  if(capas){
+   const usos=capas.filter(c=>c.src===k);
+   assert.equal(usos.length,1,k);
+   assert.ok(rec.clavesDe('parque').has(k),k);
+   assert.ok(!rec.clavesDe('parque',true).has(k),k);
+   assert.equal(usos[0].lineaHorizonte,e.lineaHorizonte,k)
+  }
+ }
+ assert.ok(peso<=185*KB,`Los panoramas ocupan ${peso} bytes de ${185*KB}`);
+ assert.equal(memoria,12*MB)
 });
 test('El parque con los fondos, las visitas, el estacionamiento, los carros y el jardín cabe en 800 KB',()=>{
  const rec=cargar().run('recursos');

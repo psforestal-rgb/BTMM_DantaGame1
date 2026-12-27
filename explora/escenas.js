@@ -45,11 +45,17 @@ const recursosArte={
  casaPoblado:{src:'arte/comun/casa-poblado.webp',
   ancho:360,alto:246,ancla:[.5,1],version:1,capitulos:[]},
  // La escena parque pide estos planos por separado. El sol lo dibuja el motor.
- // Al configurar las capas, usar el foco del cielo y la fila de la cordillera.
+ // El foco y las filas de horizonte están medidos en las imágenes exportadas.
  cieloParque:{src:'arte/parque/cielo-parque.webp',
   ancho:1024,alto:768,foco:[.5,1],version:1,capitulos:[]},
  lejaniaParque:{src:'arte/parque/lejania-parque.webp',
   ancho:2048,alto:512,lineaHorizonte:226,version:1,capitulos:[]},
+ // El valle deja ver las cumbres del fondo. La última fila opaca llega hasta el suelo.
+ cerrosParque:{src:'arte/parque/cerros-parque.webp',
+  ancho:2048,alto:384,lineaHorizonte:164,version:1,capitulos:[]},
+ // Las copas se desplazan con la arboleda y la base queda tras el borde del terreno.
+ arboledaParque:{src:'arte/parque/arboleda-parque.webp',
+  ancho:2048,alto:256,lineaHorizonte:240,version:1,capitulos:[]},
  // Terreno compartido por Vida libre y Los senderos. La escena parque pide
  // las cuatro piezas juntas. El tramo de asfalto se repite solo a lo ancho.
  pastoParque:{src:'arte/parque/pasto-parque.webp',
