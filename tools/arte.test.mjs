@@ -161,6 +161,31 @@ test('Los tres robles conservan su apoyo, escala y transparencia sin precarga ge
   assert.equal(run(`recursos.clavesDe('portada').has('${clave}')`),false,clave);
  }
 });
+test('El aguacatillo conserva la raíz y el apoyo del quetzal al cambiar de escala',async()=>{
+ const {ctx,run}=cargar(),rec=run('recursos'),k='aguacatillo',e=rec.entrada(k);
+ assert.ok(e);
+ assert.equal(rec.clavesDe('portada').has(k),false);
+ assert.deepEqual([...e.ancla],[.29,1]);
+ assert.deepEqual([...e.apoyoQuetzal],[338,298]);
+ const b=readFileSync(join(dir,e.src)),tipo=b.toString('ascii',12,16);
+ assert.ok((tipo==='VP8X' && b[20]&0x10) || (tipo==='VP8L' && b[24]&0x10),'Fondo transparente');
+ ctx.Image=class{set src(url){this.onload()}};
+ await rec.cargar(k);
+ const [ax,ay]=e.apoyoQuetzal;
+ for(const alto of [80,160,320]){
+  let dibujos=0;
+  const g={drawImage(img,sx,sy,w,h,x,y,dw,dh){
+   dibujos++;
+   assert.deepEqual([sx,sy,w,h],[0,0,480,480]);
+   assert.deepEqual([dw,dh],[alto,alto]);
+   // A 160 S, el agarre queda a 66,27 S a la derecha y 60,67 S sobre las raíces.
+   assert.ok(Math.abs(x+ax*dw/w-198.8*alto/480)<1e-6);
+   assert.ok(Math.abs(y+ay*dh/h+182*alto/480)<1e-6);
+  }};
+  assert.equal(rec.dibujar(g,k,alto,0,true),true);
+  assert.equal(dibujos,1);
+ }
+});
 test('La danta y las guardaparques no se pueden reemplazar ni desde el registro',()=>{
  const env=cargar();
  env.run(`recursosArte.danta={src:'arte/comun/x.webp',ancho:4,alto:4};recursosArte.gp_2_rubia={src:'arte/comun/x.webp',ancho:4,alto:4}`);

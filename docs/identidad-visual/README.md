@@ -84,6 +84,24 @@ Por ahora las entradas tienen `capitulos: []` y ninguna capa las solicita. Al co
 
 **Revisión visual.** Se compararon las siluetas con la danta original en dos composiciones independientes de Canvas de 390 × 844 y 844 × 390 píxeles. Se comprobó el apoyo con y sin reflejo horizontal. Tras integrar el capítulo, queda revisar el encuadre con la palanca en ambos lados, la zona táctil, las oclusiones al caminar y la fluidez en un Android físico.
 
+## El aguacatillo y el quetzal
+
+<a href="muestras/aguacatillo-quetzal.webp"><img src="muestras/aguacatillo-quetzal.webp" width="320" alt="En el claro del robledal la danta encuentra al quetzal posado junto a dos frutos verdes. La guardaparque invita a observar desde el cuaderno."></a>
+
+En el capítulo 3, la guardaparque pregunta «¿Ves los dos frutos junto al quetzal?». Al descubrirlos, el niño aprende que el árbol alimenta al ave y que esta puede llevar la semilla a otro lugar. El acercamiento de la muestra sirve para ver los frutos. Con **Reducir el movimiento**, se puede dar la misma pista con la imagen fija. El retrato pertenece al diálogo. El claro está libre de visitantes.
+
+**Para integrar en los dos modos**
+
+1. Usar el [aguacatillo transparente](../../explora/arte/comun/aguacatillo.webp) del [registro](../../explora/escenas.js). El [fondo del robledal](fondos/robledal.webp) y la [composición](muestras/aguacatillo-quetzal.webp) son referencias para la paleta C y el encuadre. Mantener el paisaje por capas en el juego.
+2. Conservar el punto de interacción del quetzal. En el WebP de 480 × 480, la raíz está en `ancla: [0.29, 1]` como fracción del tamaño y el centro entre los pies en `apoyoQuetzal: [338, 298]` en píxeles de origen. A partir de la raíz, sumar `(338 / 480 - 0.29) * alto` en X y `(298 / 480 - 1) * alto` en Y. Invertir el desplazamiento horizontal al reflejar el conjunto. Para colocar el árbol debajo del ave, restar esos mismos desplazamientos al punto de agarre.
+3. En la muestra, el árbol mide `160 * S` y la altura que recibe el dibujo del ave equivale a `38 * 1.94 * S`. Así queda aire entre la cresta y las hojas. Esta proporción es una referencia visual. La posición, la zona de toque y el tamaño del quetzal en el juego siguen intactos.
+4. Ordenar el conjunto por la raíz, con una sola sombra al pie del tronco. Dibujar primero las plumas largas del [quetzal original](../../explora/quetzal.js), después el árbol y al final el cuerpo con las patas y la cabeza. Usar una sola transformación para el conjunto y conservar su orientación al recorrer Vida libre de regreso. Si falta el árbol, usar `quetzal.posar` con su rama habitual. Si está disponible, omitir esa rama provisional. Con movimiento reducido, usar la pose de reposo.
+5. La pieza ocupa 66 780 bytes y 900 KiB decodificada en RGBA. Es estática, silenciosa y agrega cero poses a la caché de la danta. Queda con `capitulos: []` hasta que la capa del robledal declare el recurso. En Vida libre, conservarlo solo mientras haga falta en el sector.
+
+**Comprobaciones.** En una muestra independiente de Canvas se verificó el contacto de los dos pies con la rama durante ocho instantes del gesto, con y sin reflejo, a 360 × 800, 800 × 360, 390 × 844 y 844 × 390. Se compararon dos instantes con movimiento reducido y se obtuvo la misma imagen. Queda comprobar en el juego la zona táctil, las oclusiones durante la marcha, los cambios de sector y la fluidez en Android.
+
+**Referencias naturales.** El [diagnóstico del Parque Nacional Los Quetzales del SINAC](https://www.sinac.go.cr/ES/planmanejo/Plan%20Manejo%20ACC/PN%20Los%20Quetzales%20%282018%29/Diagn%C3%B3stico%20PN%20Los%20Quetzales%20%282018%29.pdf#page=141) describe la alimentación del quetzal y la dispersión de semillas de las lauráceas. [Wenny y Levey (1998)](https://pmc.ncbi.nlm.nih.gov/articles/PMC27627/) estudiaron la dispersión de *Ocotea endresiana* en Monteverde. Los frutos verdes sobre una cúpula rojiza se inspiran en la [colecta de Erick Bello 2212, Manual de Plantas de Costa Rica](https://www.mobot.org/manual.plantas/019996/S020526.html). En la historia se usa el nombre común «aguacatillo», sin atribuir una especie precisa a este claro.
+
 ## El despertar
 
 Los tres estudios muestran el Cerro de la Muerte al amanecer. Se eligió la paleta de **C · Explorador naturalista**. La guardaparque de visera espera junto al puesto. La danta encuentra al colibrí junto a las flores rojas. La primera acción del niño es descubrir cómo seguirlo.

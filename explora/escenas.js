@@ -34,7 +34,11 @@ const recursosArte={
  robleAdulto:{src:'arte/comun/roble-adulto.webp',
   ancho:325,alto:459,ancla:[.47,1],version:1,capitulos:[]},
  robleVeterano:{src:'arte/comun/roble-veterano.webp',
-  ancho:670,alto:540,ancla:[.42,1],version:1,capitulos:[]}
+  ancho:670,alto:540,ancla:[.42,1],version:1,capitulos:[]},
+ // La raíz usa el ancla habitual. El agarre del quetzal se mide en píxeles
+ // desde la esquina superior izquierda del WebP antes de escalar o reflejar.
+ aguacatillo:{src:'arte/comun/aguacatillo.webp',
+  ancho:480,alto:480,ancla:[.29,1],apoyoQuetzal:[338,298],version:1,capitulos:[]}
 };
 
 /* escenas: la portada y cada capítulo, con el mismo id que su ruta en senderos.js.
