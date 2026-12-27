@@ -367,6 +367,57 @@ test('El parque con las orillas, el sotobosque, los fondos, las visitas, el esta
  const memoria=[...piezas].reduce((n,k)=>{const e=rec.entrada(k);return n+e.ancho*e.alto*4},0);
  assert.ok(memoria<=32*MB,`El parque ocupa ${memoria} bytes de ${32*MB} en RGBA`);
 });
+// El campo final es la fila del horizonte de cada banda, el foco del cielo o el ancla de una pieza.
+const arteTurbera={
+ cieloTurbera:[896,448,[0.64,0]],
+ lejaniaTurbera:[1408,192,156],
+ cerrosTurbera:[1408,288,225],
+ arboledaTurbera:[1100,200,161],
+ sueloTurbera:[512,512,null],
+ lagunaTurbera:[716,208,[0.5,0.56]],
+ charcaTurbera:[404,178,[0.53,0.52]],
+ barroTurbera:[480,190,[0.5,0.5]],
+ cojinTurbera:[280,148,[0.5,0.935]],
+ puyaTurbera:[178,384,[0.54,0.935]],
+ helechoTurbera:[176,126,[0.49,0.905]],
+ chusqueaTurbera:[180,156,[0.5,0.955]],
+ arbustoTurbera:[176,120,[0.5,0.942]]
+};
+test('La turbera tiene tres bandas, cinco plantas y dos aguas independientes. El barro queda aparte',()=>{
+ const {run}=cargar(),rec=run('recursos'),archivos=new Set();
+ let peso=0,memoria=0;
+ for(const [k,[ancho,alto,apoyo]] of Object.entries(arteTurbera)){
+  const e=rec.entrada(k);
+  assert.ok(e,k);assert.ok(!e.fotogramas,k);assert.equal(e.anticipar,false,k);
+  assert.deepEqual([...e.capitulos],[],k);
+  assert.ok(e.src.startsWith('arte/cap4-turbera/'),k);
+  assert.ok(!archivos.has(e.src),k);archivos.add(e.src);
+  const ruta=join(dir,e.src),b=readFileSync(ruta),tipo=b.toString('ascii',12,16);
+  assert.deepEqual(dimensiones(ruta),{formato:'webp',ancho,alto},k);
+  const alfa=(tipo==='VP8X'&&!!(b[20]&0x10))||(tipo==='VP8L'&&!!(b[24]&0x10));
+  assert.equal(alfa,k!=='cieloTurbera'&&k!=='sueloTurbera',k);
+  if(typeof apoyo==='number')assert.equal(e.lineaHorizonte,apoyo,k);
+  else if(apoyo)assert.deepEqual([...(k==='cieloTurbera'?e.foco:e.ancla)],apoyo,k);
+  peso+=b.length;memoria+=ancho*alto*4
+ }
+ assert.equal(archivos.size,13);
+ assert.ok(peso<=500*KB,'La turbera ocupa '+peso+' bytes');
+ assert.ok(memoria<=32*MB,'La turbera ocupa '+memoria+' bytes en RGBA')
+});
+test('Las piezas de La turbera se cargan una vez, sin anticiparlas ni sustituir plantas de otros capítulos',async()=>{
+ const {ctx,run}=cargar(),rec=run('recursos'),pedidos=[],claves=Object.keys(arteTurbera);
+ for(const id of run('Object.keys(escenas)')){
+  const carga=rec.clavesDe(id,id==='turbera');
+  for(const k of claves)assert.ok(!carga.has(k),id+' '+k)
+ }
+ ctx.Image=class{set src(url){pedidos.push(url);this.onload()}};
+ for(const k of claves){
+  const [a,b]=await Promise.all([rec.cargar(k),rec.cargar(k)]),e=rec.entrada(k);
+  assert.ok(a,k);assert.equal(a,b,k);assert.equal(await rec.cargar(k),a,k);
+  assert.equal(pedidos.filter(p=>p===e.src+'?v='+e.version).length,1,k)
+ }
+ assert.equal(pedidos.length,claves.length)
+});
 test('Los tres robles conservan su apoyo, escala y transparencia sin precarga general',()=>{
  const {run}=cargar();
  const robles=[['robleJoven',198,112,.48],['robleAdulto',325,153,.47],['robleVeterano',670,180,.42]];

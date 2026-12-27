@@ -2,6 +2,8 @@
 
 La paleta elegida para los siete capítulos y Vida libre es [C · Explorador naturalista](#paleta-explorador-naturalista). La [muestra original de El despertar](muestras/c-naturalista.webp) sirve de referencia para las nuevas ilustraciones.
 
+[La turbera · Capítulo 4](la-turbera.md) reúne la ilustración del humedal, las trece piezas y el parche de composición para probar el paisaje en horizontal y vertical.
+
 ## Los siete escenarios forman una sola matriz de paisaje
 
 En **Vida libre**, la danta puede salir del puesto, bajar por el sendero, bordear las charcas y regresar por el robledal. Puede darse vuelta a medio camino y volver a encontrar el mismo árbol. El terreno continúa bajo sus patas mientras la cámara la acompaña. Los números del plano corresponden al relato de **Aventura**. El jugador elige el recorrido en Vida libre.

@@ -1,0 +1,308 @@
+diff --git a/explora/escenas.js b/explora/escenas.js
+index 567d318..b6e371b 100644
+--- a/explora/escenas.js
++++ b/explora/escenas.js
+@@ -81,6 +81,15 @@ function escenaProvisional({arboleda='robles',marco='helechos',marcoAncho=true,c
+  capas.push({id:'primerPlano',z:220,tipo:'pantalla',provisional:'primerPlano'});
+  return capas
+ }
++// La turbera comparte la luz del parque. Solo pide sus imágenes al entrar en el humedal.
++// Al faltar el registro de una banda conserva el fondo provisional de ese plano.
++function planoTurbera(id,z,tipo,provisional,ajustes={}){
++ const k=id+'Turbera',r=recursosArte[k];
++ return {id,z,tipo,provisional,anticipar:false,...ajustes,...(r?{src:k}:{}),
++  ...(r?.lineaHorizonte!=null?{lineaHorizonte:r.lineaHorizonte}:{}),...(r?.foco?{foco:[...r.foco]}:{})}
++}
++const plantasTurbera={cojin:['cojinTurbera',46],puya:['puyaTurbera',131],macolla:['chusqueaTurbera',86],
++ borde:['arbustoTurbera',58],helecho:['helechoTurbera',42]};
+ const escenas={
+  portada:{horizonte:.5,semilla:97,paleta:['#8acfdc','#fff6c7','#b4d983','#7ab875','#438766','#42866b'],capas:[
+   ...capasComunes,
+@@ -98,9 +107,21 @@ const escenas={
+   capas:escenaProvisional({marco:'robles',camino:{fase:1}}),
+   // El bosque escondido y El jardín del roble: los tres robles, las cuatro epífitas y la lupa de la orquídea.
+   bajoDemanda:[...bosqueEscondido.robles.map(r=>r[0]),...bosqueEscondido.plantas.map(p=>p[0]),bosqueEscondido.detalle]},
+- turbera:{horizonte:.245,semilla:99,paleta:['#97c6d8','#ffedc5','#c0d185','#81ab80','#578271','#3e7963'],
+-  capas:escenaProvisional({camino:{fase:2},niebla:{opacidad:.22},
+-   extra:[{id:'charca',z:90,tipo:'zona',provisional:'charca',x:17,y:10,rx:.236,ry:.2}]})},
++ turbera:{horizonte:.245,semilla:99,paleta:['#8dbdcf','#f7d8ab','#c3d16f','#a1bc56','#74a165','#2a6964'],
++  colores:{sombra:'#143e32',bosque:'#347b7a',bruma:'#8dbdcf',follaje:'#b4c750',acento:'#eaa449',lejos:'#619ca5'},
++  piezas:['lagunaTurbera','charcaTurbera','barroTurbera',...Object.values(plantasTurbera).map(p=>p[0])],
++  capas:[
++   planoTurbera('cielo',0,'cielo','cielo'),
++   {id:'astro',z:10,tipo:'pantalla',provisional:'solTurbera'},
++   planoTurbera('lejania',30,'banda','lejania',{alto:.162,altoMinS:68,dy:0,escalaAncha:1.16}),
++   planoTurbera('cerros',40,'banda','cerros',{alto:.132,altoMinS:61,dy:.028,escalaAncha:1.21,extender:true}),
++   planoTurbera('suelo',48,'textura','pisoTurbera',{franja:[.286,1],degradado:['#afb864','#8eaa65','#2a655a'],opacidad:.44}),
++   planoTurbera('arboleda',50,'banda','arboleda',{alto:.102,altoMinS:50,dy:.054,escalaAncha:1.36,especie:'robles'}),
++   {id:'bruma',z:55,tipo:'pantalla',provisional:'bruma'},
++   {id:'orillas',z:90,tipo:'zona',provisional:'orillasTurbera'},
++   {id:'niebla',z:200,tipo:'banda',provisional:'niebla',dinamica:true,opacidad:.115},
++   {id:'motas',z:210,tipo:'pantalla',provisional:'motas',dinamica:true},
++   {id:'primerPlano',z:220,tipo:'pantalla',provisional:'frenteTurbera'}]},
+  // Capítulo 6: la carretera (escena de «Rumbo al páramo» sin el túnel ni el camino que llevaba al asfalto).
+  carretera:{horizonte:.245,semilla:100,paleta:['#8fc2dc','#fce5bb','#c6d975','#93b86b','#668e74','#45745d'],
+   capas:escenaProvisional({arboleda:'bambu',marco:'bambu',marcoAncho:false,camino:false,
+diff --git a/explora/juego.js b/explora/juego.js
+index da3a320..62b619f 100644
+--- a/explora/juego.js
++++ b/explora/juego.js
+@@ -184,7 +184,9 @@ function cerca(o){
+ function encontrar(mx,my){
+  let mejor=null,n=Infinity;
+  for(const o of objetos()){
+-  const ancho=Math.max(24,o.w*.53),alto=Math.max(24,o.h*.575),rx=(mx-(o.cx??o.x))/ancho,ry=(my-o.y+o.h*.465)/alto;
++  const charca=o.k==='agua'&&o.cy!=null;
++  const ancho=Math.max(24,o.w*(charca?.36:.53)),alto=Math.max(24,o.h*(charca?.36:.575));
++  const rx=(mx-(o.cx??o.x))/ancho,ry=(my-(o.cy??o.y-o.h*.465))/alto;
+   if(Math.abs(rx)>1.04||Math.abs(ry)>1.08)continue;
+   let valor=rx*rx+.73*ry*ry;
+   if(o.id==='animal'||o.id==='ave')valor-=.25;
+diff --git a/explora/paisaje.js b/explora/paisaje.js
+index 5570607..ea09d94 100644
+--- a/explora/paisaje.js
++++ b/explora/paisaje.js
+@@ -143,7 +143,98 @@ let zonaTesela=null;
+ function fueraDeZona(x,y,r){const z=zonaTesela;return !!z&&(x+r<z[0]||x-r>z[2]||y<z[1]-r*.2||y-r*1.6>z[3])}
+ const lienzoNulo=new Proxy(function(){},{get:(t,k)=>k===Symbol.toPrimitive?()=>0:lienzoNulo,apply:()=>lienzoNulo,set:()=>true});
+ // Capas dibujadas por código. Reproducen la escena publicada hasta que llegue el arte definitivo.
++// Una laguna de agua oscura, una charca de baño y una superficie libre para rastros.
++// Solo la charca de (79,84) usa nivelCharca(). El anillo de baño sube hasta 23 S sobre los pies.
++function espacioCharca(x,y){
++ return {cx:x,cy:y-9*S,w:rect.w*.44,h:Math.max(.255*rect.h,Math.min(110*S,.2*rect.w),ancho?90*S:0)}
++}
++function dibujarZonaTurbera(g,k,x,y,w,h){
++ const img=recursos.imagen(k);
++ if(!img)return false;
++ const [ax,ay]=recursos.entrada(k).ancla||[.5,.5];
++ g.drawImage(img,x-ax*w,y-ay*h,w,h);return true
++}
++function mataTurbera(g,nombre,x,y,h,flip=false){
++ const k=nombre+'Turbera';
++ if(!recursos.imagen(k))return;
++ sombra(g,x,y,h*recursos.proporcion(k)*.39,.73,'#143e32');arte(g,k,x,y,h,flip)
++}
++function orillasTurbera(g){
++ // Composición estática. La semilla mantiene el mismo orden si alguna pieza todavía no llegó.
++ if(!(S>0))return;
++ const rng=semillaAzar(99),planta=mataTurbera;
++ // Las briznas quedan bajo el agua y el barro. Nunca se imprimen sobre el espacio de las huellas.
++ const hierba=semillaAzar(177);
++ g.save();
++ for(let j=0;j<Math.min(230,Math.floor(W*H/(S*S*1900)));j++){
++  const x=hierba()*W,y=H*(.35+hierba()*.65);
++  g.globalAlpha=.16+hierba()*.18;
++  for(let i=-1;i<=1;i++){
++   const alto=(1+hierba()*4)*S;
++   g.beginPath();g.moveTo(x-S*1.6,y);g.quadraticCurveTo(x+i*3*S,y-alto,x+i*5*S,y-alto);
++   g.lineTo(x+S*1.8,y);g.fillStyle=hierba()<.6?'#325f34':'#f3d776';g.fill()
++  }
++ }
++ g.restore();
++ for(let x=-20*S;x<W+30*S;x+=S*(12+11*rng())){
++  const y=H*(.316+rng()*.012);
++  planta(g,rng()<.4?'arbusto':'chusquea',x,y,S*(13+16*rng()),rng()<.5);
++  if(rng()<.52)planta(g,'cojin',x+8*S,y+5*S,S*(8+6*rng()),rng()<.5)
++ }
++ const w=rect.w*(ancho?.43:.64),h=ancho?Math.max(79*S,rect.h*.47):Math.min(rect.h*.25,92*S);
++ if(!dibujarZonaTurbera(g,'lagunaTurbera',X(17),Y(10),w,h))charca(g,X(17),Y(10),w*.42,h*.42);
++ const bx=X(ancho?30:36),by=Y(ancho?70:63),bw=S*(ancho?178:157),bh=S*(ancho?62:73);
++ if(!dibujarZonaTurbera(g,'barroTurbera',bx,by,bw,bh))oval(g,bx,by,bw*.44,bh*.4,'#936249');
++ const a=espacioCharca(X(79),Y(84));
++ if(!dibujarZonaTurbera(g,'charcaTurbera',a.cx,a.cy,a.w,a.h))charca(g,a.cx,a.cy,a.w*.36,a.h*.34);
++ const p=(k,x,y,h,f=false)=>planta(g,k,X(x),Y(y),S*h,f);
++ for(let lado of [-1,1]){
++  const borde=lado<0?X(0):X(100);
++  for(let i=0;i<Math.max(1,Math.floor(rect.x/(50*S)));i++){
++   for(let t=20;t<=100;t+=12){
++    const x=borde+lado*(S*(i*50+30+rng()*36));
++    planta(g,['arbusto','helecho','chusquea'][Math.floor(rng()*3)],x,Y(t),S*(48+38*rng()),rng()<.5)
++   }
++  }
++ }
++ p('chusquea',-2,31,65);p('helecho',3,35,36,true);p('cojin',1,41,31);
++ p('arbusto',97,15,59);p('chusquea',103,24,76,true);p('helecho',94,26,46);
++ p('cojin',97,33,35);p('helecho',-2,65,60,true);p('arbusto',4,88,53,true);
++ p('chusquea',101,63,63);p('arbusto',101,72,37,true);
++ if(!ancho){
++  p('cojin',4,96,34);p('helecho',-3,94,68);p('chusquea',3,59,48,true);p('arbusto',-5,52,42);
++  p('arbusto',99,55,49,true);p('helecho',91,62,40);p('cojin',100,101,41);p('chusquea',109,107,82,true)
++ }else{
++  p('helecho',18,93,21);p('helecho',86,54,34,true);p('chusquea',94,112,60);
++  p('chusquea',2,125,76,true);p('arbusto',9,129,46,true);p('helecho',14,124,34,true);p('cojin',17,135,24);
++  p('helecho',98,116,54);p('arbusto',97,137,56);p('helecho',88,134,40,true);p('cojin',84,139,26)
++ }
++}
++function frenteTurbera(g){
++ if(!(S>0))return;
++ const planta=mataTurbera;
++ if(!Object.values(plantasTurbera).some(([k])=>recursos.imagen(k))){frente(g);return}
++ g.fillStyle=degradado(g,H*.83,H,'#143e3200','#143e3277');g.fillRect(0,H*.83,W,H*.18);
++ const rng=semillaAzar(719);
++ for(let x=-25*S;x<W+80*S;){
++  const a=.4+1.7*Math.abs(.5-x/W);
++  const h=S*a*(64+56*rng()),y=H+12*S;
++  planta(g,rng()>.6?'chusquea':'arbusto',x,y,h,rng()>.5);
++  planta(g,rng()>.5?'cojin':'helecho',x-S*15,y+S*4,h*.7,rng()>.5);
++  x+=Math.max(20*S,h*.87)
++ }
++ planta(g,'chusquea',W*.87,H+S*12,99*S,true);planta(g,'cojin',W*.79,H+S*5,46*S);
++ planta(g,'helecho',W*.04,H+10*S,121*S);planta(g,'helecho',W*.96,H+21*S,127*S,true);
++}
+ const capasProvisionales={
++ solTurbera(g,e){
++  g.save();g.translate(-W*.12,-H*.027);g.globalAlpha=.7;capasProvisionales.astro(g,e);g.restore()
++ },
++ pisoTurbera(g,e,c){
++  const y=c.franja[0]*H;
++  g.fillStyle=degradado(g,y,H,...c.degradado);g.fillRect(0,y,W,H-y)
++ },
++ orillasTurbera,frenteTurbera,
+  cielo(g,e){g.fillStyle=degradado(g,0,H*e.horizonte,e.tema[0],e.tema[1]);g.fillRect(0,0,W,H)},
+  astro(g,e){
+   const home=e.home,sx=W*(home?(ancho?.77:.75):.74),sy=H*(home?.265:.19);
+@@ -299,13 +390,16 @@ function colocarCapa(g,c,e,t){
+   g.drawImage(img,(W-w)*fx,(H-h)*fy,w,h)
+  }else if(c.tipo==='banda'){
+   const r=recursos.entrada(c.src),img=recursos.imagen(c.src),[sx,sy,sw,sh]=recursos.celda(r,t,quieto);
+-  const h=Math.max(H*(c.alto??.15),S*(c.altoMinS??0)),k=h/sh;
++  // En un teléfono apaisado evitamos que se repita varias veces la misma cumbre.
++  const panoramica=ancho&&c.escalaAncha;
++  const h=Math.max(H*(c.alto??.15),S*(c.altoMinS??0))*(panoramica||1),k=h/sh;
++  const anchoBanda=panoramica?Math.min(Math.max(sw*k,W),sw*k*1.49):sw*k;
+   // La banda se apoya por su fila de horizonte, sin usar el ancla de la entrada.
+   const arriba=H*e.horizonte+H*(c.dy??0)-(c.lineaHorizonte??sh)*k;
+   // d es la densidad del lienzo (la de la tesela al componer el parque). El ancho de cada copia y su comienzo caen
+   // en píxeles enteros: dos copias vecinas comparten el borde exacto, sin una línea entre ellas, y cada tesela
+   // calcula las mismas posiciones que el grupo entero.
+-  const m=g.getTransform?.(),d=m&&typeof m.a==='number'&&m.a>0?m.a:1,w=Math.max(1,Math.round(sw*k*d))/d;
++  const m=g.getTransform?.(),d=m&&typeof m.a==='number'&&m.a>0?m.a:1,w=Math.max(1,Math.round(anchoBanda*d))/d;
+   const corrimiento=quieto?0:((c.deriva??0)*t)%w;
+   let x0=Math.round((W/2-w/2+corrimiento)*d)/d;
+   // extender: la última fila del archivo se estira hasta abajo, para que no quede cielo entre la banda y el suelo.
+@@ -686,6 +780,16 @@ function objetoVisible(o){
+ }
+ function lienzoObjeto(o){
+  let [id,k,u,v,tam]=o,x=X(u),y=Y(v),h=S*tam;
++ if(idEscena()==='turbera'){
++  // Se conserva k para el cuaderno y las reglas. Solo cambia el dibujo y su zona de toque.
++  if(k==='agua')return {id,k,x,y,...espacioCharca(x,y),base:o};
++  const p=plantasTurbera[id];
++  if(p&&recursos.imagen(p[0])){
++   const imagen=p[0],ax=recursos.entrada(imagen).ancla?.[0]??.5;
++   h=S*p[1];const w=h*recursos.proporcion(imagen);
++   return {id,k,x,y,cx:x+(.5-ax)*w,w,h,imagen,base:o}
++  }
++ }
+  if(k==='agua'&&ancho)h*=.78;
+  // El quetzal posado ocupa una silueta vertical. El pie del área táctil
+  // sigue en la misma coordenada del sendero, también en Vida libre.
+@@ -716,6 +820,15 @@ function brillos(x,y,r,t){
+ function pintarObjeto(o,t){
+  let {id,k,x,y,w,h}=o;
+  const objetivo=id===actual()?.[0],focus=objetivo&&pistaT>0;
++ if(k==='agua'&&o.cy!=null){
++  // La charca ya está en el fondo. Solo se destaca al pedir una pista.
++  if(focus){
++   anillo(x,o.cy,w*.36,h*.34,'#254d41',5*S);
++   anillo(x,o.cy,w*.36,h*.34,'#ffed75',3*S);
++   if(!datos.reducir)brillos(x,o.cy,Math.min(w*.36,h*.6),t)
++  }
++  return
++ }
+  if(focus){
+   oval(ctx,x,y,w*.58,h*.14,'#fff8ac9c');
+   anillo(x,y,w*.59,h*.14,'#254d41',5*S);
+@@ -735,13 +848,13 @@ function pintarObjeto(o,t){
+    quetzal.posar(ctx,a.gx,a.gy,hq,t,0,{sinRama:true,parte:'adelante'})
+   }else quetzal.posar(ctx,x,y-hq*.475,hq,t)
+  }else{
+-  if(k!=='sloth')sombra(ctx,(x+o.cx)/2,y,w*.42,.65,esVegetal(k)?escenas[idEscena()]?.colores?.sombra:undefined);
++  if(k!=='sloth')sombra(ctx,(x+o.cx)/2,y,w*.42,.65,(o.imagen||esVegetal(k))?escenas[idEscena()]?.colores?.sombra:undefined);
+   const rot=['dalia','dalia2','hojas','bambu','bayas','arbusto'].includes(k)?Math.sin(t*1.4+x)*.032:0;
+   if(k==='coati')x+=Math.sin(t*1.05)*7*S;
+   if(k==='brote'&&florecer>0){
+    h*=.4+.6*smoothstep(0,1.4,1.4-florecer)
+   }
+-  arte(ctx,k,x,y,h,k==='coati'||k==='danto',rot);ctx.globalAlpha=1;
++  arte(ctx,o.imagen||k,x,y,h,k==='coati'||k==='danto',o.imagen?0:rot);ctx.globalAlpha=1;
+  }
+  if(k==='cabin'){
+   sombra(ctx,x-w*.38,y+h*.07,h*.12,.5);
+diff --git a/tools/arte.test.mjs b/tools/arte.test.mjs
+index b73453e..5ff1616 100644
+--- a/tools/arte.test.mjs
++++ b/tools/arte.test.mjs
+@@ -192,7 +192,7 @@ test('El presupuesto sigue la sección 9: 800 KB para el parque, 500 KB por cap
+  const e=(n,capitulos,carpeta='parque')=>({src:`arte/${carpeta}/${n}.webp`,ancho:64,alto:64,capitulos});
+  // 750 KB en el parque: «a» la piden dos capítulos que comparten la escena y la escena la pide como pieza.
+  // Solo en esta prueba, el registro ficticio sustituye a todos los recursos reales.
+- env.run(`escenas.parque.capas=escenas.parque.capas.map(({src,...c})=>c)`);
++ env.run(`for(const id of ['parque','turbera'])escenas[id].capas=escenas[id].capas.map(({src,...c})=>c)`);
+  env.run(`escenas.parque.piezas=['a','c']`);
+  let r=con({a:e('a',['senderos','parque']),b:e('b',['parque']),c:e('c',[])});
+  assert.deepEqual(r.errores,[]);
+diff --git a/tools/explora.test.mjs b/tools/explora.test.mjs
+index 03b2277..3c9eebc 100644
+--- a/tools/explora.test.mjs
++++ b/tools/explora.test.mjs
+@@ -467,6 +467,50 @@ test('La altura en la orilla es gradual y queda fija al soltar el control',()=>{
+   sim(4);assert.equal(nivelCharca(),orilla);
+  })()`)
+ })
++test('La turbera pide las trece piezas solo al entrar y deja la zona de barro sin sendero',()=>{
++ const nombres=['cielo','lejania','cerros','arboleda','suelo','laguna','charca','barro','puya','cojin','chusquea','helecho','arbusto'];
++ const registro=Object.fromEntries(nombres.map(n=>[n+'Turbera',{src:'arte/cap4-turbera/'+n+'.webp',ancho:80,alto:60,capitulos:[],anticipar:false}]));
++ mundo(390,844,{},{registro}).run(`
++  const t=escenas.turbera,alEntrar=recursos.clavesDe('turbera'),antes=recursos.clavesDe('turbera',true);
++  for(const k of ${JSON.stringify(Object.keys(registro))}){
++   assert.ok(alEntrar.has(k)&&!antes.has(k),k);
++   for(const id of ['portada','robledal','parque','paramo'])assert.ok(!recursos.clavesDe(id).has(k),id+' '+k)
++  }
++  assert.ok(!t.capas.some(c=>c.id==='camino'));
++  assert.deepEqual(t.capas.filter(c=>c.dinamica).map(c=>c.id),['niebla','motas']);
++  for(const c of t.capas.filter(c=>c.src))assert.ok(c.provisional&&capasProvisionales[c.provisional]);
++  iniciar(R('turbera'));assert.deepEqual(fase().pasos.map(p=>p[0]),['cojin','puya','poza']);
++  const g=${grabadora()},agua={},barro={},laguna={},imagenes={charcaTurbera:agua,barroTurbera:barro,lagunaTurbera:laguna};
++  recursos.imagen=k=>imagenes[k]||null;
++  orillasTurbera(g);
++  const zonas=g.llamadas.filter(l=>l[0]==='drawImage');
++  assert.deepEqual(zonas.map(l=>l[1]),[laguna,barro,agua]);
++  const [,,x,y,w,h]=zonas[2],a=espacioCharca(X(79),Y(84)),ancla=recursos.entrada('charcaTurbera').ancla||[.5,.5];
++  assert.ok(Math.abs(x+w*ancla[0]-a.cx)<1e-6&&Math.abs(y+h*ancla[1]-a.cy)<1e-6);
++  assert.equal(visitantes.length,0)`)
++});
++test('Las dos aguas conservan sus sitios, los toques y el único baño con y sin arte',async()=>{
++ const registro={puyaTurbera:{src:'arte/cap4-turbera/p.webp',ancho:178,alto:384,ancla:[.54,.935],capitulos:[],anticipar:false}};
++ for(const [w,h] of [[320,568],[390,844],[844,390],[1363,936]]){
++  const {run}=mundo(w,h,{},{registro});
++  run(`iniciar(R('turbera'));globalThis.Image=class{set src(url){this.onload()}};
++   const porId=id=>objetos().find(o=>o.id===id);
++   const comprobar=()=>{
++    for(const id of ['cojin','puya','poza']){
++     const o=porId(id);assert.equal(encontrar(o.cx,o.cy??o.y-o.h*.45)?.id,id)
++    }
++    const a=porId('poza');assert.equal(encontrar(X(79),Y(84))?.id,'poza');
++    assert.ok(a.cy-a.h*.34<Y(84)-23*S&&a.cy+a.h*.34>Y(84));
++    estado.x=17;estado.y=10;assert.equal(nivelCharca(),0);
++    estado.x=79;estado.y=84;assert.equal(nivelCharca(),1)
++   };
++   comprobar();assert.equal(porId('puya').imagen,undefined)`);
++  await run("recursos.cargar('puyaTurbera')");
++  run(`comprobar();assert.equal(porId('puya').imagen,'puyaTurbera');
++   assert.equal(porId('puya').k,'puya');assert.equal(porId('puya').h,S*131);
++   iniciar(R('paramo'));assert.ok(objetos().every(o=>o.imagen!=='puyaTurbera'))`)
++ }
++});
+ test('Solo la salida de la charca dispara la sacudida y el agua, sin duplicarlas en la orilla',()=>{
+  const env=mundo(844,390);
+  env.run(`(()=>{
+@@ -1464,7 +1508,7 @@ test('Los fondos del parque usan su WebP solo si la clave está registrada y las
+   assert.deepEqual(p.filter(c=>c.z<60).map(c=>[c.id,c.z]),[['cielo',0],['astro',10],['nubes',20],['lejania',30],['cerros',40],['arboleda',50],['bruma',55]]);
+   // Las demás escenas no reciben ningún fondo ni ninguna clave nueva.
+   for(const [id,e] of Object.entries(escenas))if(id!=='parque')for(const c of e.capas){
+-   assert.ok(!claves.includes(c.src)&&!c.clave,id+' '+c.id);if(c.id==='arboleda')assert.equal(c.tipo,'dispersos')
++   assert.ok(!claves.includes(c.src)&&!c.clave,id+' '+c.id);if(c.id==='arboleda')assert.equal(c.tipo,id==='turbera'?'banda':'dispersos')
+   }
+   const piezas=escenas.parque.piezas;assert.equal(new Set(piezas).size,piezas.length,'sin claves repetidas en piezas');
+   for(const k of claves)assert.ok(!piezas.includes(k)&&!(escenas.parque.bajoDemanda||[]).includes(k))`);
