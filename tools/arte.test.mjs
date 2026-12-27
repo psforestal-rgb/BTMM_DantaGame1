@@ -188,6 +188,35 @@ test('Las epífitas del roble se cargan a pedido y mantienen su apoyo en la cort
  }
  assert.equal(cargas,claves.length);
 });
+test('Las tres epífitas renovadas evitan las imágenes antiguas de la caché',async()=>{
+ const {ctx,run}=cargar(),rec=run('recursos'),pedidos=[];
+ ctx.Image=class{set src(url){pedidos.push(url);this.onload()}};
+ const nuevas=['bromeliaTanque','orquideaEpifita','musgoRama'];
+ for(const k of nuevas){
+  const e=rec.entrada(k);
+  assert.ok(e.version>=2,k);
+  await rec.cargar(k);
+  assert.equal(pedidos.at(-1),e.src+'?v='+e.version,k);
+ }
+ // El musgo forma una alfombra baja y la bromelia una roseta más alta.
+ const {musgoRama,bromeliaTanque,orquideaEpifita}=rec.entrada('robleVeterano').epifitas;
+ assert.ok(musgoRama[2]<bromeliaTanque[2]);
+ const cepa=rec.entrada('orquideaEpifita');
+ assert.ok(cepa.ancho>cepa.alto && orquideaEpifita[2]<bromeliaTanque[2]);
+});
+test('Abrir el roble no descarga el detalle de la orquídea hasta pedir la lupa',async()=>{
+ const {ctx,run}=cargar(),rec=run('recursos'),k='detalleOrquideaMosca';
+ const e=rec.entrada(k),pedidos=[];
+ assert.deepEqual([e.ancho,e.alto,...e.ancla],[168,168,.5,.5]);
+ assert.equal(run(`Object.keys(escenas).some(id=>recursos.clavesDe(id).has('${k}'))`),false);
+ ctx.Image=class{set src(url){pedidos.push(url);this.onload()}};
+ await Promise.all(Object.keys(rec.entrada('robleVeterano').epifitas).map(rec.cargar));
+ assert.equal(rec.imagen(k),null);
+ const detalle=await rec.cargar(k);
+ assert.ok(detalle);
+ assert.equal(await rec.cargar(k),detalle);
+ assert.equal(pedidos.filter(u=>u.startsWith(e.src+'?')).length,1);
+});
 test('El aguacatillo conserva la raíz y el apoyo del quetzal al cambiar de escala',async()=>{
  const {ctx,run}=cargar(),rec=run('recursos'),k='aguacatillo',e=rec.entrada(k);
  assert.ok(e);

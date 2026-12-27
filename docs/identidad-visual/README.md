@@ -86,32 +86,35 @@ Por ahora las entradas tienen `capitulos: []` y ninguna capa las solicita. Al co
 
 ## El jardín del roble
 
-<a href="muestras/jardin-del-roble.webp"><img src="muestras/jardin-del-roble.webp" width="320" alt="La danta junto al roble veterano. Arriba crece una bromelia, a la izquierda hay musgo, en la horqueta un helecho y sobre la rama derecha una orquídea."></a>
+<a href="muestras/jardin-del-roble.webp"><img src="muestras/jardin-del-roble.webp" width="300" alt="La danta junto al roble veterano. Arriba crece una bromelia frondosa, a la izquierda hay musgo, en la horqueta un helecho y sobre la rama derecha una cepa de orquídeas mosca."></a> <a href="muestras/orquidea-mosca.webp"><img src="muestras/orquidea-mosca.webp" width="300" alt="La cepa tiene cuatro flores pequeñas. Una lupa amplía el centro de la flor superior."></a>
 
 En el capítulo 3, cuando el niño reconoce el roble veterano, la guardaparque le dice «Tocá una planta para verla de cerca». En la muestra se puede tocar la planta en el árbol o elegir su dibujo en el cuaderno. Cada ficha destaca un rasgo visible. Al recorrer las cuatro aparece «¡Las cuatro son epífitas! Crecen sobre el roble». El niño observa sin arrancar nada. En Vida libre se puede abrir la misma vista al volver a ese árbol.
 
 | Dibujo | Clave | Píxeles | Punto de apoyo en la planta | Posición y alto en el roble | Bytes |
 | --- | --- | --- | --- | --- | ---: |
 | [Helecho](../../explora/arte/comun/helecho-epifito.webp) | `helechoEpifito` | 137 × 120 | `[0.50, 0.57]` | `[276, 308, 119]` | 11 376 |
-| [Bromelia](../../explora/arte/comun/bromelia-tanque.webp) | `bromeliaTanque` | 151 × 120 | `[0.50, 0.78]` | `[283, 167, 92]` | 10 368 |
-| [Orquídea](../../explora/arte/comun/orquidea-epifita.webp) | `orquideaEpifita` | 120 × 120 | `[0.45, 0.89]` | `[430, 343, 101]` | 11 306 |
-| [Musgo](../../explora/arte/comun/musgo-rama.webp) | `musgoRama` | 139 × 120 | `[0.50, 0.54]` | `[127, 290, 99]` | 10 146 |
+| [Bromelia](../../explora/arte/comun/bromelia-tanque.webp) | `bromeliaTanque` | 143 × 120 | `[0.50, 0.75]` | `[283, 167, 107]` | 12 188 |
+| [Orquídea mosca](../../explora/arte/comun/orquidea-epifita.webp) | `orquideaEpifita` | 178 × 102 | `[0.50, 0.885]` | `[431, 340, 63]` | 12 230 |
+| [Musgo](../../explora/arte/comun/musgo-rama.webp) | `musgoRama` | 178 × 120 | `[0.50, 0.62]` | `[127, 290, 70]` | 12 186 |
+
+La bromelia tiene varias capas de hojas alrededor del agua. La cepa de orquídeas se extiende sobre la rama derecha y luce cuatro flores pequeñas a distintas alturas. El musgo cubre casi el mismo ancho de corteza, con una altura un 29 % menor y brotes individuales mucho más finos. Estas tres piezas pasan a la versión 2. El helecho conserva su dibujo, su posición y su versión.
 
 **Integración para Claude Duet**
 
 1. Conservar el roble original durante la caminata. En la vista ampliada, solicitar las cuatro claves de [`robleVeterano.epifitas`](../../explora/escenas.js) con [`recursos.cargar`](../../explora/recursos.js). Las entradas tienen `capitulos: []` y quedan fuera de la precarga. Mantener el dibujo base mientras cargan y si falla alguna imagen.
 2. Cada terna indica `[x, y, alto]` en píxeles desde la esquina superior izquierda del roble de 670 × 540. Transformar el roble y las plantas en conjunto, con el mismo reflejo y la misma escala. En las coordenadas del dibujo, trasladar el contexto a `(x, y)` y usar `recursos.dibujar` con ese alto. La función ya descuenta el ancla de la planta. Las partes colgantes quedan por debajo del apoyo. Usar una sola sombra en la raíz del roble.
-3. Componer el detalle una vez al cargar o cambiar el tamaño. Las piezas ocupan 43 196 bytes y suman 262 560 bytes en RGBA. Son estáticas y silenciosas, tienen la misma vista con movimiento reducido y agregan cero poses de la danta. La lámina y sus ampliaciones son material de referencia y quedan fuera de los recursos del juego.
+3. Componer el detalle una vez al cargar o cambiar el tamaño. Las piezas ocupan 47 980 bytes y suman 292 464 bytes en RGBA. Son estáticas y silenciosas, tienen la misma vista con movimiento reducido y agregan cero poses de la danta. La lámina y sus ampliaciones son material de referencia y quedan fuera de los recursos del juego.
 4. En la caminata, permitir seleccionar el árbol entero. En el detalle, mantener las zonas de toque de al menos 44 × 44 píxeles CSS y ofrecer las cuatro opciones con nombre en HTML. Conservar la selección y las marcas al girar la pantalla. Al cerrar la vista, volver a la misma posición del paisaje. La propuesta se puede usar como ampliación de *El bosque escondido*.
+5. En la ficha de la orquídea se selecciona la cepa completa. Mantener las flores pequeñas en la rama. La lupa apunta al centro de la flor superior, a un 35,6 % del ancho y un 10,8 % del alto de la ilustración. Al abrir esa ficha, solicitar [`detalleOrquideaMosca`](../../explora/arte/interfaz/detalle-orquidea-mosca.webp), un recorte de la misma flor de 168 × 168 píxeles y 11 374 bytes, con ancla central. Dibujarlo dentro de un círculo de 84 píxeles CSS de diámetro. Si falta, conservar la vista completa de la cepa.
 
 **Pistas de la guardaparque y fundamento botánico**
 
 - **Helecho.** «¿Ves la hoja enrollada? Es una hoja nueva. Al crecer, se desenrolla». [Universidad de Connecticut, desarrollo de las frondas](https://homegarden.cahnr.uconn.edu/factsheets/growing-indoor-ferns/).
 - **Bromelia.** «¿Ves el agua en el centro? Las hojas de esta bromelia guardan agua de lluvia». La ilustración representa una bromelia que acumula agua entre sus hojas. [Universidad Estatal de Carolina del Norte, bromelias de tanque](https://plants.ces.ncsu.edu/plants/guzmania/common-name/bromeliad/).
-- **Orquídea.** «Mirá las raíces claras. Con ellas, esta orquídea se sujeta a la rama». [Museo de la Universidad de Costa Rica, raíces de las orquídeas](https://museo.ucr.ac.cr/orquideas1.html) y [Jardín Botánico Lankester, hábito epífito](https://jbl.ucr.ac.cr/node/106).
+- **Orquídea mosca.** «¡Cuatro flores en una cepa! El centro de cada una parece una mosquita». La ficha ampliada lleva el nombre *Telipogon costaricensis*. El [Jardín Botánico Lankester de la UCR](https://www.epidendra.com/taxones/Telipogon/Telipogon%20costaricensis/index.html) indica el nombre común, los pelos de la columna y su hábitat en robledales y bosques húmedos entre 2700 y 3200 m. La ilustración toma como referencias el [parecido con una mosca descrito por el Museo UCR](https://museo.ucr.ac.cr/orquideas2.html) y la [fotografía de campo de R. B. Foster, Field Museum](https://plantidtools.fieldmuseum.org/es/nlp/catalogue/3680430). Las cuatro flores son las que se cuentan en el dibujo. Su número puede variar en el bosque.
 - **Musgo.** «¿Ves las tres cápsulas? Guardan esporas. De ellas pueden nacer más musgos». [Jardines Botánicos Nacionales de Australia, cápsulas y esporas](https://www.anbg.gov.au/bryophyte/what-is-moss.html).
 
-La composición toma como referencia los grupos de plantas descritos por M. Kappelle en [*Structure and Composition of Costa Rican Montane Oak Forests*, capítulo 10 (2006)](https://link.springer.com/book/10.1007/3-540-28909-7). Se exageró el tamaño de los rasgos en la vista de detalle para facilitar la observación. Los cuatro diseños representan grupos de plantas y no identifican especies concretas del parque.
+La composición toma como referencia los grupos de plantas descritos por M. Kappelle en [*Structure and Composition of Costa Rican Montane Oak Forests*, capítulo 10 (2006)](https://link.springer.com/book/10.1007/3-540-28909-7). Se ampliaron algunos rasgos para facilitar la observación. El helecho, la bromelia y el musgo representan grupos de plantas. La orquídea se inspira en una especie de altura y su presencia en la escena es ilustrativa.
 
 **Alcance de la revisión.** En una lámina independiente de Canvas, con entradas simuladas, se comprobaron las cuatro fichas en 20 tamaños de pantalla, el cambio de orientación y las áreas de toque. Falta probar la integración con la cámara y los controles reales, la lectura en un navegador móvil y el rendimiento en Android.
 
