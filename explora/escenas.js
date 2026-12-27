@@ -104,8 +104,9 @@ const escenas={
   colores:{sombra:'#143e32',bosque:'#347b7a',bruma:'#8dbdcf',follaje:'#b4c750',acento:'#eaa449',lejos:'#619ca5',borde:'#947b40',
    penumbra:{desde:36,hasta:20,alfa:.16}},
   // Piezas del registro que pide la escena aunque su entrada no nombre el capítulo (ver recursos.clavesDe).
-  // Mientras no estén registradas o si falla la carga, el bosque y el árbol de referencia usan oak1 y oak2.
-  piezas:['robleJoven','robleAdulto','robleVeterano'],
+  // Mientras no estén registradas o si falla la carga, el bosque y el árbol de referencia usan oak1 y oak2, y el
+  // quetzal su propia rama.
+  piezas:['robleJoven','robleAdulto','robleVeterano','aguacatillo'],
   interamericana:[2,8],limiteDanta:10.5,
   providencia:[88.4,92],
   // Los ambientes cambian de nombre en la pantalla sin pausa: hasta qué abscisa llega cada uno.

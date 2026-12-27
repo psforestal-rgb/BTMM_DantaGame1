@@ -92,14 +92,15 @@ const quetzal=(()=>{
   }
   g.restore()
  }
- // sinRama: el árbol que lo sostiene (el aguacatillo registrado) ya trae la rama bajo las patas.
- function posar(g,x,y,h,t,bordeDerecho=0,sinRama=false){
+ // Con el aguacatillo registrado: sinRama omite la rama propia, porque el árbol ya la trae bajo las patas, y parte
+ // dibuja solo las plumas largas ('atras', antes del árbol) o solo el cuerpo y la cabeza ('adelante', después).
+ function posar(g,x,y,h,t,bordeDerecho=0,{sinRama=false,parte}={}){
   const escala=h/172,{giro,brisa,ojo}=gesto(t);
   g.save();g.translate(x,y);g.scale(bordeDerecho?-escala:escala,escala);
   g.lineCap=g.lineJoin='round';
-  plumas(g,brisa);
-  if(!sinRama)rama(g,bordeDerecho?(bordeDerecho-x)/escala+2:0);
-  cuerpo(g);cabeza(g,giro,ojo);
+  if(parte!=='adelante')plumas(g,brisa);
+  if(!sinRama&&!parte)rama(g,bordeDerecho?(bordeDerecho-x)/escala+2:0);
+  if(parte!=='atras'){cuerpo(g);cabeza(g,giro,ojo)}
   g.restore()
  }
  return {posar,gesto}

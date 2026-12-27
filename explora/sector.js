@@ -260,12 +260,14 @@ function planBosque(){
     for(const f of marcos)hS=Math.min(hS,(f.Y(v)-f.Y(t.interamericana[1]+1))/.95/f.S);
     if(hS<(grande?60:22))continue;
     // La copa también debe quedar fuera de los senderos, no solo la base del tronco. Alrededor del quetzal queda
-    // lugar para el aguacatillo, y alrededor de los objetos grandes, para su copa.
+    // lugar para el aguacatillo y su raíz (unos 69 S al suroeste del quetzal), y alrededor de los objetos grandes,
+    // para su copa.
     const alturas=grande?[0,.35,.7]:[0,.5];
     const libre=marcos.every(f=>{
      const x=f.X(u),y=f.Y(v),h=hS*f.S;
      return red.every(l=>l.slice(1).every((p,i)=>alturas.every(q=>tramoEn(f,x,y-h*q,l[i],p)>(grande?h*.3:16*f.S))))&&
-      objs.every(o=>Math.hypot(f.X(o[2])-x,f.Y(o[3])-y)>(grande?Math.max(70,o[4]*.62,o[1]==='quetzal'?120:0):36)*f.S)&&
+      objs.every(o=>Math.hypot(f.X(o[2])-x,f.Y(o[3])-y)>(grande?Math.max(70,o[4]*.62,o[1]==='quetzal'?120:0):o[1]==='quetzal'?90:36)*f.S&&
+      (o[1]!=='quetzal'||Math.hypot(f.X(o[2])-66*f.S-x,f.Y(o[3])+18*f.S-y)>70*f.S))&&
       plan.every(p=>Math.hypot(f.X(p.u)-x,f.Y(p.v)-y)>(p.grande&&grande?60:24)*f.S)
     });
     if(libre){plan.push({u,v,hS,grande,flip,roble});n++}

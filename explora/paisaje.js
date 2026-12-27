@@ -642,15 +642,17 @@ function portada(){
 
 // Árboles y plantas: su sombra toma el verde profundo de la paleta de la escena, si la tiene.
 const esVegetal=k=>/^(roble|oak)/.test(k)||['arbusto','hojas','bambu','bayas','fern1','fern2','shrub1','shrub2','dalia','dalia2','roseta','hoja'].includes(k);
-/* Aguacatillo del quetzal (sección 18 del contrato). Mientras no esté registrado, el quetzal usa su propia rama.
-   Registrado, se dibuja con el pie del tronco en el lugar del quetzal y el quetzal se posa en el punto agarre
-   (fracciones del archivo, como el ancla) sin su rama: queda una sola rama bajo las patas. */
+/* Aguacatillo del quetzal (sección 18 del contrato). Mientras no esté registrado, o si falla su carga, el quetzal
+   usa su propia rama. Registrado, el quetzal se queda donde se posa hoy, con su tamaño y su zona de toque, y el árbol
+   se coloca debajo: su punto apoyoQuetzal (píxeles del archivo, desde la esquina superior izquierda) cae en el
+   agarre de las patas. Queda una sola rama bajo las patas. hq es el alto con que se dibuja el quetzal. */
 const ALTO_AGUACATILLO=160;
-function aguacatillo(x,y){
+function aguacatillo(x,y,hq){
  const e=recursos.imagen('aguacatillo')&&recursos.entrada('aguacatillo');
- if(!e||!Array.isArray(e.agarre))return null;
- const h=S*ALTO_AGUACATILLO,w=h*e.ancho/e.alto,[ax,ay]=e.ancla||[.5,1],[fx,fy]=e.agarre;
- return {h,w,cx:x+(.5-ax)*w,gx:x+(fx-ax)*w,gy:y+(fy-ay)*h}
+ if(!e||!Array.isArray(e.apoyoQuetzal))return null;
+ const h=S*ALTO_AGUACATILLO,w=h*e.ancho/e.alto,[ax,ay]=e.ancla||[.5,1],[px,py]=e.apoyoQuetzal;
+ const gx=x,gy=y-hq*.475,rx=gx-(px/e.ancho-ax)*w,ry=gy-(py/e.alto-ay)*h;
+ return {h,w,gx,gy,rx,ry,cx:rx+(.5-ax)*w}
 }
 function objetoVisible(o){
  if(rasgo('germinar')&&o[0]==='retoño'&&!libre&&estado.paso<2)return false;
@@ -662,9 +664,10 @@ function lienzoObjeto(o){
  // El quetzal posado ocupa una silueta vertical. El pie del área táctil
  // sigue en la misma coordenada del sendero, también en Vida libre.
  if(k==='quetzal'){
-  // Con el aguacatillo registrado, el área táctil cubre el árbol y el quetzal posado en su rama.
-  const a=aguacatillo(x,y);
-  return a?{id,k,x,y,cx:a.cx,w:a.w,h:a.h,base:o}:{id,k,x,y,cx:x,w:h*1.72,h:h*1.94,base:o}
+  // Con el aguacatillo, el conjunto se ordena por la raíz del árbol y la transparencia al pasar detrás sigue al
+  // árbol; el área táctil sigue siendo la del quetzal.
+  const a=aguacatillo(x,y,h*1.94);
+  return {id,k,x,y,cx:x,w:h*1.72,h:h*1.94,base:o,...(a?{yOrden:a.ry,oclusion:{cx:a.cx,w:a.w,h:a.h,y:a.ry}}:{})}
  }
  if(rasgo('carretera')&&id==='canas'&&estado.paso>=2)k='mordido';
  const kp=provisionalDe(k);
@@ -697,10 +700,13 @@ function pintarObjeto(o,t){
   anillo(x,y-.42*h,(17+4*Math.sin(t*2))*S,6*S,'#ffffe5',1.1*S);
  }else if(k==='quetzal'){
   // El quetzal se dibuja con 1,94 veces el tamaño del objeto (89 S en el parque), igual que antes.
-  const a=aguacatillo(x,y),hq=S*o.base[4]*1.94;
+  const hq=S*o.base[4]*1.94,a=aguacatillo(x,y,hq);
   if(a){
-   sombra(ctx,x,y,a.w*.3,.65,escenas[idEscena()]?.colores?.sombra);
-   arte(ctx,'aguacatillo',x,y,a.h);quetzal.posar(ctx,a.gx,a.gy,hq,t,0,true)
+   // Una sola sombra al pie del tronco. Primero las plumas largas, después el árbol y al final el cuerpo.
+   sombra(ctx,a.rx,a.ry,a.w*.22,.65,escenas[idEscena()]?.colores?.sombra);
+   quetzal.posar(ctx,a.gx,a.gy,hq,t,0,{sinRama:true,parte:'atras'});
+   arte(ctx,'aguacatillo',a.rx,a.ry,a.h);
+   quetzal.posar(ctx,a.gx,a.gy,hq,t,0,{sinRama:true,parte:'adelante'})
   }else quetzal.posar(ctx,x,y-hq*.475,hq,t)
  }else{
   if(k!=='sloth')sombra(ctx,(x+o.cx)/2,y,w*.42,.65,esVegetal(k)?escenas[idEscena()]?.colores?.sombra:undefined);
@@ -779,16 +785,16 @@ function partida(){
   }
   ctx.globalAlpha=1
  };
- // La horqueta queda detrás de la danta, también al pasar junto al tronco. El aguacatillo, en cambio, es un árbol
- // y se ordena por su base como los demás.
- const posado=aguacatillo(0,0)?null:lista.find(o=>o.k==='quetzal');
+ // La horqueta queda detrás de la danta, también al pasar junto al tronco. Con el aguacatillo, el conjunto es un
+ // árbol y se ordena por su raíz como los demás.
+ const posado=lista.find(o=>o.k==='quetzal'&&o.yOrden===undefined);
  if(posado)pintarObjeto(posado,t);
- const extra=dibujablesSector(),orden=extra.length?lista.concat(extra):lista;
- for(let o of orden.sort((a,b)=>a.y-b.y)){
+ const extra=dibujablesSector(),orden=extra.length?lista.concat(extra):lista,base=o=>o.yOrden??o.y;
+ for(let o of orden.sort((a,b)=>base(a)-base(b))){
   if(o===posado)continue;
-  if(o.y>py+4&&tapir&&o.k!=='agua'){tapir();tapir=null}
+  if(base(o)>py+4&&tapir&&o.k!=='agua'){tapir();tapir=null}
   if(o.pintar){if(o.x>-o.w-60*S&&o.x<W+o.w+60*S)o.pintar();continue}
-  const tapa=o.y>py+4&&Math.abs(px-(o.cx??o.x))<o.w*.45&&py>o.y-o.h-20*S;
+  const c=o.oclusion||{cx:o.cx??o.x,w:o.w,h:o.h,y:o.y},tapa=c.y>py+4&&Math.abs(px-c.cx)<c.w*.45&&py>c.y-c.h-20*S;
   ctx.save();if(tapa&&o.k!=='agua')ctx.globalAlpha=.53;
   pintarObjeto(o,t);ctx.restore()
  }

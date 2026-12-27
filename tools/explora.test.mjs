@@ -871,6 +871,12 @@ test('El bosque del parque es el mismo al girar el teléfono, al volver y con o 
    const f=marcoReferencia(873,393,t.mundo);
    assert.ok(Math.hypot(f.X(p.u)-f.X(12),f.Y(p.v)-f.Y(30))>180*.62*f.S-1e-9);
    assert.ok(Math.hypot(f.X(p.u)-f.X(19),f.Y(p.v)-f.Y(15))>120*f.S-1e-9)
+  }
+  // Tampoco un arbusto o helecho sobre la raíz del aguacatillo.
+  for(const p of plan.filter(p=>!p.grande))for(const [w,h] of [[873,393],[393,873]]){
+   const f=marcoReferencia(w,h,t.mundo);
+   assert.ok(Math.hypot(f.X(p.u)-f.X(19),f.Y(p.v)-f.Y(15))>90*f.S-1e-9);
+   assert.ok(Math.hypot(f.X(p.u)-(f.X(19)-66*f.S),f.Y(p.v)-(f.Y(15)+18*f.S))>70*f.S-1e-9)
   }`)
 });
 test('Los robles se piden solo en el parque y usan oak1 y oak2 mientras faltan o si su carga falla',()=>{
@@ -878,8 +884,10 @@ test('Los robles se piden solo en el parque y usan oak1 y oak2 mientras faltan o
   recursosArte.robleJoven={src:'arte/comun/roble-joven.webp',ancho:198,alto:336,ancla:[.48,1],version:1,capitulos:[]};
   recursosArte.robleAdulto={src:'arte/comun/roble-adulto.webp',ancho:325,alto:459,ancla:[.47,1],version:1,capitulos:[]};
   recursosArte.robleVeterano={src:'arte/comun/roble-veterano.webp',ancho:670,alto:540,ancla:[.42,1],version:1,capitulos:[]};
+  recursosArte.aguacatillo={src:'arte/comun/aguacatillo.webp',ancho:480,alto:480,ancla:[.29,1],apoyoQuetzal:[338,298],version:1,capitulos:[]};
   const robles=['robleJoven','robleAdulto','robleVeterano'];
-  assert.deepEqual([...recursos.clavesDe('parque')].filter(k=>robles.includes(k)).sort(),[...robles].sort());
+  assert.deepEqual([...recursos.clavesDe('parque')].filter(k=>[...robles,'aguacatillo'].includes(k)).sort(),[...robles,'aguacatillo'].sort());
+  assert.ok(!recursos.clavesDe('portada').has('aguacatillo'));
   for(const id of ['portada','despertar','robledal','turbera'])assert.ok(robles.every(k=>!recursos.clavesDe(id).has(k)),id);
   // En la portada se prepara El despertar: los robles no se piden.
   const pedidas=[];const cargarReal=recursos.cargar;
@@ -995,22 +1003,26 @@ test('La paleta C del parque sale de los cinco colores de referencia, sin filtro
 test('El aguacatillo registrado sostiene al quetzal con una sola rama bajo las patas',()=>{
  mundo(844,390).run(`
   iniciar(R('parque'),true);
-  const ave=()=>objetos().find(o=>o.id==='ave'),llamadas=[];quetzal.posar=(...a)=>llamadas.push(a);
+  const ave=()=>objetos().find(o=>o.id==='ave'),pasos=[];quetzal.posar=(...a)=>pasos.push(['quetzal',...a]);
   for(const k of ['save','restore','translate','scale','rotate','beginPath','ellipse','fill','stroke','drawImage'])ctx[k]=()=>{};
   estado.x=19;estado.y=30;centrarCamara();
-  // Sin aguacatillo: el apoyo actual, con su propia rama.
+  // Sin aguacatillo: el apoyo actual, con su propia rama, y el quetzal se pinta antes que todo.
   let o=ave();pintarObjeto(o,0);
-  let [,x,y,h,,,sinRama]=llamadas.at(-1);
-  assert.ok(Math.abs(h-S*46*1.94)<1e-9&&Math.abs(y-(o.y-h*.475))<1e-9&&!sinRama);
-  // Con aguacatillo: el árbol al pie del quetzal y el ave en el punto de agarre, sin su rama.
-  const e={ancho:640,alto:800,ancla:[.5,1],agarre:[.62,.6]},dibujados=[];
+  let [,,x,y,h,,,op]=pasos.at(-1);const hq=S*46*1.94;
+  assert.ok(Math.abs(h-hq)<1e-9&&Math.abs(y-(o.y-hq*.475))<1e-9&&Math.abs(x-o.x)<1e-9&&!op?.sinRama&&!op?.parte);
+  // Con el aguacatillo del PR 4: el quetzal no se mueve ni cambia de tamaño, y el árbol queda debajo del agarre.
+  const e={ancho:480,alto:480,ancla:[.29,1],apoyoQuetzal:[338,298]};
   recursos.imagen=k=>k==='aguacatillo'?{}:null;recursos.entrada=k=>k==='aguacatillo'?e:null;
-  recursos.dibujar=(g,k,hh)=>{dibujados.push([k,hh]);return k==='aguacatillo'};
-  o=ave();assert.ok(Math.abs(o.h-160*S)<1e-9,'el área táctil cubre el árbol');pintarObjeto(o,0);
-  [,x,y,h,,,sinRama]=llamadas.at(-1);
-  const w=160*S*640/800;
-  assert.ok(sinRama===true,'una sola rama bajo las patas');
-  assert.ok(Math.abs(x-(o.x+.12*w))<1e-9&&Math.abs(y-(o.y-.4*160*S))<1e-9&&Math.abs(h-S*46*1.94)<1e-9);
-  assert.deepEqual(dibujados.map(d=>d[0]),['aguacatillo']);
-  assert.equal(encontrar(o.cx,o.y-o.h*.6)?.id,'ave')`)
+  const sombras=[];sombra=(g,sx,sy)=>sombras.push([sx,sy]);arte=(g,k,ax,ay,ah)=>pasos.push(['arbol',k,ax,ay,ah]);
+  pasos.length=0;o=ave();
+  assert.ok(Math.abs(o.h-hq)<1e-9&&Math.abs(o.w-S*46*1.72)<1e-9,'la zona de toque del quetzal sigue igual');
+  pintarObjeto(o,0);
+  assert.deepEqual(pasos.map(p=>p[0]==='quetzal'?p[7].parte:p[1]),['atras','aguacatillo','adelante'],'plumas, árbol y cuerpo');
+  assert.ok(pasos.filter(p=>p[0]==='quetzal').every(p=>p[7].sinRama===true&&Math.abs(p[2]-o.x)<1e-9&&Math.abs(p[3]-(o.y-hq*.475))<1e-9&&Math.abs(p[4]-hq)<1e-9));
+  const [,,rx,ry,ah]=pasos[1],alto=160*S;
+  assert.ok(Math.abs(ah-alto)<1e-9);
+  assert.ok(Math.abs(rx+(338/480-.29)*alto-o.x)<1e-9&&Math.abs(ry+(298/480-1)*alto-(o.y-hq*.475))<1e-9,'el apoyo del árbol cae en el agarre');
+  assert.equal(sombras.length,1);assert.ok(Math.abs(sombras[0][0]-rx)<1e-9&&Math.abs(sombras[0][1]-ry)<1e-9,'una sola sombra al pie del tronco');
+  assert.ok(Math.abs(o.yOrden-ry)<1e-9&&o.oclusion.w>o.w,'se ordena por la raíz y se aclara con el árbol');
+  assert.equal(encontrar(o.x,o.y-o.h*.45)?.id,'ave')`)
 });
