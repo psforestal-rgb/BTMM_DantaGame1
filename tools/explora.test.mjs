@@ -3642,3 +3642,89 @@ test('La lluvia no moja: bajo el aguacero el suelo seco no sacude a la danta y l
   sacudirDanta=real
  })()`)
 });
+
+test('El viento conserva la fase al completar la vuelta, se propaga y se amortigua con suavidad',()=>{
+ mundo(390,844).run(`(()=>{
+  const b=brisaCerro,valor=(t,x,g=0,r=0)=>b.soplo(b.actualizar(t,{gotas:g}),x,r);
+  assert.equal(b.soplo(null,12),0);
+  let suma=0,mojado=0,distancia=0,retardo=0;
+  for(let i=0;i<840;i++){
+   const t=i/10,s=valor(t,161),a=valor(t,161,1);
+   assert.ok(a>=-1&&a<.5&&s>=-1&&s<.5);
+   assert.ok(Math.abs(a-valor(t+84,161,1))<1e-11);
+   assert.ok(Math.abs(a-valor(t+.01,161,1))<.025);
+   suma+=s;mojado+=a;distancia+=Math.abs(s-valor(t,148));retardo+=Math.abs(s-valor(t,161,0,.35))
+  }
+  assert.ok(mojado<suma-100&&distancia>80&&retardo>30);
+  assert.ok(Math.abs(valor(0,12,0,.3)-valor(83.7,12))<1e-11)
+ })()`)
+});
+test('La brisa mueve solo piezas del veterano aprobado, reutiliza las máscaras y admite arte pendiente',()=>{
+ mundo(390,844).run(`(()=>{
+  let n=0;globalThis.Path2D=class{constructor(d){this.d=d;n++}};
+  const g=${grabadora()},b=brisaCerro,v=b.actualizar(3,{gotas:1}),img={},e={ancho:670,alto:540,version:2,ancla:[.42,1]};
+  const ver=()=>b.veterano(g,156,620,240,12,v);
+  recursos.imagen=()=>null;assert.equal(ver(),false);
+  recursos.imagen=k=>k==='robleVeterano'?img:null;
+  recursos.entrada=()=>e;e.version=1;assert.equal(ver(),false);e.version=2;
+  e.ancho=671;assert.equal(ver(),false);e.ancho=670;
+  assert.equal(b.veterano(g,156,620,240,12,null),false);
+  assert.equal(n,0);assert.equal(g.llamadas.length,0);
+  assert.ok(ver());const paso=g.llamadas.slice();b.actualizar(5,null);assert.ok(ver());assert.equal(n,4);
+  assert.deepEqual(paso.filter(l=>l[0]==='translate').slice(0,2),[['translate',156,620],['translate',-670*.42,-540]]);
+  assert.equal(paso.filter(l=>l[0]==='rotate').length,3);
+  assert.ok(paso.filter(l=>l[0]==='drawImage').every(l=>l[1]===img));
+  assert.equal(paso.filter(l=>l[0]==='save').length,paso.filter(l=>l[0]==='restore').length);
+  assert.notDeepEqual(paso.filter(l=>l[0]==='rotate'),g.llamadas.slice(paso.length).filter(l=>l[0]==='rotate'))
+ })()`)
+});
+test('El viento respeta el pie, espejo, sombra y selección de matas del páramo y la turbera',()=>{
+ for(const [w,h] of [[390,844],[844,390]])mundo(w,h).run(`(()=>{
+  iniciar(R('parque'),true);const plantas=plantasCerro(),copia=JSON.stringify(plantas);
+  assert.ok(matasMoviles.size>1&&matasMoviles.size<plantas.length/2);
+  assert.ok([...matasMoviles].every(p=>plantas.includes(p)&&['pajonalParamo','helechoTurbera'].includes(p[0])));
+  let llamadas=[];recursos.imagen=()=>true;arte=(g,...a)=>llamadas.push(a);
+  for(const [x,y,k] of [[158,41,'pajonalParamo'],[131.6,76,'helechoTurbera']]){
+   estado.x=x;estado.y=y;centrarCamara();
+   llamadas=[];pintarMatas(null);const fijas=llamadas;
+   assert.ok(fijas.some(l=>l[0]===k));assert.ok(fijas.every(l=>l[5]===0));
+   llamadas=[];const v=brisaCerro.actualizar(22,{gotas:1});pintarMatas(v);
+   assert.deepEqual(llamadas.map(l=>l.slice(0,5)),fijas.map(l=>l.slice(0,5)));
+   for(const [clave,px,py,h,f,a] of llamadas){
+    const p=plantas.find(p=>p[0]===clave&&X(p[1])===px&&Y(p[2])===py);
+    assert.ok(p&&matasMoviles.has(p));
+    assert.equal(f?-a:a,(clave==='pajonalParamo'?.157:.089)*brisaCerro.soplo(v,p[1],p[2]*.004))
+   }
+  }
+  assert.equal(plantasCerro(),plantas);assert.equal(JSON.stringify(plantas),copia)
+ })()`)
+});
+test('La gota se mueve con el helecho y se desprende de la hoja sin arrastrarse con ella',()=>{
+ mundo(390,844).run(`(()=>{
+  const b=brisaCerro,q={x:168,y:550},ll=[];
+  assert.equal(b.separar(1,200,620,80),false);assert.equal(b.separar(6,200,620,80),true);
+  arte=(g,...a)=>ll.push(a);
+  const tomar=(t,u)=>{b.frente(b.actualizar(t,{gotas:1}));const p=b.punta(6,q,u);return [p.px,p.py]};
+  const [x,y]=tomar(22,.89);assert.ok(Math.abs(x-q.x)>.1);
+  assert.ok(Math.abs(Math.hypot(x-200,y-620)-Math.hypot(32,70))<1e-8);
+  const [a,c]=tomar(22+.07/(.31+.027*6),.96);
+  assert.ok(Math.abs(a-x)+Math.abs(c-y)<1e-8);
+  b.frente(null);assert.equal(b.punta(6,q),q);assert.ok(ll.every(m=>m[0]==='fern2'&&m[1]===200&&m[2]===620));
+  assert.equal(Math.abs(ll.at(-1)[5]),0)
+ })()`)
+});
+test('El viento es independiente de la lluvia y se apaga en Aventura y con movimiento reducido',()=>{
+ const almacen={};
+ mundo(390,844,almacen).run(`(()=>{
+  iniciar(R('parque'),true);listo=true;datos.ciclo=datos.lluvia=datos.reducir=false;
+  const g=${grabadora()};for(const k of ['setTransform','drawImage','save','restore','fillRect','translate'])ctx[k]=g[k];
+  mosaico.grupos=[{}];luzCerro.cielo=dibujarMosaico=capasDinamicas=()=>{};
+  const vistas=[];partida=v=>vistas.push(!!v);
+  assert.equal(datos.viento,true);pintarConLuz();
+  datos.reducir=true;pintarConLuz();
+  datos.reducir=false;libre=false;pintarConLuz();
+  libre=true;datos.viento=false;pintarConLuz();
+  assert.deepEqual(vistas,[true,false,false,false]);guardar()
+ })()`);
+ mundo(844,390,almacen).run('assert.equal(datos.viento,false)')
+});

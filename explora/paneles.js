@@ -232,6 +232,7 @@ function ajustes(volver=cerrar){
  control('Reducir el movimiento','reducir',()=>{gestureMode=datos.reducir?'off':'auto';resetDantaExpressions();pintar()});
  control('Día y noche en Vida libre','ciclo');
  control('Lluvia en Vida libre','lluvia',pintar);
+ control('Viento en Vida libre','viento',pintar);
  if(!datos.peques)control('Cazador y perro en el robledal','encuentro',()=>{if(juega)actualizarMeta()});
  const f=nodo('div','fila');boton('Mi danta',()=>vestir(retornar),'',f,'hat');boton('Guía de juego',()=>ayuda(retornar),'',f,'info');
  const extras=nodo('div','fila');boton('Fotos y fuentes',()=>fuentes(retornar),'',extras);boton('Versiones anteriores',()=>versiones(retornar),'',extras);

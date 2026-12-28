@@ -251,6 +251,37 @@ function libreCerro(u,v){
  if(u>=220&&v<76&&u<257)return false;
  return !lugaresCerro.some(o=>Math.abs(o[2]-u)<3.2&&Math.abs(o[3]-v)<5)
 }
+// Las matas móviles conservan las coordenadas del plan original y la sombra
+// en el suelo. Se elige una de las grandes por sector, priorizando las de
+// delante. Las demás se pintan en las teselas como siempre.
+const matasMoviles=new Set();
+function seleccionarMatas(lista){
+ const sectores=new Set();
+ for(let i=lista.length-1;i>=0;i--){
+  const p=lista[i],[k,x,y,h]=p;
+  if(k==='pajonalParamo'?h<36:k!=='helechoTurbera'||h<31)continue;
+  const id=Math.floor(x/4.5)*100+Math.floor(y/13);
+  if(sectores.has(id))continue;
+  let tapa=false;
+  for(let j=i+1;j<lista.length&&lista[j][2]-y<3.2;j++)if(Math.abs(lista[j][1]-x)<1.9){tapa=true;break}
+  if(!tapa){matasMoviles.add(p);sectores.add(id)}
+ }
+}
+function pintarMatas(v){
+ if(X(98)>W||X(182)<0)return;
+ for(const p of matasMoviles){
+  const u=p[1],x=X(u);
+  if(x< -70*S||x>W+70*S)continue;
+  const y=Y(p[2]),h=S*p[3]*(.865+Math.min(p[2],100)*.0023);
+  if(y< -h*.25||y>H+1.3*h)continue;
+  const k=p[0],f=p[4],pasto=k==='pajonalParamo';
+  const giro=(pasto?.157:.089)*brisaCerro.soplo(v,u,p[2]*.004);
+  // El espejo cambia la orientación de la planta, no la del viento.
+  if(recursos.imagen(k))arte(ctx,k,x,y,h,f,f?-giro:giro);
+  else piezaCerro(ctx,k,x,y,h,f)
+ }
+}
+
 let plantasEste=null;
 // Vegetación baja del este, con semilla fija: la misma en cada abscisa al ir, al volver y al girar la pantalla.
 function plantasCerro(){
@@ -267,6 +298,7 @@ function plantasCerro(){
   if(libreCerro(u,v))lista.push([c<.78?'pajonalParamo':'puyaParamo',u,v,h,f])
  }
  lista.sort((a,b)=>a[2]-b[2]);
+ seleccionarMatas(lista);
  return plantasEste=lista
 }
 function cintaCerro(g,linea,ancho,color){
@@ -311,12 +343,13 @@ function ambientesEste(g){
   cintaCerro(g,p.sendaPoblado,19*S,'#a37b4f');cintaCerro(g,p.sendaPoblado,15*S,tierra||'#ecdcb2');g.restore()
  }
  // Vegetación baja con su sombra, ordenada de norte a sur.
- for(const [k,u,v,h,f] of plantasCerro()){
+ for(const p of plantasCerro()){
+  const [k,u,v,h,f]=p;
   // Las matas del atlas, más grandes de por sí, se achican para no tapar el suelo.
   const alto=S*h*(.865+Math.min(v,100)*.0023)*(/^(grass|fern|shrub)/.test(k)?.6:1),x=X(u),y=Y(v);
   if(fueraDeZona(x,y,alto*1.2))continue;
   if(k!=='grass1'&&k!=='rocaParamo')sombra(g,x,y,alto*.3,.6,terreno().colores?.sombra);
-  piezaCerro(g,k,x,y,alto,f)
+  if(!matasMoviles.has(p))piezaCerro(g,k,x,y,alto,f)
  }
 }
 // Piezas altas del este que se ordenan con la danta y las visitas, como los árboles del bosque.

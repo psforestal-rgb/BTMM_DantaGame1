@@ -1093,6 +1093,90 @@ function gotitas(q){
  }
  ctx.restore()
 }
+// Vida libre. El reloj del Cerro también mueve el follaje. Cada componente da
+// un número entero de vueltas en 84 s, incluida la fase de las plantas rezagadas.
+const brisaCerro=(()=>{
+ const aire={fase:0,lluvia:0};
+ function actualizar(t,c){
+  aire.fase=TAU*(t%CICLO_LIBRE)/CICLO_LIBRE;
+  aire.lluvia=c?.gotas||0;
+  return aire
+ }
+ // El viento viene de la derecha. La misma ráfaga llega más tarde a las
+ // plantas de la izquierda. Al cesar hay un pequeño retorno elástico.
+ function soplo(v,u,retardo=0){
+  if(!v)return 0;
+  const a=v.fase-retardo*TAU/CICLO_LIBRE;
+  const p=a*17+u*.138,ola=.5+.5*Math.sin(9*a+.066*u);
+  const pico=ola*ola*(.72+.28*Math.cos(5*a-.075*u));
+  const libre=.25*Math.sin(p)+.12*Math.sin(31*a+u*.23)-pico*.71;
+  const r=libre*(1+.18*v.lluvia)-v.lluvia*(.37+.11*Math.sin(11*a));
+  // Amortiguación progresiva para que una ráfaga fuerte no congele la punta.
+  return r<-.64?-.64+(r+.64)/(1-(r+.64)/.36):r
+ }
+ // La geometría pertenece solo al veterano aprobado, versión 2. Se guardan
+ // las máscaras una vez. Ninguna de ellas contiene al quetzal ni su rama.
+ let cortes;
+ function mascaras(){
+  if(cortes)return cortes;
+  const rama='M425 292H536V316H577V336H621V421H425Z';
+  const musgo='M581 256H627V334H581Z';
+  const hojas='M281 163C273 151 258 141 245 145Q253 132 273 139Q265 129 256 125Q268 117 283 135Q284 122 292 114Q298 116 299 133Q311 120 323 126Q313 130 306 139Q322 135 332 147Q309 145 296 164Z';
+  return cortes={
+   fijo:new Path2D('M-1 -1H671V541H-1Z M440 292H536V316H577V336H621V421H440Z M581 261H627V334H581Z'),
+   rama:new Path2D(rama),musgo:new Path2D(musgo),hojas:new Path2D(hojas)
+  }
+ }
+ function recorte(g,img,path,x,y,w,h,px,py,giro){
+  g.save();g.translate(px,py);g.rotate(giro);g.translate(-px,-py);
+  g.clip(path);g.drawImage(img,x,y,w,h,x,y,w,h);g.restore()
+ }
+ function veterano(g,x,y,h,u,v){
+  if(!v||typeof Path2D==='undefined')return false;
+  if(g===ctx&&(x+h*.8<0||x-h*.55>W||y<0||y>H+h))return true;
+  const k='robleVeterano',img=recursos.imagen(k),e=img&&recursos.entrada(k);
+  if(!e||e.ancho!==670||e.alto!==540||e.version!==2||e.ancla?.[0]!==.42||e.ancla[1]!==1)return false;
+  const m=mascaras();
+  g.save();g.translate(x,y);g.scale(h/540,h/540);g.translate(-670*.42,-540);
+  g.save();g.clip(m.fijo,'evenodd');g.drawImage(img,0,0,670,540);g.restore();
+  recorte(g,img,m.rama,425,292,196,129,434,338,.044*soplo(v,u,.31));
+  recorte(g,img,m.musgo,581,256,46,78,603,258,-.115*soplo(v,u,.48));
+  // Al inclinar la roseta se entreven hojas verdes de la misma copa. La
+  // horqueta, el pie de la bromelia y el helecho de abajo no cambian de lugar.
+  g.save();g.clip(m.hojas);g.drawImage(img,313,55,90,52,243,113,90,52);g.restore();
+  recorte(g,img,m.hojas,243,113,90,52,289,162,.156*soplo(v,u,.09));
+  g.restore();return true
+ }
+ // Solo se separan los tres helechos centrales. Los laterales y la sombra
+ // permanecen en el marco fijo. Mismo origen que las gotas de la lluvia.
+ const helechos=[];
+ function separar(i,x,y,h){
+  if(i!==6&&i!==8&&i!==10)return false;
+  helechos[i]={x,y,h,giro:0};
+  return true
+ }
+ let vientoMarco;
+ function frente(v){
+  vientoMarco=v;
+  for(let i=6;i<helechos.length;i+=2){
+   const f=helechos[i];if(!f)continue;
+   f.giro=.13*soplo(v,20*f.x/W,(i-6)*.046);
+   arte(ctx,'fern2',f.x,f.y,f.h,true,-f.giro)
+  }
+ }
+ function punta(i,q,u=0){
+  const f=helechos[i];
+  if(!f||!vientoMarco)return q;
+  // Al soltarse, la gota conserva la posición de salida aunque vuelva la hoja.
+  const dt=Math.max(0,u-.89)/(.31+.027*i);
+  const giro=dt?.13*soplo(vientoMarco,20*f.x/W,(i-6)*.046+dt):f.giro;
+  const c=Math.cos(giro),s=Math.sin(giro),dx=q.x-f.x,dy=q.y-f.y;
+  f.px=f.x+dx*c-dy*s;f.py=f.y+dx*s+dy*c;
+  return f
+ }
+ return {actualizar,soplo,veterano,separar,frente,punta}
+})();
+
 function frente(g){
  let home=!juega,h=home?H*.25:H*.082;
  if(ancho)h*=1.34;
@@ -1101,8 +1185,11 @@ function frente(g){
  for(let k=0;k<(home?20:11);k++){
   const x=r()*W;if(home&&Math.abs(x/W-(ancho?.68:.5))<.19)continue;
   const alto=h*(.35+.69*r());
-  arte(g,k%2?'fern1':'fern2',x,H+h*.15,alto,k%2===0);
-  if(!home&&enCerro())lluviaCerro.fijarHoja(k,x,H+h*.15,alto)
+  if(!home&&enCerro()&&g!==lienzoNulo){
+   lluviaCerro.fijarHoja(k,x,H+h*.15,alto);
+   if(brisaCerro.separar(k,x,H+h*.15,alto))continue
+  }
+  arte(g,k%2?'fern1':'fern2',x,H+h*.15,alto,k%2===0)
  }
  for(let x of [0,W]){orilla(g,x,H+5,h*1.05,!!x);if(home)arte(g,'dalia2',x+(x?-1:1)*.15*h,H+h*.07,h*.75)}
 }
@@ -1223,7 +1310,7 @@ function brillos(x,y,r,t){
   const a=k*2.4,dist=r*(.6+.35*Math.sin(t*2.4+k));oval(ctx,x+Math.cos(a)*dist,y+Math.sin(a)*dist,2.4*S,2.4*S,'#fff9b1','#b5753c',.55)
  }
 }
-function pintarObjeto(o,t){
+function pintarObjeto(o,t,viento=null){
  let {id,k,x,y,w,h}=o;
  const objetivo=id===actual()?.[0],focus=objetivo&&pistaT>0;
  if(o.cy!=null&&(k==='agua'||k==='barro')){
@@ -1265,7 +1352,11 @@ function pintarObjeto(o,t){
    ctx.beginPath();ctx.rect(x-w,y-h*1.1,2*w,h*1.35);ctx.moveTo(x+w*.23,y-h*.96);ctx.arc(x+w*.06,y-h*.96,w*.17,0,TAU);ctx.clip('evenodd')
   }
   if(o.imagen==='visitanteCamara')arte(ctx,o.imagen,x,y,h,false,0,'reposo');
-  else arte(ctx,o.imagen||k,x,y,h,k==='coati'||k==='danto',o.imagen?0:rot);
+  else if((o.imagen||k)==='robleVeterano'&&viento){
+   if(!brisaCerro.veterano(ctx,x,y,h,o.base[2],viento))arte(ctx,o.imagen||k,x,y,h)
+  }else if(o.imagen==='helechoTurbera'&&viento){
+   arte(ctx,o.imagen,x,y,h,false,.103*brisaCerro.soplo(viento,o.base[2],.23))
+  }else arte(ctx,o.imagen||k,x,y,h,k==='coati'||k==='danto',o.imagen?0:rot);
   if((idEscena()==='poblado'&&id==='casa'||id==='casaCerro')&&recursos.imagen('casaPoblado')&&recursos.imagen('mascotasPoblado')){
    // La ventana se coloca con relación a la fachada, también al girar.
    arte(ctx,'mascotasPoblado',x-w*.253,y-h*.262,w*.227/recursos.proporcion('mascotasPoblado'))
@@ -1304,7 +1395,7 @@ function huella(g,x,y,a,r,color){
  for(let i=-1;i<=1;i++)oval(g,i*2.9,1.65*Math.abs(i),1.25,2.1,color,'',1,i*.53);
  oval(g,0,3.65,2.74,1.8,color);g.restore()
 }
-function partida(){
+function partida(viento=null){
  const t=datos.reducir?0:tiempo,lista=objetos(),obj=lista.find(o=>o.id===actual()?.[0]);
  const px=X(estado.x),py=Y(estado.y);
  if(rasgo('carretera'))trafico(t);
@@ -1358,7 +1449,7 @@ function partida(){
   if(o.pintar){if(o.x>-o.w-60*S&&o.x<W+o.w+60*S)o.pintar();continue}
   const c=o.oclusion||{cx:o.cx??o.x,w:o.w,h:o.h,y:o.y},tapa=c.y>py+4&&Math.abs(px-c.cx)<c.w*.45&&py>c.y-c.h-20*S;
   ctx.save();if(tapa&&!esPlano(o.k))ctx.globalAlpha=.53;
-  pintarObjeto(o,t);ctx.restore()
+  pintarObjeto(o,t,viento);ctx.restore()
  }
  if(tapir)tapir();
  capasDinamicas(100,210);
@@ -1480,7 +1571,8 @@ const lluviaCerro=(()=>{
   for(let i=0;i<hojas.length;i++){
    const q=hojas[i];if(!q)continue;
    const u=(c.t*(.31+.027*i)+i*.373)%1;
-   const x=q.x,y=q.y+19*k*smoothstep(.89,1,u);
+   const punta=brisaCerro.punta(i,q,u);
+   const x=punta.px??q.x,y=(punta.py??q.y)+19*k*smoothstep(.89,1,u);
    const r=k*(1.32+1.55*smoothstep(.03,.87,u));
    ctx.globalAlpha=c.hojas*smoothstep(0,.13,u)*(1-smoothstep(.92,1,u));
    oval(ctx,x,y,r,r*1.13,'#94d7cc','#235d58',.76*k);
@@ -1695,13 +1787,15 @@ function pintar(){
  }
  const luz=cerro&&datos.ciclo?luzDelCerro(tiempoLibre):null;
  const clima=cerro&&datos.lluvia&&!datos.reducir?climaDelCerro(tiempoLibre%CICLO_LIBRE,diaDelCerro(),estado.x):null;
+ const viento=cerro&&datos.viento&&!datos.reducir?brisaCerro.actualizar(tiempoLibre,clima):null;
  const nube=clima?.nube||0;
  if(cerro)luzCerro.cielo(luz,visible,nube);
  if(mundoGrande()&&mosaico.grupos.length)dibujarMosaico(ctx,visible);
+ if(cerro)pintarMatas(viento);
  if(luz||nube)luzCerro.aire(luz,nube,luz?.t??clima.t);
  if(clima)lluviaCerro.caer(clima);
  capasDinamicas(0,100);
- if(juega)partida();else{portada();capasDinamicas(100,210)}
+ if(juega)partida(viento);else{portada();capasDinamicas(100,210)}
  if(!clima?.gotas)capasDinamicas(210,220);
  else if(clima.gotas<.35){
   ctx.save();ctx.globalAlpha=1-smoothstep(0,.35,clima.gotas);
@@ -1710,6 +1804,7 @@ function pintar(){
  // El marco de helechos ocupa solo el extremo inferior de esta escena.
  if(cerro)ctx.drawImage(borde,0,borde.height*.80,borde.width,borde.height*.20,0,H*.80,W,H*.20);
  else ctx.drawImage(borde,0,0,W,H);
+ if(cerro)brisaCerro.frente(viento);
  capasDinamicas(220,Infinity);
  if(clima)lluviaCerro.rocio(clima);
  if(luz&&luz.noche>0)luzCerro.noche(luz)
