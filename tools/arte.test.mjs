@@ -846,3 +846,54 @@ test('Las hojas de fotogramas avanzan, cierran el bucle y se quedan quietas con 
  assert.deepEqual(celda('e,9,false'),[128,128,128,128]);
  assert.deepEqual(celda('{ancho:90,alto:40},5,false'),[0,0,90,40])
 });
+
+function recorridoDeReferencia(){
+ const src=readFileSync(new URL('../docs/identidad-visual/recorrido/enlace.js',import.meta.url),'utf8');
+ return vm.runInNewContext(src+'\ncorredorLibre()')
+}
+test('Vida libre · El recorrido conserva el parque y los guardados en los siete ambientes',()=>{
+ const r=recorridoDeReferencia(),antiguo={x:79,y:36,dir:-1},p=r.restaurar(antiguo);
+ assert.deepEqual([p.x,p.y,p.dir,p.version],[79,36,-1,2]);
+ assert.equal(r.restaurar({x:205}).x,98);
+ assert.equal(r.restaurar({version:2,x:251.2}).x,251.2);
+ assert.deepEqual(Array.from(r.hitos,o=>o.id),['robledal','senderos','puesto','turbera','paramo','carretera','poblado']);
+ for(const o of r.hitos){
+  const a=r.restaurar({version:2,x:o.x,y:o.y,dir:-1,t:195.4,reloj:18.75});
+  assert.equal(r.ubicar(a.x).id,o.id);
+  assert.equal(JSON.stringify(r.restaurar(JSON.parse(JSON.stringify(a)))),JSON.stringify(a));
+  assert.ok(Math.abs(a.x-r.dePorcentaje(r.aPorcentaje(a.x)))<1e-8)
+ }
+ const q=r.restaurar({version:2,x:Infinity,y:NaN,dir:0,t:-1});
+ assert.deepEqual([q.x,q.y,q.dir,q.t],[79,36,1,0])
+});
+test('Vida libre · Las doce transiciones de ida y vuelta conservan reloj, dirección y altura',()=>{
+ const r=recorridoDeReferencia(),p=r.restaurar({version:2,x:0,y:48,t:123,reloj:9.75}),vistos=[r.indice(p.x)];
+ for(const dx of [.25,-.25])for(let j=0;j<1040;j++){
+  const u=p.x,e=r.mover(p,dx,0);
+  if(e.cambio)vistos.push(r.indice(p.x));
+  assert.equal(p.x,u+dx);assert.equal(p.y,48);assert.equal(p.t,123);assert.equal(p.reloj,9.75);
+  assert.equal(p.dir,Math.sign(dx));
+  assert.ok(r.plano.limiteNorte>r.plano.asfalto[1]+r.transversal(p.x))
+ }
+ assert.deepEqual(vistos,[0,1,2,3,4,5,6,5,4,3,2,1,0]);
+ for(const x of [100,140,180,220]){
+  const m=r.mezclar(x);assert.equal(m.q,.5);
+  assert.equal(r.mezclar(x-6).q,0);assert.equal(r.mezclar(x+6).q,1)
+ }
+});
+test('Vida libre · La danta espera a ambos lados del lastre y distingue la charca de baño',()=>{
+ const r=recorridoDeReferencia(),p=r.restaurar({x:87,y:36,dir:1});
+ for(const d of [1,-1]){
+  p.x=d===1?87:93;
+  assert.ok(r.mover(p,d*10,0,true).esperar);
+  assert.equal(p.x,d===1?87.9:92.5);
+  assert.equal(r.mover(p,d*10,0,false).paso[0],d*10)
+ }
+ assert.equal(r.vehiculo(10),null);assert.ok(r.vehiculo(15));assert.equal(r.vehiculo(27),null);
+ for(const [x,y] of r.plano.agua.slice(0,4))assert.equal(r.enAgua(x,y),false);
+ p.x=122;p.y=76;assert.ok(r.mover(p,9.6,0).entra);assert.equal(r.mover(p,.5,0).entra,false);
+ assert.equal(r.mover(p,6,0).sacudir,true);assert.equal(r.mover(p,1,0).sacudir,false);
+ r.mover(p,0,-1000);assert.equal(p.y,10.5);
+ assert.equal(r.enBahia(...r.plano.torre),false);
+ for(const [x,y] of [[148.3,13.2],[150.6,14],[173.8,13.7]])assert.ok(r.enBahia(x,y))
+});

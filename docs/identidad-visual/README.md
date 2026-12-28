@@ -14,6 +14,8 @@ La paleta elegida para los siete capítulos y Vida libre es [C · Explorador nat
 
 ## Los siete escenarios forman una sola matriz de paisaje
 
+[Recorrido continuo de Vida libre](recorrido/README.md) reúne la [lámina con siete vistas](muestras/recorrido-continuo.webp), el plano, la composición del terreno y las pruebas de ida y vuelta. La propuesta amplía el parque por el este con las coordenadas del PR de integración. El boceto histórico de la v9 que sigue sirve como referencia de lugares y usos.
+
 En **Vida libre**, la danta puede salir del puesto, bajar por el sendero, bordear las charcas y regresar por el robledal. Puede darse vuelta a medio camino y volver a encontrar el mismo árbol. El terreno continúa bajo sus patas mientras la cámara la acompaña. Los números del plano corresponden al relato de **Aventura**. El jugador elige el recorrido en Vida libre.
 
 [![En el parque hay visitantes en el puesto y sobre los senderos. La turbera queda libre de visitas. En el páramo las personas permanecen en las bahías de la Interamericana. Una torre sobresale entre los arbustos. En el poblado se encuentran habitantes y turistas.](vida-libre.webp)](vida-libre.webp)
