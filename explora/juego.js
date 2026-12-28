@@ -318,6 +318,7 @@ function cerca(o){
 function encontrar(mx,my){
  let mejor=null,n=Infinity;
  for(const o of objetos()){
+  if((o.id==='ave'||o.id==='otra')&&tocaAve(o,mx,my))return o;
   // La charca y el barro de la turbera se tocan sobre su centro visible (cy), con la elipse de su zona.
   const zona=o.cy!=null,charca=zona&&o.k==='agua';
   const ancho=Math.max(24,o.w*(charca?.36:zona?.44:.53)),alto=Math.max(24,o.h*(charca?.36:zona?.4:.575));

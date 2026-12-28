@@ -344,3 +344,5 @@ La luz del día y la noche del Cerro no usa piezas nuevas: el sol, la luna, las 
 La lluvia del Cerro tampoco usa piezas: los trazos, las ondas y las gotas se dibujan por código. Las gotas se anclan a las puntas de los helechos `fern1` y `fern2` del primer plano con proporciones fijas de su alto; si cambia el dibujo de esos helechos, hay que revisar esas proporciones en `lluviaCerro.fijarHoja`. La charca debe seguir siendo la elipse de `zonaCharcaCerro()`, porque las ondas nacen dentro de ella.
 
 El viento recorta el roble veterano con máscaras fijas en las coordenadas de su versión 2 de 670 × 540 con ancla [0,42, 1]: la rama baja derecha, el musgo de esa rama y la bromelia roja. Una versión nueva de `robleVeterano` se dibuja entera, sin viento, hasta que se revisen esas máscaras en `brisaCerro`. Tampoco hay piezas nuevas para el viento.
+
+El vuelo del colibrí recorta `hum2` del atlas con máscaras fijas para un rectángulo de 238 × 147; si cambia ese tamaño, o si `hum2` llega como imagen registrada aparte, el colibrí se dibuja entero sin separar las alas. El vuelo del quetzal usa `apoyoQuetzal` del aguacatillo para el punto entre los dedos.

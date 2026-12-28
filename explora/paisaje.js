@@ -1310,8 +1310,33 @@ function brillos(x,y,r,t){
   const a=k*2.4,dist=r*(.6+.35*Math.sin(t*2.4+k));oval(ctx,x+Math.cos(a)*dist,y+Math.sin(a)*dist,2.4*S,2.4*S,'#fff9b1','#b5753c',.55)
  }
 }
+// Los vuelos se calculan con el reloj del paseo. El final de cada visita
+// coincide con la pose de descanso antes de la noche y del cambio de día.
+function horaAves(){
+ const t=tiempoLibre%CICLO_LIBRE;
+ return datos.reducir||datos.ciclo&&t>=42?0:t
+}
+function aveDelCerro(o){
+ if(!libre||!enCerro())return null;
+ if(o.id==='ave'&&o.k==='quetzal')return quetzal.viaje(horaAves());
+ if(o.id==='otra'&&o.k==='dalia2')return colibriCerro.visita(horaAves());
+ return null
+}
+// El toque en el animal en movimiento remite al objeto original. Su raíz,
+// el lugar al que camina la danta y la elipse de siempre siguen disponibles.
+function tocaAve(o,mx,my){
+ const q=aveDelCerro(o);if(!q)return false;
+ if(o.id==='ave'){
+  const e=o.h/172,dx=(mx-o.x)/e-q.x,dy=(my-o.y+.475*o.h)/e-q.y;
+  return quetzal.contiene(q,dx,dy,e)
+ }
+ const r=o.h/108,c=Math.cos(q.giro),s=Math.sin(q.giro);
+ const x=q.x+11*Math.sin(q.angulo),y=q.y-11*Math.cos(q.angulo);
+ return Math.hypot(mx-o.x-r*(x*c-y*s),my-o.y-r*(x*s+y*c))<Math.max(22,24*r)
+}
 function pintarObjeto(o,t,viento=null){
  let {id,k,x,y,w,h}=o;
+ const visita=id==='otra'?aveDelCerro(o):null;
  const objetivo=id===actual()?.[0],focus=objetivo&&pistaT>0;
  if(o.cy!=null&&(k==='agua'||k==='barro')){
   // La charca y el barro de la turbera ya están en el fondo. La charca solo se destaca al pedir una pista.
@@ -1333,7 +1358,19 @@ function pintarObjeto(o,t,viento=null){
  }else if(k==='quetzal'){
   // El quetzal se dibuja con 1,94 veces el tamaño del objeto (89 S en el parque), igual que antes.
   const hq=S*o.base[4]*1.94,a=aguacatillo(x,y,hq);
-  if(a){
+  const q=aveDelCerro(o);
+  if(q){
+   if(x+2*h<0||x-2*h>W||y+h<0||y-2.5*h>H)return;
+   const gy=y-hq*.475;
+   if(a)sombra(ctx,a.rx,a.ry,a.w*.22,.65,escenas[idEscena()]?.colores?.sombra);
+   quetzal.volar(ctx,x,gy,hq,horaAves(),q,'atras');
+   if(a)arte(ctx,'aguacatillo',a.rx,a.ry,a.h);
+   else{
+    ctx.save();ctx.translate(x,gy);ctx.scale(hq/172,hq/172);
+    ctx.lineCap=ctx.lineJoin='round';quetzal.rama(ctx,0);ctx.restore()
+   }
+   quetzal.volar(ctx,x,gy,hq,horaAves(),q,'adelante')
+  }else if(a){
    // Una sola sombra al pie del tronco. Primero las plumas largas, después el árbol y al final el cuerpo.
    sombra(ctx,a.rx,a.ry,a.w*.22,.65,escenas[idEscena()]?.colores?.sombra);
    quetzal.posar(ctx,a.gx,a.gy,hq,t,0,{sinRama:true,parte:'atras'});
@@ -1342,7 +1379,7 @@ function pintarObjeto(o,t,viento=null){
   }else quetzal.posar(ctx,x,y-hq*.475,hq,t)
  }else{
   if(k!=='sloth'&&!esPlano(k))sombra(ctx,(x+o.cx)/2,y,w*.42,.65,(o.imagen||esVegetal(k))?escenas[idEscena()]?.colores?.sombra:undefined);
-  const rot=['dalia','dalia2','hojas','bambu','bayas','arbusto'].includes(k)?Math.sin(t*1.4+x)*.032:0;
+  const rot=visita?.giro??(['dalia','dalia2','hojas','bambu','bayas','arbusto'].includes(k)?Math.sin(t*1.4+x)*.032:0);
   if(k==='coati')x+=Math.sin(t*1.05)*7*S;
   if(k==='brote'&&florecer>0){
    h*=.4+.6*smoothstep(0,1.4,1.4-florecer)
@@ -1368,9 +1405,14 @@ function pintarObjeto(o,t,viento=null){
   patrulla.cabana(ctx,x-w*.38,y+h*.085,h*.72,t)
  }
  if(id==='otra'&&rasgo('colibri')&&(libre||estado.paso>=1)){
-  const vuela=libre||estado.paso>=2;
-  const dx=vuela?(-.43+Math.cos(t*1.8)*.12):-.83;
-  arte(ctx,Math.floor(t*15)%2?'hum2':'hum1',x+h*dx,y-h*(vuela?.98:.76)+Math.sin(4*t)*6*S,26*S,false,.1)
+  if(visita){
+   if(x+1.3*h>0&&x-1.3*h<W&&y>0&&y-1.65*h<H)colibriCerro.pintar(ctx,x,y,h,visita)
+  }
+  else{
+   const vuela=libre||estado.paso>=2;
+   const dx=vuela?(-.43+Math.cos(t*1.8)*.12):-.83;
+   arte(ctx,Math.floor(t*15)%2?'hum2':'hum1',x+h*dx,y-h*(vuela?.98:.76)+Math.sin(4*t)*6*S,26*S,false,.1)
+  }
  }
  if(focus)brillos(o.cx,y-h*.5,Math.max(h,w)*.63,t)
 }
@@ -1441,7 +1483,8 @@ function partida(viento=null){
  // La horqueta queda detrás de la danta, también al pasar junto al tronco. Con el aguacatillo, el conjunto es un
  // árbol y se ordena por su raíz como los demás.
  const posado=lista.find(o=>o.k==='quetzal'&&o.yOrden===undefined);
- if(posado)pintarObjeto(posado,t);
+ const reposo=libre&&enCerro()&&!datos.reducir?tiempoLibre%CICLO_LIBRE:t;
+ if(posado)pintarObjeto(posado,reposo);
  const extra=dibujablesSector(),orden=extra.length?lista.concat(extra):lista,base=o=>o.yOrden??o.y;
  for(let o of orden.sort((a,b)=>base(a)-base(b))){
   if(o===posado)continue;
@@ -1449,7 +1492,7 @@ function partida(viento=null){
   if(o.pintar){if(o.x>-o.w-60*S&&o.x<W+o.w+60*S)o.pintar();continue}
   const c=o.oclusion||{cx:o.cx??o.x,w:o.w,h:o.h,y:o.y},tapa=c.y>py+4&&Math.abs(px-c.cx)<c.w*.45&&py>c.y-c.h-20*S;
   ctx.save();if(tapa&&!esPlano(o.k))ctx.globalAlpha=.53;
-  pintarObjeto(o,t,viento);ctx.restore()
+  pintarObjeto(o,o.k==='quetzal'?reposo:t,viento);ctx.restore()
  }
  if(tapir)tapir();
  capasDinamicas(100,210);

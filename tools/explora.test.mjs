@@ -3728,3 +3728,130 @@ test('El viento es independiente de la lluvia y se apaga en Aventura y con movim
  })()`);
  mundo(844,390,almacen).run('assert.equal(datos.viento,false)')
 });
+
+test('Vuelo · el quetzal se impulsa, gira dos veces, recoge las patas y apoya antes de que termine la cola',()=>{
+ mundo(390,844).run(`(()=>{
+  const plan=quetzal.viaje;
+  assert.equal(plan(0),null);assert.equal(plan(6),null);
+  let antes,giros=0,rumbo=1,der=0,izq=0;
+  for(let i=0;i<=420;i++){
+   const t=2+i/100,q=plan(t);
+   if(!q)continue;
+   if(!q.aire){assert.equal(q.x,0);assert.equal(q.y,0);assert.equal(q.angulo,0);assert.equal(q.recoge,0)}
+   else assert.ok(q.y<0);
+   if(q.lado*rumbo<0){giros++;rumbo=-rumbo}
+   if(antes)assert.ok(Math.hypot(q.x-antes.x,q.y-antes.y)<7,'sin salto de trayectoria');
+   der=Math.max(der,q.x);izq=Math.min(izq,q.x);antes=q
+  }
+  assert.equal(giros,2);assert.ok(der>190&&izq< -85);
+  assert.ok(plan(2.4).flex>.95);assert.equal(plan(2.5).aire,false);
+  assert.equal(plan(3.6).recoge,1);assert.equal(plan(4.99).aire,true);
+  assert.equal(plan(5).aire,false);assert.ok(plan(5).cola>.5);
+  assert.ok(plan(5.09).flex>.8);assert.ok(plan(5.48).cola>0);
+  assert.ok(Math.abs(plan(5.93).cola)<.001)
+ })()`)
+});
+test('Vuelo · el pico sigue el centro de la dalia en ambas tomas, incluso cuando cambian las alas',()=>{
+ mundo(390,844).run(`(()=>{
+  const pos=colibriCerro.visita(0);let n=0,picos=0,antes;
+  assert.equal(pos.alas,0);assert.equal(pos.aire,0);
+  for(let i=0;i<=840;i++){
+   const q=colibriCerro.visita(i/100);
+   if(q.aire===0){assert.equal(q.x,pos.x);assert.equal(q.y,pos.y);assert.equal(q.angulo,pos.angulo)}
+   if(antes)assert.ok(Math.hypot(q.x-antes.x,q.y-antes.y)<1.7);
+   if(q.toma===1){
+    n++;if(antes.toma<1)picos++;
+    const c=Math.cos(q.angulo),s=Math.sin(q.angulo);
+    const x=q.x+.24*(121*c+72*s),y=q.y+.24*(121*s-72*c);
+    assert.ok(Math.hypot(x+4,y+89)<1e-9,'punta de hum2 en (-4, -89)')
+   }
+   antes=q
+  }
+  assert.equal(picos,2);assert.ok(n>140);
+  assert.ok(colibriCerro.visita(3.12).batir!==colibriCerro.visita(3.18).batir)
+ })()`)
+});
+test('Vuelo · se tocan las aves en el aire sin mover el objetivo, la percha ni la flor',()=>{
+ for(const [w,h] of [[320,568],[390,844],[844,390],[1024,768]])mundo(w,h).run(`(()=>{
+  iniciar(R('parque'),true);datos.reducir=false;
+  for(const id of ['ave','otra']){
+   const q=id==='ave';
+   estado.x=q?21.3:75;estado.y=q?20:63;centrarCamara();
+   const o=objetos().find(o=>o.id===id),fijo=[o.x,o.y,o.cx,o.w,o.h];
+   for(const t of [1.63,2.6,3.12,3.49,4.21,4.79,5,5.6]){
+    tiempoLibre=t;const v=aveDelCerro(o);
+    const p=objetos().find(p=>p.id===id);
+    assert.deepEqual([p.x,p.y,p.cx,p.w,p.h],fijo);
+    assert.equal(encontrar(o.x,o.y-.46*o.h)?.id,id);
+    if(!v)continue;
+    const x=q?o.x+v.x*o.h/172:o.x+o.h/108*v.x;
+    const y=q?o.y-o.h*.475+(v.y-35)*o.h/172:o.y+o.h/108*(v.y-11);
+    assert.equal(encontrar(x,y)?.id,id);
+    if(q&&t===3.12){observar();ir(x,y,true);assert.ok(datos.album.includes('quetzal'))}
+    if(!q&&t===1.63){ir(x,y,true);assert.deepEqual([destino.x,destino.y,destino.id],[74,60,'otra']);dejarControl()}
+   }
+  }
+ })()`)
+});
+test('Vuelo · pausa, giro y guardado recuperan la misma fase, sin modificar la partida de Aventura',()=>{
+ const db={};
+ const uno=mundo(390,844,db);uno.run(`(()=>{
+  iniciar(R('despertar'));guardar();const a=JSON.stringify(datos.partida);
+  iniciar(R('parque'),true);tiempoLibre=87.125;
+  const objeto=id=>objetos().find(o=>o.id===id);
+  const q=aveDelCerro(objeto('ave'));assert.ok(q.aire);
+  panel.open=true;avanzar(.35);panel.open=false;
+  assert.deepEqual(aveDelCerro(objeto('ave')),q);
+  guardar();assert.equal(datos.paseo.reloj,3.125);assert.equal(JSON.stringify(datos.partida),a)
+ })()`);
+ mundo(844,390,db).run(`(()=>{
+  iniciar(R('parque'),true);assert.equal(tiempoLibre,3.125);
+  const o=id=>objetos().find(o=>o.id===id);
+  assert.deepEqual(aveDelCerro(o('ave')),quetzal.viaje(3.125));
+  assert.deepEqual(aveDelCerro(o('otra')),colibriCerro.visita(3.125));
+  for(const t of [0,42,84,168]){tiempoLibre=t;assert.equal(aveDelCerro(o('ave')),null);assert.equal(aveDelCerro(o('otra')).aire,0)}
+ })()`)
+});
+test('Vuelo · el descanso nocturno y Reducir el movimiento respetan los otros modos',()=>{
+ mundo(390,844).run(`(()=>{
+  iniciar(R('parque'),true);
+  const o=id=>objetos().find(o=>o.id===id),q=o('ave'),h=o('otra');
+  datos.ciclo=true;tiempoLibre=45.125;
+  assert.equal(aveDelCerro(q),null);assert.equal(aveDelCerro(h).alas,0);
+  datos.ciclo=false;assert.ok(aveDelCerro(q).aire);assert.equal(aveDelCerro(h).toma,1);
+  datos.reducir=true;
+  for(let t=0;t<85;t+=.25){
+   tiempoLibre=t;assert.equal(aveDelCerro(q),null);assert.deepEqual(aveDelCerro(h),colibriCerro.visita(0))
+  }
+  datos.reducir=false;
+  for(const ruta of ['despertar','senderos','robledal','paramo']){
+   iniciar(R(ruta));tiempoLibre=3.125;assert.equal(aveDelCerro(q),null);assert.equal(aveDelCerro(h),null)
+  }
+ })()`)
+});
+test('Vuelo · un solo árbol o una sola horqueta, y las dos alas del colibrí con y sin máscaras',()=>{
+ mundo(390,844).run(`(()=>{
+  globalThis.Path2D=class{constructor(d){this.d=d}};iniciar(R('parque'),true);
+  const g=${grabadora()},ll=g.llamadas;
+  for(const k of ['save','restore','translate','rotate','scale','beginPath','ellipse','fill','stroke','clip','drawImage'])ctx[k]=g[k];
+  const o=id=>objetos().find(o=>o.id===id);
+  estado.x=19;estado.y=22;centrarCamara();
+  const propio=quetzal.rama;let ramas=0,arboles=0;
+  quetzal.rama=(...v)=>{ramas++;propio(...v)};
+  arte=(g,k)=>{if(k==='aguacatillo')arboles++};
+  tiempoLibre=3.3;recursos.imagen=()=>null;pintarObjeto(o('ave'),tiempoLibre);
+  assert.equal(ramas,1);assert.equal(arboles,0);
+  recursos.imagen=k=>k==='aguacatillo'?{}:null;
+  recursos.entrada=k=>k==='aguacatillo'?{ancho:480,alto:480,ancla:[.29,1],apoyoQuetzal:[338,298]}:null;
+  for(const t of [2.45,3.1,4.6,5,5.3]){tiempoLibre=t;pintarObjeto(o('ave'),t)}
+  assert.equal(ramas,1);assert.equal(arboles,5);
+  assert.equal(ll.filter(a=>a[0]==='save').length,ll.filter(a=>a[0]==='restore').length);
+  const v=colibriCerro.visita(3);
+  ll.length=0;colibriCerro.pintar(g,0,0,108,v);
+  assert.equal(ll.filter(a=>a[0]==='clip').length,3);
+  assert.ok(ll.filter(a=>a[0]==='drawImage').every(a=>a[2]===atlas.hum2[0]));
+  assert.equal(ll.filter(a=>a[0]==='save').length,ll.filter(a=>a[0]==='restore').length);
+  globalThis.Path2D=undefined;let simple=0;arte=(g,k)=>{if(k==='hum2')simple++};
+  colibriCerro.pintar(g,0,0,108,v);assert.equal(simple,1)
+ })()`)
+});
