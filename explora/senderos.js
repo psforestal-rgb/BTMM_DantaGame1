@@ -69,14 +69,15 @@ const rutas=[
  ['otra','Buscá otra dalia','Encontrá una dalia con un botón cerrado','Cerca de la cabaña hay otra planta con las mismas hojas.','Un colibrí se detuvo a visitar la flor.'],
  ['casa','Volvé a la cabaña','Buscá la cabaña de las guardaparques','Buscá un techo entre los árboles.','Hay visitantes en el sendero.']],
  final:['turistas','Ahora sos visitante','Viste una danta en el claro. ¿Qué hacés para verla sin asustarla?','Observo con binoculares desde lejos.','Me acerco para tomar la foto.','Si te acercás, podés interrumpir su camino.','Escuchaste y miraste desde lejos. Las aves siguieron cantando y la danta siguió hacia los robles.']},
- // Capítulo 2: los senderos del parque, en el mismo terreno que Vida libre. Microjuego pendiente: El fotógrafo de la naturaleza.
- {id:'senderos',aventura:2,escena:'parque',limites:[20,97],provisional:true,rasgos:['colibri','interamericana','providencia','visitantes'],
+ // Capítulo 2: los senderos del parque, en el mismo terreno que Vida libre. Microjuego: El fotógrafo de la naturaleza
+ // (explora/fotografo.js). Como en el capítulo 1, la actividad reemplaza la pregunta final y cierra el capítulo.
+ {id:'senderos',aventura:2,escena:'parque',limites:[20,97],microjuego:'fotografo',rasgos:['colibri','interamericana','providencia','visitantes'],
  nombre:'Los senderos del parque',arte:'tour_cam',luz:'mañana',inicio:[73,36],objetos:lugaresParque,
  pasos:[
  ['macolla','Buscá la chusquea','Encontrá el bambú de montaña entre los senderos','Buscá tallos delgados con nudos y manojos de hojas angostas.','¡Chusquea! Es un bambú de montaña.'],
  ['baya','Buscá el arbusto con frutos','Encontrá el arbusto de altura junto al sendero del sur','Entre hojas pequeñas hay frutos redondos. Miralos sin comerlos.','Son frutos de un arbusto de altura.'],
  ['hoja','Buscá la hoja del roble','Reconocé la hoja entera del roble al borde del robledal','Seguí los senderos hacia el oeste, donde empiezan los robles.','¡Es la hoja del roble! El robledal empieza aquí.']],
- final:['turistas','Ahora sos visitante','Ves una danta cerca del sendero. ¿Qué hacés?','Me quedo en el sendero y le tomo una foto de lejos.','Le ofrezco algo de comer para que se acerque.','La comida humana puede hacerle daño y la acostumbra a acercarse a la gente.','Le diste espacio. La danta siguió tranquila hacia el robledal.']},
+ final:['turistas','Ahora sos visitante','Ves una danta cerca del sendero. ¿Qué hacés?','Me quedo en el sendero y le tomo una foto de lejos.','Le ofrezco algo de comer para que se acerque.','La comida humana puede hacerle daño y la acostumbra a acercarse a la gente.','Tus tres postales quedaron en el álbum. La danta siguió tranquila hacia el robledal.']},
  {id:'robledal',aventura:3,rasgos:['cazador'],microjuego:'bosque',nombre:'El robledal',arte:'oak1',luz:'mañana',inicio:[48,82],objetos:[
  ['arbol','oak1',76,30,179,'roble'],['fruto','bellota',22,65,62,'bellota'],['hoja','hoja',62,75,55,'roble'],
  ['ave','quetzal',28,14,46,'quetzal'],['baya','bayas',87,89,68],['ramo','hojas',14,32,70],
@@ -389,8 +390,33 @@ const conciertoAmanecer={
  fuentes:['diagnostico','turista'],
  insignia:'exploradorBosque'
 };
+/* El fotógrafo de la naturaleza, microjuego del capítulo 2. Al terminar los senderos, Lentes propone tres postales desde
+   el sendero con una cámara del juego: se busca al animal, se mueve el encuadre, se ajusta el zoom, se espera la conducta
+   y se pulsa Foto. Nadie se mueve hacia el animal: el zoom acerca la imagen. La composición, los límites del encuadre y
+   la ventana de cada pose son los del visor de referencia del PR 4 (docs/identidad-visual/visor-de-campo.js, 6d7f8eb),
+   en un lienzo lógico de 960 × 600 con zoom de 1 a 2,5 y poses que vuelven cada seis segundos (ventana de 2,25 a 5,75).
+   objetivos id, nombre, postal (título en el álbum), centro y caja del animal en el lienzo, zoom mínimo, espera (la
+             indicación mientras falta la conducta), listo (al lograrla) y espacio (si el animal queda recortado). */
+const fotografoNaturaleza={
+ guarda:'guarda',
+ invitacion:'¡Hola! Soy Lentes. Desde el sendero vamos a conseguir tres postales, sin acercarnos a los animales.',
+ elegir:'Elegí un animal. Mové el encuadre, usá el zoom y esperá el momento.',
+ cierre:'Usá el zoom desde el sendero. Observá a distancia, sin flash ni comida.',
+ objetivos:[
+  {id:'colibri',nombre:'Colibrí',postal:'Néctar en la flor',x:303,y:263,w:220,h:166,z:1.75,
+   espera:'Esperá a que tome néctar.',listo:'¡Está tomando néctar!',espacio:'Dejá espacio alrededor del colibrí: alejá el zoom o mové el encuadre.'},
+  {id:'quetzal',nombre:'Quetzal',postal:'Plumas al viento',x:650,y:266,w:190,h:214,z:1.5,
+   espera:'Esperá a que gire la cabeza.',listo:'¡Se ve de perfil, con las plumas enteras!',espacio:'Dejá espacio para las plumas: alejá un poco el zoom o bajá el encuadre hasta ver la punta.'},
+  {id:'danta',nombre:'Danta',postal:'Un baño en la poza',x:377,y:342,w:296,h:218,z:1.5,
+   espera:'Esperá el chapuzón.',listo:'¡Está salpicando agua!',espacio:'Dejá espacio alrededor de la danta: alejá el zoom o mové el encuadre.'}
+ ],
+ zoom:'Usá el zoom para verlo mejor.',
+ centrar:'Tocá al animal para centrarlo.',
+ fuentes:['turista'],
+ insignia:'fotografoNaturaleza'
+};
 // Insignias que se pueden ganar. Cada una se otorga una sola vez.
-const insignias={exploradorBosque:'Explorador del bosque',guardianRobles:'Guardián de los robles',detectiveFauna:'Detective de fauna',vigilanteParamo:'Vigilante del páramo',protectorCaminos:'Protector de los caminos',amigoDantas:'Amigo de las dantas'};
+const insignias={exploradorBosque:'Explorador del bosque',fotografoNaturaleza:'Fotógrafo de la naturaleza',guardianRobles:'Guardián de los robles',detectiveFauna:'Detective de fauna',vigilanteParamo:'Vigilante del páramo',protectorCaminos:'Protector de los caminos',amigoDantas:'Amigo de las dantas'};
 const ensayos=[
  ['dalia','dah1.png','puy2.jpg','¿Dónde están las dalias?','Buscá flores lilas agrupadas al final de tallos altos.'],
  ['puya','puy1.jpg','blue2.jpg','¿Cuál planta forma una roseta?','En la puya las hojas largas parten de la base.'],

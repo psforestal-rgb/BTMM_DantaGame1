@@ -33,18 +33,24 @@ function menuInicio(){
  if(listo)$('jugar').innerHTML=svg('play')+(datos.partida?'Continuar':'Jugar')
 }
 let atras=null,vista='';
+// Una vista puede pedir arte mientras está abierta (las postales del álbum): alDejar registra cómo soltarlo cuando se
+// cierra el panel o se abre una vista de otro tipo.
+let dejarVista=null;
+function alDejar(tipo,fn){const anterior=dejarVista?.fn;dejarVista={tipo,fn};anterior?.()}
+function soltarVista(tipo){if(dejarVista&&dejarVista.tipo!==tipo){const f=dejarVista.fn;dejarVista=null;f()}}
 function volverMenu(){if(juega)pausar();else cerrar()}
 function cerrar(){
+ soltarVista(null);
  if(panel.open)panel.close();
  if(datos.voz)window.speechSynthesis?.cancel();
  if(juega)canvas.focus({preventScroll:true});
  atras=null;vista='';anterior=performance.now()
 }
 function abrir(titulo,volver=cerrar,tipo=''){
- dejarControl();if(datos.voz)window.speechSynthesis?.cancel();
+ soltarVista(tipo);dejarControl();if(datos.voz)window.speechSynthesis?.cancel();
  atras=volver;vista=tipo;
- // Los microjuegos de los capítulos 1 y 3 a 7 usan un panel más ancho para sus láminas.
- panel.classList.toggle('amplio',['bosque','barro','vigia','conducir','comunidad','concierto'].includes(tipo));
+ // Los microjuegos de los siete capítulos usan un panel más ancho para sus láminas.
+ panel.classList.toggle('amplio',['bosque','barro','vigia','conducir','comunidad','concierto','fotografo'].includes(tipo));
  const c=$('contenido');c.replaceChildren();
  const cab=nodo('div','cab');let t=nodo('h2','',titulo,cab);t.id='encabezado';
  if(volver){
@@ -69,6 +75,7 @@ function pausar(){
  // En el páramo, Vigilantes del páramo también se abre desde aquí, sin mover a la danta hacia la carretera.
  // En el parque de Vida libre se practica El concierto del amanecer, sin premios ni cambios en la aventura.
  if(libre&&idEscena()==='parque')boton('El concierto del amanecer',()=>concierto.abrir('libre'),'',undefined,'bino');
+ if(libre&&idEscena()==='parque')boton('El fotógrafo de la naturaleza',()=>fotografo.abrir('libre'),'',undefined,'bino');
  if(libre&&idEscena()==='paramo')boton('Vigilantes del páramo',()=>vigilantes.abrir('libre'),'',undefined,'bino');
  if(libre&&idEscena()==='carretera')boton('¡Ahora conducís vos!',()=>conducir.abrir('libre'),'',undefined,'book');
  if(libre&&idEscena()==='poblado')boton('Una comunidad amiga',()=>comunidad.abrir('libre'),'',undefined,'book');
@@ -278,8 +285,11 @@ function mostrarAlbum(volver=cerrar){
  if(datos.insignias.length){
   nodo('h3','titulo-guardas','Insignias');
   const l=nodo('div','lista insignias');
-  for(const id of datos.insignias){const d=nodo('div','','',l),c=nodo('canvas','','',d);c.setAttribute('aria-hidden','true');({[conciertoAmanecer.insignia]:concierto,[detectivesBarro.insignia]:barro,[vigilantesParamo.insignia]:vigilantes,[conducirCarretera.insignia]:conducir,[comunidadPoblado.insignia]:comunidad}[id]||bosque).pintarInsignia(c,id,44);nodo('span','',insignias[id],d)}
+  for(const id of datos.insignias){const d=nodo('div','','',l),c=nodo('canvas','','',d);c.setAttribute('aria-hidden','true');({[conciertoAmanecer.insignia]:concierto,[fotografoNaturaleza.insignia]:fotografo,[detectivesBarro.insignia]:barro,[vigilantesParamo.insignia]:vigilantes,[conducirCarretera.insignia]:conducir,[comunidadPoblado.insignia]:comunidad}[id]||bosque).pintarInsignia(c,id,44);nodo('span','',insignias[id],d)}
  }
+ // Las postales de El fotógrafo de la naturaleza, con sus capas del parque pedidas mientras el álbum está abierto.
+ const soltarPostales=fotografo.album($('contenido'),retornar);
+ if(soltarPostales)alDejar('album',soltarPostales);
  boton('Jugar con fotos reales',()=>retoFoto(0,retornar),'principal');
  const l=nodo('div','lista');
  Object.entries(fichas).forEach(([id,f])=>{

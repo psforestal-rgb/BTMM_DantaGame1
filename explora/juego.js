@@ -5,7 +5,7 @@ const KEY='huellas.explora.2',KEY_ANTERIOR='huellas.explora.1';
 const RUTAS_ANTERIORES=['despertar','robledal','turbera','carretera','jardinera','paramo','senderos'];
 // Capítulos cuyos objetivos cambiaron: una partida que venía en curso empieza ese capítulo desde el inicio.
 const OBJETIVOS_NUEVOS=new Set(['carretera','senderos']);
-const nuevosDatos=()=>({peques:true,mando:'derecha',sonido:true,voz:false,reducir:!!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches,encuentro:false,ciclo:true,acc:'none',album:[],hechas:[],recuerdo:[],sellos:[],insignias:[],jardinLibre:[],cantoLibre:null,barroLibre:null,vigiaLibre:null,conducirLibre:null,comunidadLibre:null,partida:null,paseo:null,libres:0,puntos:0,migrada:false});
+const nuevosDatos=()=>({peques:true,mando:'derecha',sonido:true,voz:false,reducir:!!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches,encuentro:false,ciclo:true,acc:'none',album:[],hechas:[],recuerdo:[],sellos:[],insignias:[],jardinLibre:[],cantoLibre:null,fotoLibre:null,postales:{},barroLibre:null,vigiaLibre:null,conducirLibre:null,comunidadLibre:null,partida:null,paseo:null,libres:0,puntos:0,migrada:false});
 let sinGuardar=false;
 const datos=nuevosDatos();
 // Una ruta jugable en Aventura o como extra (no la de Vida libre).
@@ -29,6 +29,9 @@ function leer(){
   datos.jardinLibre=plantasValidas(raw.jardinLibre);
   // El concierto del amanecer en Vida libre: práctica y rondas aparte de la partida, sin premios.
   datos.cantoLibre=microConcierto(raw.cantoLibre);
+  // Postales de El fotógrafo de la naturaleza: las de Aventura van al álbum; las de Vida libre, con su avance aparte.
+  datos.postales=postalesValidas(raw.postales);
+  datos.fotoLibre=microFoto(raw.fotoLibre,true);
   // Ronda de Detectives del barro en Vida libre: aparte de la partida y sin premios.
   datos.barroLibre=microBarro(raw.barroLibre);
   // Vigilantes del páramo en Vida libre: también aparte de la partida y sin premios.
@@ -45,6 +48,7 @@ function leer(){
    const m=p.micro,tipo=rutas[i].microjuego;
    if(!anterior&&tipo&&datos.partida.paso===3&&m){
     if(tipo==='concierto'){const c=microConcierto(m);if(c)datos.partida.micro=c}
+    else if(tipo==='fotografo'){const f=microFoto(m);if(f)datos.partida.micro=f}
     else if(tipo==='bosque'&&['robles','jardin','hecho'].includes(m.fase))
      datos.partida.micro={fase:m.fase,intentos:Number.isSafeInteger(m.intentos)?clamp(m.intentos,0,99):0,hallados:m.fase==='robles'?[]:plantasValidas(m.hallados)};
     else if(tipo==='barro'){const b=microBarro(m);if(b)datos.partida.micro=b}
@@ -106,6 +110,29 @@ function microConcierto(m){
  const respuesta=ronda===2&&Array.isArray(m.respuesta)?m.respuesta.filter(k=>ids.includes(k)).slice(0,secuencia.length-1):[];
  const resuelto=ronda<3&&m.resuelto===true;
  return {fase:m.fase,ronda,orden,secuencia,lados,resuelto,intentos:Number.isSafeInteger(m.intentos)?clamp(m.intentos,0,99):0,respuesta:resuelto?[]:respuesta}
+}
+/* Una postal de El fotógrafo de la naturaleza, o null: v (versión 1), i (la especie, que debe coincidir con id), centro
+   x, y en el lienzo de 960 × 600, zoom z de 1 a 2,5 en pasos de 0,25, instante t en segundos y q si estaba quieta. Se
+   ajusta a los mismos límites del visor (explora/fotografo.js), así el cuadro guardado se vuelve a dibujar igual. */
+function validarPostal(p,id){
+ const i=fotografoNaturaleza.objetivos.findIndex(o=>o.id===id);
+ if(i<0||!p||typeof p!=='object'||p.v!==1||p.i!==i||![p.x,p.y,p.z,p.t].every(Number.isFinite))return null;
+ const z=clamp(Math.round(p.z/.25)*.25,1,2.5);
+ return {v:1,i,x:clamp(p.x,480/z-18,978-480/z),y:clamp(p.y,300/z-18,618-300/z),z,t:clamp(p.t,0,86400),q:p.q===true}
+}
+function postalesValidas(raw){
+ const r={};
+ if(raw&&typeof raw==='object')for(const {id} of fotografoNaturaleza.objetivos){const p=validarPostal(raw[id],id);if(p)r[id]=p}
+ return r
+}
+// Avance de El fotógrafo de la naturaleza: fase (fotos o hecho) y las especies ya fotografiadas en esta vuelta. En Vida
+// libre también sus postales, que no tocan el álbum de Aventura.
+function microFoto(m,libre=false){
+ const ids=fotografoNaturaleza.objetivos.map(o=>o.id);
+ if(!m||typeof m!=='object'||!['fotos','hecho'].includes(m.fase))return null;
+ const r={fase:m.fase,hechas:Array.isArray(m.hechas)?[...new Set(m.hechas.filter(k=>ids.includes(k)))]:[]};
+ if(libre)r.postales=postalesValidas(m.postales);
+ return r
 }
 // En El poblado también se guardan la última conducta de cada persona (trato) y qué despedidas ya se animaron.
 function microComunidad(m){
@@ -236,6 +263,8 @@ function iniciar(n=0,modoLibre=false,continuar=false){
 }
 // Después de los tres hallazgos: el microjuego del capítulo si lo tiene y falta, y luego la decisión final.
 function cierre(){
+ // En Los senderos, El fotógrafo de la naturaleza también reemplaza la pregunta final.
+ if(fase().microjuego==='fotografo'){if(estado.micro?.fase!=='hecho')fotografo.abrir();else completar();return}
  // En El despertar, El concierto del amanecer reemplaza la pregunta final: al terminarlo se cierra el capítulo.
  if(fase().microjuego==='concierto'){if(estado.micro?.fase!=='hecho')concierto.abrir();else completar();return}
  if(fase().microjuego==='bosque'&&estado.micro?.fase!=='hecho'){bosque.abrir();return}
@@ -518,7 +547,7 @@ window.addEventListener('keyup',e=>teclas.delete(e.key.length===1?e.key.toLowerC
 window.addEventListener('blur',()=>{dejarControl();concierto.detener();if(juega)guardar()});
 window.addEventListener('pagehide',()=>{dejarControl();concierto.detener();guardar()});
 document.addEventListener('visibilitychange',()=>{if(document.hidden){concierto.detener();if(juega){guardar();if(!panel.open)pausar()}}});
-window.addEventListener('resize',()=>{dejarControl();reajustar();bosque.reajustar();barro.reajustar();vigilantes.reajustar();conducir.reajustar();comunidad.reajustar();concierto.reajustar()});
+window.addEventListener('resize',()=>{dejarControl();reajustar();bosque.reajustar();barro.reajustar();vigilantes.reajustar();conducir.reajustar();comunidad.reajustar();concierto.reajustar();fotografo.reajustar()});
 let anterior=0,autoT=0;
 function cuadro(ms){
  const dt=Math.min(.35,(ms-anterior)/1000);

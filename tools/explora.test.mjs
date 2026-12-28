@@ -56,8 +56,13 @@ function mundo(W,H,datos={},{registro}={}){
   let vistasComunidad=0;comunidad.mostrar=()=>{vistasComunidad++;panel.open=true};
   // Y con El concierto del amanecer (capítulo 1).
   let vistasConcierto=0;concierto.mostrar=()=>{vistasConcierto++;panel.open=true};
+  // Y con El fotógrafo de la naturaleza (capítulo 2): fotografo.foto() llama a mostrar('guardada').
+  let vistasFoto=0;fotografo.mostrar=()=>{vistasFoto++;panel.open=true};
+  // Toma una postal lista de la especie: encuadre de referencia, zoom del objetivo y un instante en la ventana.
+  function fotoLista(id){const o=fotografoNaturaleza.objetivos.find(x=>x.id===id);fotografo.elegir(id);fotografo.zoom(Math.round((o.z-fotografo.v.z)/.25));fotografo.mover(o.x-fotografo.v.x,o.y-fotografo.v.y);fotografo.instante=3.4;return fotografo.foto()}
   // Resuelve el microjuego del capítulo actual sin errores (o con los que ya se hayan hecho).
   function resolverMicro(){
+   if(fase().microjuego==='fotografo'){for(const {id} of fotografoNaturaleza.objetivos)if(!fotografo.micro().hechas.includes(id))fotoLista(id);return fotografo.seguir()}
    if(fase().microjuego==='concierto'){
     if(concierto.micro().fase==='practica')concierto.comenzar();
     for(let i=0;i<6&&!concierto.completo();i++){const m=concierto.micro();if(!m.resuelto){const c=concierto.correcta;if(Array.isArray(c)){concierto.borrar();for(const k of c)concierto.elegir(k)}else concierto.elegir(c)}concierto.siguiente()}
@@ -89,7 +94,7 @@ function mundo(W,H,datos={},{registro}={}){
  return {run,listeners,datos}
 }
 for(const [w,h] of [[320,568],[390,844],[844,390],[1363,936]])for(const peq of [true,false]){
- test((peq?'Peques':'Grandes')+' '+w+' × '+h+' · 7 capítulos y la ruta extra: 24 pasos, 5 decisiones finales, 20 láminas',()=>{
+ test((peq?'Peques':'Grandes')+' '+w+' × '+h+' · 7 capítulos y la ruta extra: 24 pasos, 4 decisiones finales, 20 láminas',()=>{
  const env=mundo(w,h);
  env.run(`datos.mando='tocar';datos.peques=${peq};datos.encuentro=true;
  assert.equal(aventura.length,7);
@@ -114,6 +119,14 @@ for(const [w,h] of [[320,568],[390,844],[844,390],[1363,936]])for(const peq of [
    assert.equal(concierto.elegir(conciertoAmanecer.aves.map(a=>a.id).find(k=>k!==concierto.correcta)),'pista');
    assert.ok(resolverMicro());panel.open=false;assert.ok(datos.insignias.includes('exploradorBosque'));
    assert.equal(preguntas,esperadas,'la decisión final no se repite');
+   assert.equal(datos.hechas.length,n+1);assert.ok(datos.album.includes('turistas'));return
+  }
+  // En Los senderos: El fotógrafo de la naturaleza, con una foto sin zoom; cierra el capítulo sin otra pregunta.
+  if(r.microjuego==='fotografo'){
+   sim(3);assert.equal(preguntas,esperadas);assert.equal(fotografo.modo,'aventura');assert.deepEqual(estado.micro.hechas,[]);
+   fotografo.elegir('danta');fotografo.mover(300,-200);fotografo.instante=3.4;assert.equal(fotografo.foto().resultado,'guia');
+   assert.ok(resolverMicro());panel.open=false;assert.ok(datos.insignias.includes('fotografoNaturaleza'));
+   assert.equal(preguntas,esperadas,'la decisión final no se repite');assert.deepEqual(Object.keys(datos.postales).sort(),['colibri','danta','quetzal']);
    assert.equal(datos.hechas.length,n+1);assert.ok(datos.album.includes('turistas'));return
   }
   // En El robledal, antes de la decisión final: El bosque escondido y El jardín del roble.
@@ -404,10 +417,10 @@ for(const [w,h] of [[320,568],[390,844],[568,320],[844,390],[1363,936]])for(cons
      assert.equal(mando.dedo,null)
     }
     if(r.microjuego)resolverMicro();
-    // El concierto del amanecer, ¡Ahora conducís vos! y Una comunidad amiga de las dantas ya cierran su capítulo.
-    if(!['concierto','conducir','comunidad'].includes(r.microjuego))completar()
+    // El concierto del amanecer, El fotógrafo de la naturaleza, ¡Ahora conducís vos! y Una comunidad amiga de las dantas ya cierran su capítulo.
+    if(!['concierto','fotografo','conducir','comunidad'].includes(r.microjuego))completar()
    }
-   assert.equal(datos.hechas.length,7);assert.equal(preguntas,4)`)
+   assert.equal(datos.hechas.length,7);assert.equal(preguntas,3)`)
  })
 }
 
@@ -769,7 +782,7 @@ test('Aventura sigue el orden acordado con ids estables, escenas y rasgos; el t�
   assert.equal(new Set(rutas.map(r=>r.id)).size,rutas.length);
   for(const r of rutas){assert.ok(escenas[escenaDe(r)],r.id);assert.ok(r.rasgos.every(x=>conocidos.includes(x)),r.id)}
   for(const id of Object.keys(escenas))for(const c of escenas[id].capas)if(c.provisional)assert.ok(capasProvisionales[c.provisional],id+' '+c.id);
-  assert.deepEqual(rutas.filter(r=>r.provisional).map(r=>r.id),['senderos']);
+  assert.deepEqual(rutas.filter(r=>r.provisional).map(r=>r.id),[],'ningún capítulo queda provisional');
   assert.deepEqual(rutas.filter(r=>!r.aventura).map(r=>r.id),['jardinera','parque']);
   // El capítulo 2 y Vida libre comparten el mismo terreno y las mismas piezas.
   const s=rutas[R('senderos')],p=rutas[R('parque')];
@@ -992,13 +1005,13 @@ test('Dar comida resta, una foto de lejos suma y los puntos nunca bajan de cero'
   datos.puntos=30;quien.enfriar=0;quien.estado='camina';sim(.2);assert.equal(datos.puntos,20);assert.ok(Number.isFinite(quien.x)&&Number.isFinite(quien.y));
   sim(5);assert.equal(datos.puntos,20,'una vez cada diez segundos');
   // Visitante respetuoso: a 250 unidades S toma la foto; a menos de 150 retrocede sin sumar.
-  iniciar(R('parque'),true);esperaCamino=999;const [fotografo]=visitantes.filter(v=>v.tipo==='respeta');visitantes=[fotografo];
-  datos.puntos=0;fotografo.pausa=99;estado.y=fotografo.y;estado.x=fotografo.x+250*S/mundoW()*100;
-  sim(1);assert.equal(datos.puntos,0);sim(1);assert.equal(datos.puntos,5);assert.equal(fotografo.estado,'foto');
+  iniciar(R('parque'),true);esperaCamino=999;const [camarografo]=visitantes.filter(v=>v.tipo==='respeta');visitantes=[camarografo];
+  datos.puntos=0;camarografo.pausa=99;estado.y=camarografo.y;estado.x=camarografo.x+250*S/mundoW()*100;
+  sim(1);assert.equal(datos.puntos,0);sim(1);assert.equal(datos.puntos,5);assert.equal(camarografo.estado,'foto');
   sim(4);assert.equal(datos.puntos,5,'una foto cada veinte segundos');
-  fotografo.enfriar=0;fotografo.estado='camina';estado.x=fotografo.x+100*S/mundoW()*100;sim(.1);
-  assert.equal(fotografo.estado,'retrocede');const d0=Math.hypot(X(fotografo.x)-X(estado.x),Y(fotografo.y)-Y(estado.y));
-  sim(1);assert.equal(datos.puntos,5);assert.ok(Math.hypot(X(fotografo.x)-X(estado.x),Y(fotografo.y)-Y(estado.y))>d0,'se aleja');
+  camarografo.enfriar=0;camarografo.estado='camina';estado.x=camarografo.x+100*S/mundoW()*100;sim(.1);
+  assert.equal(camarografo.estado,'retrocede');const d0=Math.hypot(X(camarografo.x)-X(estado.x),Y(camarografo.y)-Y(estado.y));
+  sim(1);assert.equal(datos.puntos,5);assert.ok(Math.hypot(X(camarografo.x)-X(estado.x),Y(camarografo.y)-Y(estado.y))>d0,'se aleja');
   assert.match($('lugar').textContent,/5 puntos/);guardar()`);
  assert.equal(JSON.parse(datos['huellas.explora.2']).puntos,5);
  for(const [v,esperado] of [[5,5],[-3,0],['8',0],[2.5,0]])mundo(390,844,{'huellas.explora.1':JSON.stringify({puntos:v})}).run(`assert.equal(datos.puntos,${esperado})`)
@@ -2806,4 +2819,206 @@ test('Créditos completos de los dos cantos, el mensaje de campo y los recursos 
    assert.ok(readFileSync(join(dir,a.src)).length>5000)
   }
  }
+});
+
+/* Capítulo 2: Los senderos y El fotógrafo de la naturaleza. */
+const fixturaFoto=`globalThis.Path2D=class{};
+ const OBJ=fotografoNaturaleza.objetivos,obj=id=>OBJ.find(o=>o.id===id);
+ function alFotografo(){iniciar(R('senderos'));for(const id of ['macolla','baya','hoja'])visita(id);sim(3)}
+ // Un cuadro dibujado como lista de llamadas, para comparar una postal con el encuadre que la produjo.
+ function cuadroDe(v,q){const g=${grabadora()};fotografo.pintar(g,480,300,v,null,q);return JSON.stringify(g.llamadas.map(l=>l.map(x=>typeof x==='number'?Math.round(x*1000)/1000:typeof x==='string'?x:typeof x)))}`;
+test('El fotógrafo de la naturaleza: tres tomas desde el sendero, una indicación a la vez, insignia única y cierre sin otra pregunta',()=>{
+ for(const peques of [true,false])for(const [w,h] of [[320,568],[844,390]])mundo(w,h).run(fixturaFoto+`(()=>{
+  datos.peques=${peques};datos.mando='tocar';
+  const r=rutas[R('senderos')];assert.equal(r.microjuego,'fotografo');assert.equal(r.aventura,2);assert.equal(r.escena,'parque');
+  assert.deepEqual(r.inicio,[73,36]);assert.deepEqual(r.limites,[20,97]);assert.deepEqual(r.pasos.map(p=>p[0]),['macolla','baya','hoja']);
+  assert.ok(!r.provisional);assert.equal(fotografoNaturaleza.guarda,'guarda');assert.equal(guardas.guarda.clave,'gp_2_rubia');
+  assert.equal(guardas.guarda.gesto,'Acomodarse los lentes');
+  assert.deepEqual(OBJ.map(o=>o.id),['colibri','quetzal','danta']);
+  alFotografo();const lugar=JSON.stringify([estado.x,estado.y,estado.dir]);
+  assert.equal(estado.paso,3);assert.equal(fotografo.modo,'aventura');assert.equal(preguntas,0);assert.deepEqual(estado.micro,{fase:'fotos',hechas:[]});
+  // Colibrí: sin zoom, recortado, descentrado, esperando y, por fin, listo. Una sola indicación a la vez.
+  assert.ok(fotografo.elegir('colibri'));const o=obj('colibri');
+  fotografo.instante=3.4;
+  if(!${peques}){assert.equal(fotografo.guia.clave,'zoom');assert.equal(fotografo.foto().guia,fotografoNaturaleza.zoom)}
+  fotografo.zoom(9);assert.equal(fotografo.v.z,2.5);assert.equal(fotografo.guia.clave,'espacio');assert.equal(fotografo.guia.guia,o.espacio);
+  fotografo.zoom(-3);assert.equal(fotografo.v.z,1.75);fotografo.mover(o.x+150-fotografo.v.x,o.y-fotografo.v.y);
+  assert.equal(fotografo.guia.clave,'centrar');
+  fotografo.mover(-150,0);fotografo.instante=1;assert.equal(fotografo.guia.clave,'espera');assert.equal(fotografo.foto().guia,o.espera);
+  assert.equal(fotografo.foto().resultado,'guia','siempre habrá otra ocasión');assert.deepEqual(estado.micro.hechas,[]);
+  fotografo.instante=1+6;assert.equal(fotografo.guia.clave,'espera','la pose vuelve en ciclos de seis segundos');
+  fotografo.instante=3.4+6*4;const r1=fotografo.foto();assert.equal(r1.resultado,'bien');
+  assert.deepEqual(estado.micro.hechas,['colibri']);assert.ok(!datos.insignias.includes('fotografoNaturaleza'));
+  const p=datos.postales.colibri;assert.deepEqual(Object.keys(p).sort(),['i','q','t','v','x','y','z']);assert.equal(p.v,1);assert.equal(p.i,0);assert.equal(p.z,1.75);
+  // Repetir la toma reemplaza la postal de esa especie y no cuenta como otra.
+  fotografo.elegir('colibri');fotografo.zoom(3);fotografo.mover(o.x-fotografo.v.x,o.y-fotografo.v.y);fotografo.instante=4.1;
+  assert.equal(fotografo.foto().resultado,'bien');assert.equal(datos.postales.colibri.t,4.1);assert.deepEqual(estado.micro.hechas,['colibri']);
+  // Quetzal: con mucho zoom y el encuadre alto, la cola queda afuera y la indicación pide espacio para las plumas.
+  fotografo.elegir('quetzal');fotografo.zoom(9);fotografo.mover(obj('quetzal').x-fotografo.v.x,200-fotografo.v.y);fotografo.instante=3.4;
+  assert.equal(fotografo.guia.clave,'espacio');assert.ok(/plumas/.test(fotografo.guia.guia));
+  assert.equal(fotoLista('quetzal').resultado,'bien');assert.equal(fotoLista('danta').resultado,'bien');
+  assert.deepEqual(datos.insignias,['fotografoNaturaleza']);assert.equal(insignias.fotografoNaturaleza,'Fotógrafo de la naturaleza');
+  assert.ok(fotografo.completo());assert.equal(JSON.stringify([estado.x,estado.y,estado.dir]),lugar,'la persona no se movió del sendero');
+  assert.ok(fotografo.seguir());assert.equal(preguntas,0);assert.ok(datos.hechas.includes('senderos'));assert.ok(datos.album.includes('turistas'));
+  assert.equal(datos.partida.ruta,'robledal','sigue hacia El robledal');
+  // Otra vuelta: tres fotos de nuevo, sin otra insignia ni otro capítulo contado.
+  alFotografo();assert.ok(resolverMicro());assert.deepEqual(datos.insignias,['fotografoNaturaleza']);assert.equal(datos.hechas.filter(k=>k==='senderos').length,1)
+ })()`)
+});
+test('Cámara: zoom de 1 a 2,5 en pasos de 0,25, toque, arrastre cancelado, teclado, Peques y movimiento reducido',()=>{
+ mundo(390,844).run(fixturaFoto+`(()=>{
+  datos.peques=false;alFotografo();fotografo.elegir('danta');
+  assert.deepEqual([fotografo.v.x,fotografo.v.y,fotografo.v.z],[480,300,1]);
+  fotografo.zoom(-1);assert.equal(fotografo.v.z,1,'zoom mínimo');for(let i=0;i<9;i++)fotografo.zoom(1);assert.equal(fotografo.v.z,2.5,'zoom máximo');
+  for(let i=0;i<3;i++)fotografo.zoom(-1);assert.equal(fotografo.v.z,1.75);
+  // El encuadre no sale del lienzo más que el margen del fondo.
+  fotografo.mover(-5000,-5000);assert.equal(fotografo.v.x,480/1.75-18);assert.equal(fotografo.v.y,300/1.75-18);
+  fotografo.centrar();assert.deepEqual([fotografo.v.x,fotografo.v.y,fotografo.v.z],[480,300,1]);
+  // Toque: centra el punto tocado del visor (aquí, el centro de la danta en un visor de 320 × 200).
+  fotografo.zoom(2);const o=obj('danta');fotografo.tocar((o.x-480*0+(0))/1,0,960,600);
+  fotografo.centrar();fotografo.zoom(2);fotografo.tocar(160+(o.x-480)*1.5/3,100+(o.y-300)*1.5/3,320,200);
+  assert.ok(Math.abs(fotografo.v.x-o.x)<.01&&Math.abs(fotografo.v.y-o.y)<.01);
+  // Arrastre: menos de 8 píxeles es un toque; un arrastre cancelado vuelve al cuadro de antes.
+  const antes=fotografo.v;assert.ok(fotografo.apoyar());assert.equal(fotografo.arrastrar(4,3,320,200),null);
+  fotografo.arrastrar(-60,0,320,200);assert.ok(fotografo.v.x>antes.x);
+  fotografo.cancelarArrastre();assert.deepEqual(fotografo.v,antes);
+  fotografo.apoyar();fotografo.arrastrar(-60,0,320,200);fotografo.soltarDedo(0,0,320,200);assert.ok(fotografo.v.x>antes.x,'el arrastre completo se queda');
+  // Teclado: flechas, + y −, Enter.
+  const x0=fotografo.v.x;assert.equal(fotografo.tecla('ArrowLeft'),'mover');assert.ok(fotografo.v.x<x0);
+  const z0=fotografo.v.z;fotografo.tecla('-');assert.equal(fotografo.v.z,z0-.25);fotografo.tecla('+');assert.equal(fotografo.v.z,z0);
+  assert.equal(fotografo.tecla('Enter'),'foto');assert.equal(fotografo.tecla('x'),'');
+  // Peques: más tolerancia y un toque cerca del animal lo centra.
+  datos.peques=true;fotografo.elegir('colibri');assert.equal(fotografo.v.z,1.25);
+  const c=obj('colibri');fotografo.tocar(160+(c.x+60-480)*1.25/3,100+(c.y+30-300)*1.25/3,320,200);
+  assert.deepEqual([fotografo.v.x,fotografo.v.y],[fotografo.encuadre({i:0,x:c.x,y:c.y,z:1.25}).x,c.y],'en Peques el toque cerca centra al colibrí (hasta el borde del lienzo)');
+  fotografo.instante=3.4;assert.equal(fotografo.guia.clave,'lista');
+  datos.peques=false;assert.equal(fotografo.guia.clave,'zoom','el modo general pide más zoom');
+  // Movimiento reducido: pose válida inmóvil, sin espera, y la postal queda quieta.
+  datos.reducir=true;fotografo.zoom(2);fotografo.instante=1;assert.equal(fotografo.guia.clave,'lista');
+  const r=fotografo.foto();assert.equal(r.resultado,'bien');assert.equal(r.postal.q,true);assert.equal(r.postal.t,0)
+ })()`)
+});
+test('Cada postal reproduce el encuadre sin retícula ni controles, también después de recargar',()=>{
+ const datos={};
+ mundo(390,844,datos).run(fixturaFoto+`(()=>{
+  datos.peques=false;alFotografo();globalThis.cuadros={};
+  for(const o of OBJ){
+   fotografo.elegir(o.id);fotografo.zoom(Math.round((o.z-1)/.25));fotografo.mover(o.x-fotografo.v.x+11.3,o.y-fotografo.v.y-7.7);fotografo.instante=3.456;
+   const vivo={...fotografo.v,t:3.456};fotografo.foto();const p=datos.postales[o.id];
+   assert.equal(cuadroDe(fotografo.encuadre(p),p.q),cuadroDe(vivo,false),o.id+': la postal es el cuadro elegido');
+   cuadros[o.id]=cuadroDe(fotografo.encuadre(p),p.q);
+   // El visor dibuja su retícula aparte: la postal no la lleva.
+   const g=${grabadora()};fotografo.pintar(g,480,300,fotografo.encuadre(p),null,p.q);assert.ok(!g.llamadas.some(l=>l[0]==='=shadowBlur'),'sin retícula')
+  }
+  guardar();globalThis.guardadas=JSON.stringify(cuadros)
+ })()`);
+ const guardado=JSON.parse(datos['huellas.explora.2']);
+ assert.deepEqual(Object.keys(guardado.postales).sort(),['colibri','danta','quetzal']);
+ assert.ok(JSON.stringify(guardado.postales).length<400,'sin imágenes en la partida');
+ const cuadros=mundo(390,844).run(fixturaFoto+`(()=>{${''}})()`);
+ const env=mundo(844,390,datos);
+ env.run(fixturaFoto+`(()=>{
+  for(const o of OBJ){const p=datos.postales[o.id];assert.ok(p,o.id)}
+ })()`);
+ // El mismo cuadro en otra sesión y otra orientación de pantalla.
+ const a=mundo(390,844,datos).run(fixturaFoto+`(()=>JSON.stringify(Object.fromEntries(OBJ.map(o=>[o.id,cuadroDe(fotografo.encuadre(datos.postales[o.id]),datos.postales[o.id].q)]))))()`);
+ const b=env.run(`JSON.stringify(Object.fromEntries(OBJ.map(o=>[o.id,cuadroDe(fotografo.encuadre(datos.postales[o.id]),datos.postales[o.id].q)])))`);
+ assert.equal(a,b);
+ // Postales dañadas o de otra especie no se cargan.
+ mundo(390,844).run(`(()=>{
+  assert.equal(validarPostal({v:1,i:1,x:300,y:300,z:1.5,t:1},'colibri'),null);
+  assert.equal(validarPostal({v:2,i:0,x:300,y:300,z:1.5,t:1},'colibri'),null);
+  assert.equal(validarPostal({v:1,i:0,x:'300',y:300,z:1.5,t:1},'colibri'),null);
+  assert.equal(validarPostal({v:1,i:0,x:300,y:300,z:1.5,t:Infinity},'colibri'),null);
+  const p=validarPostal({v:1,i:0,x:-900,y:9000,z:7.3,t:5,q:'sí'},'colibri');
+  assert.deepEqual([p.z,p.x,p.y,p.q],[2.5,480/2.5-18,618-300/2.5,false]);
+  assert.deepEqual(Object.keys(postalesValidas({colibri:{v:1,i:0,x:300,y:263,z:1.75,t:3},gato:{v:1},quetzal:'x'})),['colibri']);
+  assert.deepEqual(microFoto({fase:'fotos',hechas:['danta','danta','gato']}),{fase:'fotos',hechas:['danta']});
+  assert.equal(microFoto({fase:'otra'}),null);
+  assert.deepEqual(postalesValidas(null),{})
+ })()`)
+});
+test('Cámara en Vida libre y desde el álbum: tomas aparte, sin premios, sin tocar las postales de Aventura ni la palanca',()=>{
+ mundo(844,390).run(fixturaFoto+`(()=>{
+  datos.peques=false;
+  datos.postales={quetzal:{v:1,i:1,x:650,y:266,z:1.5,t:3.4,q:false}};const album=JSON.stringify(datos.postales);
+  iniciar(R('parque'),true);estado.x=55;estado.y=40;estado.dir=-1;centrarCamara();
+  const lugar=JSON.stringify([estado.x,estado.y,estado.dir,cam.x,cam.y]),partida=JSON.stringify(datos.partida),ins=JSON.stringify(datos.insignias);
+  fotografo.abrir('libre');assert.equal(fotografo.modo,'libre');assert.equal(estado.micro,undefined);assert.deepEqual(datos.fotoLibre.hechas,[]);
+  for(const o of OBJ){const r=fotoLista(o.id);assert.equal(r.resultado,'bien',o.id+' '+r.guia+' '+JSON.stringify(fotografo.v))}
+  assert.ok(fotografo.completo());assert.equal(JSON.stringify(datos.insignias),ins,'Vida libre no da insignias');
+  assert.equal(JSON.stringify(datos.postales),album,'las postales de Aventura no cambian');
+  assert.deepEqual(Object.keys(datos.fotoLibre.postales).sort(),['colibri','danta','quetzal']);
+  estado.x=5;teclas.add('ArrowUp');
+  assert.ok(fotografo.seguir());assert.equal(panel.open,false);assert.equal(fotografo.modo,'');
+  assert.equal(JSON.stringify([estado.x,estado.y,estado.dir,cam.x,cam.y]),lugar);assert.equal(teclas.size,0);assert.equal(mando.dedo,null,'la palanca no queda capturada');
+  assert.equal(JSON.stringify(datos.partida),partida);
+  assert.deepEqual(datos.fotoLibre.hechas,[],'la vuelta siguiente empieza otra vez');assert.equal(Object.keys(datos.fotoLibre.postales).length,3,'las tomas de Vida libre se pueden ver');
+  // Desde el álbum: repetir una postal la actualiza, sin avance ni insignia.
+  casa();let volvio=0;fotografo.abrir('album','quetzal',()=>volvio++);assert.equal(fotografo.modo,'album');assert.equal(fotografo.actual,1);
+  fotografo.zoom(2);fotografo.mover(obj('quetzal').x-fotografo.v.x,obj('quetzal').y-fotografo.v.y);fotografo.instante=4.2;
+  assert.equal(fotografo.foto().resultado,'bien');assert.equal(datos.postales.quetzal.t,4.2);assert.deepEqual(datos.insignias,[]);
+  assert.ok(fotografo.seguir());assert.equal(volvio,1);assert.equal(fotografo.modo,'')
+ })()`);
+ const src=readFileSync(join(dir,'paneles.js'),'utf8');
+ assert.ok(/idEscena\(\)==='parque'\)boton\('El fotógrafo de la naturaleza',\(\)=>fotografo\.abrir\('libre'\)/.test(src));
+ assert.ok(/fotografo\.album\(\$\('contenido'\),retornar\)/.test(src),'el álbum muestra las postales')
+});
+test('Postales como PNG, recursos del parque pedidos y soltados, guardado bloqueado y partidas viejas',async()=>{
+ const reg={cieloParque:{src:'arte/parque/cielo-parque.webp',ancho:1024,alto:768,foco:[.5,1],version:1,capitulos:[]}};
+ const env=mundo(390,844,{},{registro:reg});
+ env.run(fixturaFoto+`(()=>{
+  datos.peques=false;alFotografo();
+  assert.ok(fotografo.pedidas.includes('cieloParque'));assert.ok(recursos.retenida('cieloParque'));
+  assert.ok(resolverMicro());assert.equal(recursos.retenida('cieloParque'),false,'se sueltan al cerrar');assert.equal(fotografo.base,null);
+  globalThis.postalDanta=datos.postales.danta
+ })()`);
+ // PNG: un lienzo de 960 × 600 sin visor, descargado con el nombre de la especie. Sin registro, las capas resuelven al instante.
+ const envPng=mundo(390,844);
+ envPng.run(fixturaFoto+`(()=>{
+  datos.peques=false;alFotografo();assert.ok(resolverMicro());
+  // En la copia unida las capas del parque están registradas y el documento simulado no las descarga: se resuelven vacías.
+  const pedidas=[];recursos.pedir=k=>{pedidas.push(...k);return Promise.resolve(k.map(()=>null))};recursos.soltar=k=>{for(const x of k)pedidas.splice(pedidas.indexOf(x),1)};globalThis.pedidasPng=pedidas;
+  const descargas=[],lienzos=[];const crear=document.createElement;
+  document.createElement=t=>{if(t==='canvas'){const c={width:0,height:0,getContext:()=>${grabadora()},toBlob(fn){lienzos.push([this.width,this.height]);fn({tipo:'png'})}};return c}
+   return {click(){descargas.push(this.download)},remove(){},set href(v){}}};
+  document.body={appendChild(){}};URL={createObjectURL:()=>'blob:1',revokeObjectURL(){}};
+  globalThis.exportando=fotografo.exportar('danta',datos.postales.danta).then(n=>{globalThis.nombre=n;globalThis.descargas=descargas;globalThis.lienzos=lienzos;document.createElement=crear});
+ })()`);
+ await envPng.run('exportando');
+ envPng.run(`assert.equal(nombre,'postal-danta.png');assert.deepEqual(descargas,['postal-danta.png']);assert.deepEqual(lienzos,[[960,600]]);assert.deepEqual(pedidasPng,[],'las capas se sueltan')`);
+ // Sin almacenamiento se juega igual y las fotos de la sesión se ven.
+ const sinLugar={};const bloqueado=mundo(390,844,sinLugar);
+ bloqueado.run(fixturaFoto+`(()=>{localStorage.setItem=()=>{throw Error('bloqueado')};datos.peques=false;alFotografo();
+  for(const o of OBJ)assert.equal(fotoLista(o.id).resultado,'bien');assert.equal(sinGuardar,true);assert.equal(Object.keys(datos.postales).length,3);
+  assert.ok(fotografo.seguir());assert.ok(datos.hechas.includes('senderos'))})()`);
+ // Una partida vieja en Los senderos con los tres hallazgos abre la cámara; una que ya pasó el capítulo no se reinicia.
+ const viejo={'huellas.explora.2':JSON.stringify({hechas:['despertar','senderos','robledal'],partida:{ruta:'senderos',paso:3,x:60,y:40,dir:1,micro:{fase:'fotos',hechas:['danta','gato']}}})};
+ mundo(390,844,viejo).run(fixturaFoto+`(()=>{
+  assert.deepEqual(datos.partida.micro,{fase:'fotos',hechas:['danta']});iniciar(0,false,true);assert.equal(fotografo.modo,'aventura');
+  assert.deepEqual(estado.micro.hechas,['danta'],'conserva lo conseguido');assert.ok(resolverMicro());
+  assert.deepEqual(datos.hechas,['despertar','senderos','robledal']);assert.equal(datos.partida.ruta,'turbera')
+ })()`);
+});
+test('El visor dibuja las tres especies con su pose: el colibrí con el pico fijo en la flor y el quetzal con una sola rama',()=>{
+ mundo(390,844).run(fixturaFoto+`(()=>{
+  // El colibrí alterna hum1 y hum2 en la flor con la punta del pico en el mismo lugar del lienzo.
+  const puntas=new Set();
+  for(const t of [3,3.05,3.1,3.2,3.33,3.5,4,4.5,5]){
+   const g=${grabadora()};fotografo.pintar(g,960,600,{i:0,x:480,y:300,z:1,t},null,false);
+   const d=g.llamadas.find(l=>l[0]==='drawImage'&&['hum1','hum2'].some(k=>atlas[k][0]===l[2]&&atlas[k][1]===l[3]));
+   const hum=['hum1','hum2'].find(k=>atlas[k][0]===d[2]&&atlas[k][1]===d[3]);
+   puntas.add(Math.round((d[6]+230*.84)*10)+','+Math.round((d[7]+(hum==='hum2'?60:44)*.84)*10))
+  }
+  assert.equal(puntas.size,1,'la punta del pico queda anclada');
+  const q=[];const posar=quetzal.posar;quetzal.posar=(...v)=>{q.push(v);return posar(...v)};
+  fotografo.pintar(${grabadora()},960,600,{i:1,x:480,y:300,z:1,t:3.4},null,false);fotografo.pintar(${grabadora()},960,600,{i:1,x:480,y:300,z:1,t:3.4},null,true);
+  quetzal.posar=posar;assert.equal(q.length,2);assert.deepEqual(q.map(v=>v[5]),[1000,1000]);assert.equal(q[1][4],5,'quieto en perfil');
+  // La danta es el dibujo del atlas, entero y sin deformar, recortado por el agua.
+  const g=${grabadora()};fotografo.pintar(g,960,600,{i:2,x:480,y:300,z:1,t:3.4},null,false);
+  const d=g.llamadas.find(l=>l[0]==='drawImage'&&l[2]===atlas.danta[0]&&l[3]===atlas.danta[1]);
+  assert.ok(Math.abs(d[8]/d[9]-416/320)<1e-9,'misma proporción');assert.ok(g.llamadas.some(l=>l[0]==='clip'));
+  // Insignia con respaldo dibujado.
+  const c={isConnected:true,style:{},getContext:()=>${grabadora()}};fotografo.pintarInsignia(c,'fotografoNaturaleza',44)
+ })()`)
 });

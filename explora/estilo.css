@@ -288,6 +288,18 @@ button.guia:hover,button.guia:active{transform:none;filter:none}
 .concierto .ficha-canto .nombre{font-weight:600}
 .credito.canto h4{margin:.6rem 0 .1rem}
 .credito.canto p{margin:.15rem 0}
+/* El fotógrafo de la naturaleza: el visor, sus controles, el disparador y las postales. */
+.fotografo .lamina.camara canvas{touch-action:none;cursor:grab}
+.fotografo .lamina.camara canvas:focus-visible{outline:4px solid #ee8b39;outline-offset:-4px}
+.fotografo .controles{display:flex;gap:.5rem;flex-wrap:wrap}
+.fotografo .controles button{flex:1 1 5.5rem}
+.fotografo .disparo{font-size:1.15rem}
+.fotografo .guia{margin:0!important;font-weight:600}
+.fotografo button.animal.hecha{background:#d9efc9}
+.fotografo .opciones.postales canvas{width:104px;height:65px}
+.lista.postales{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:.6rem;margin:.4rem 0 .9rem}
+.lista.postales canvas{width:120px;height:75px;border-radius:10px}
+canvas.postal{display:block;margin:.4rem auto;border-radius:16px;border:2.5px solid var(--ink);max-width:100%}
 .lista.insignias{display:flex;gap:.6rem;flex-wrap:wrap;margin:.4rem 0 .9rem}
 .lista.insignias div{display:flex;align-items:center;gap:.5rem;background:#fff0bf;border-radius:16px;padding:.35rem .7rem;font-weight:600}
 @media(orientation:landscape) and (max-height:560px){
