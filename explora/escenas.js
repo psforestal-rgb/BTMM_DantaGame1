@@ -34,6 +34,12 @@ const recursosArte={
  // Sin precarga por capítulo mientras la recompensa esté en revisión.
  insigniaExploradorBosque:{src:'arte/insignias/explorador-del-bosque.webp',
   ancho:256,alto:256,ancla:[.5,.5],version:1,capitulos:[]},
+ // El concierto del amanecer y El fotógrafo de la naturaleza. La rama está incluida en el jilguero.
+ jilgueroAmanecer:{src:'arte/cap1-despertar/jilguero.webp',
+  ancho:288,alto:262,ancla:[.5,.72],anticipar:false,version:1,capitulos:[],
+  sonido:'Dos cantos reales con créditos en sonidos/amanecer/creditos.json. Solo al pedirlos en la libreta.'},
+ insigniaFotografoNaturaleza:{src:'arte/insignias/fotografo-de-la-naturaleza.webp',
+  ancho:256,alto:256,ancla:[.5,.5],anticipar:false,version:1,capitulos:[]},
  insigniaGuardianRobles:{src:'arte/insignias/guardian-de-los-robles.webp',
   ancho:256,alto:256,ancla:[.5,.5],version:1,capitulos:[]},
  // Piezas de la matriz de Vida libre. Las posiciones del boceto están en

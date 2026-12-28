@@ -173,6 +173,59 @@ test('La insignia Explorador del bosque conserva la transparencia y queda fuera 
  const tipo=bytes.toString('ascii',12,16);
  assert.ok((tipo==='VP8X' && bytes[20]&0x10) || (tipo==='VP8L' && bytes[24]&0x10),'El parche conserva el canal alfa');
 });
+test('La cámara y el jilguero conservan el fondo transparente y se piden solo al abrir la libreta',async()=>{
+ const {ctx,run}=cargar(),r=run('recursos'),pedidos=[];
+ ctx.Image=class{set src(url){pedidos.push(url);this.onload()}};
+ for(const [k,w,h,limite] of [['insigniaFotografoNaturaleza',256,256,35],['jilgueroAmanecer',288,262,16]]){
+  const e=r.entrada(k);assert.ok(e,k);
+  assert.equal(e.anticipar,false);assert.deepEqual([...e.capitulos],[]);
+  assert.deepEqual([e.ancho,e.alto],[w,h]);
+  assert.deepEqual([...e.ancla],k==='insigniaFotografoNaturaleza'?[.5,.5]:[.5,.72]);
+  const ruta=join(dir,e.src),bytes=readFileSync(ruta);
+  assert.deepEqual(dimensiones(ruta),{formato:'webp',ancho:w,alto:h});
+  assert.ok(bytes.length<=limite*KB,k);
+  assert.ok((bytes.toString('ascii',12,16)==='VP8X'&&bytes[20]&16)||(bytes.toString('ascii',12,16)==='VP8L'&&bytes[24]&16),k);
+  for(const id of run('Object.keys(escenas)')){
+   assert.ok(!r.clavesDe(id,true).has(k)&&!r.clavesDe(id).has(k),id+' '+k)
+  }
+  const [a,b]=await Promise.all([r.cargar(k),r.cargar(k)]);assert.ok(a&&a===b,k);
+  assert.equal(pedidos.filter(url=>url===e.src+'?v='+e.version).length,1,k);
+  if(r.pedir){await r.pedir([k]);r.soltar([k]);assert.equal(r.imagen(k),null,k)}
+ }
+ assert.equal(pedidos.length,2)
+});
+test('El visor de referencia admite las tres postales, distingue la espera y conserva el encuadre',()=>{
+ const src=readFileSync(new URL('../docs/identidad-visual/visor-de-campo.js',import.meta.url),'utf8');
+ const campo=vm.runInNewContext(src+'\ncuadernoDeCampo({}, {})');
+ assert.deepEqual(Array.from(campo.objetivos,o=>o.id),['colibri','quetzal','danta']);
+ for(const [i,o] of campo.objetivos.entries()){
+  const v=campo.encuadre({i,x:o.x,y:o.y,z:o.z,t:3.4});
+  assert.equal(campo.evaluar(v,false).lista,true);
+  assert.equal(campo.evaluar({...v,t:1},false).espera,true);
+  assert.ok(!campo.evaluar({...v,z:1},true).lista);
+  assert.ok(!campo.evaluar({...v,x:o.x+300},true).lista);
+  assert.equal(campo.evaluar({...v,z:1.25},true).lista,true);
+  assert.equal(JSON.stringify(campo.encuadre(JSON.parse(JSON.stringify(v)))),JSON.stringify(v));
+  assert.equal(campo.encuadre({...v,z:9}).z,2.5);
+  assert.ok(campo.momento(v.t+6)&&!campo.momento(v.t+3));
+ }
+});
+test('Los dos cantos del amanecer tienen archivos locales y créditos de origen y adaptación',()=>{
+ const voces=JSON.parse(readFileSync(join(dir,'sonidos/amanecer/creditos.json'),'utf8'));
+ const licencias={quetzal:['Leander Khil','by/4.0'],jilguero:['Claude Humbert','by-sa/3.0']};
+ assert.deepEqual(voces.aves.map(a=>a.id).sort(),['jilguero','quetzal']);
+ let total=0;
+ for(const a of voces.aves){
+  assert.equal(a.src,'sonidos/amanecer/'+a.id+'.mp3');
+  const b=readFileSync(join(dir,a.src));total+=b.length;
+  assert.equal(b.toString('ascii',0,3),'ID3');
+  assert.ok(b.length>5000);assert.equal(a.autor,licencias[a.id][0]);
+  assert.equal(a.urlLicencia,'https://creativecommons.org/licenses/'+licencias[a.id][1]+'/');
+  assert.ok(a.fuente.startsWith('https://commons.wikimedia.org/wiki/File:')&&a.cambios&&a.lugar&&a.titulo);
+  assert.ok(b.includes(Buffer.from(a.autor))&&b.includes(Buffer.from(a.urlLicencia)),a.id)
+ }
+ assert.ok(total<=32*KB,total+' bytes')
+});
 test('Las piezas de Vida libre tienen base, transparencia y carga independiente',()=>{
  const {run}=cargar();
  for(const clave of ['torreTelecomunicaciones','accesoRestringido','casaPoblado']){

@@ -1,0 +1,37 @@
+{
+  "version": 1,
+  "aviso": "Para jugar en el bosque, usá las pistas visuales. No reproduzcás cantos para atraer aves.",
+  "aves": [
+    {
+      "id": "quetzal",
+      "nombre": "Quetzal",
+      "especie": "Pharomachrus mocinno",
+      "src": "sonidos/amanecer/quetzal.mp3",
+      "autor": "Leander Khil",
+      "titulo": "Resplendent Quetzal song (Pharomachrus mocinno)",
+      "lugar": "Santiago Atitlán, Sololá, Guatemala",
+      "fecha": "2024-02-09",
+      "fuente": "https://commons.wikimedia.org/wiki/File:Resplendent_Quetzal_song_(Pharomachrus_mocinno).ogg",
+      "registro": "https://xeno-canto.org/872148",
+      "licencia": "CC BY 4.0",
+      "urlLicencia": "https://creativecommons.org/licenses/by/4.0/",
+      "cambios": "Fragmento de 0,18 a 2,10 s, fundidos breves en los extremos y conversión a MP3 mono a 22 050 Hz.",
+      "pista": "Dos silbidos separados por una pausa."
+    },
+    {
+      "id": "jilguero",
+      "nombre": "Jilguero",
+      "especie": "Myadestes melanops",
+      "src": "sonidos/amanecer/jilguero.mp3",
+      "autor": "Claude Humbert",
+      "titulo": "Costa Rica Chirripo Solitaire Myadestes melanops",
+      "lugar": "Chirripó, Costa Rica",
+      "fecha": "2007-04",
+      "fuente": "https://commons.wikimedia.org/wiki/File:Costa_Rica_Chirripo_Solitaire_Myadestes_melanops.ogg",
+      "licencia": "CC BY-SA 3.0",
+      "urlLicencia": "https://creativecommons.org/licenses/by-sa/3.0/",
+      "cambios": "Grabación completa, volumen reducido en 12 dB y conversión a MP3 mono a 22 050 Hz. Esta versión conserva CC BY-SA 3.0.",
+      "pista": "El silbido cambia de altura y al final se alarga."
+    }
+  ]
+}
