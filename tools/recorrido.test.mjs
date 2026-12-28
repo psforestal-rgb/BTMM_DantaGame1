@@ -1,59 +1,74 @@
-// Recorrido completo con un documento mínimo: portada, álbum, Rutas del Cerro, Vida libre, mapa, paseo guiado, Detener,
-// caminata al poblado, volver al inicio con el paseo guardado y regreso a Aventura con su partida intacta. Viene del
-// ensayo integral que preparó Pablo (28 dic) y está adaptado a esta rama: la portada todavía no tiene libreInicio ni
-// ropaInicio, así que Vida libre se abre desde Rutas del Cerro. El dibujo y el audio se omiten.
+// Pruebas de navegación del juego real. Este documento mínimo simula eventos y almacenamiento,
+// sin maquetación CSS. El dibujo, la carga de imágenes y el sonido se prueban por separado.
 import test from 'node:test';
-import {fileURLToPath} from 'node:url';
 import {readFileSync} from 'node:fs';
-import {resolve} from 'node:path';
 import assert from 'node:assert/strict';
 import vm from 'node:vm';
-const raiz=fileURLToPath(new URL('../explora/',import.meta.url));
-const leer=n=>readFileSync(resolve(raiz,n),'utf8');
+const leer=n=>readFileSync(new URL('../explora/'+n,import.meta.url),'utf8');
 const html=leer('index.html');
 const scripts=[...html.matchAll(/<script defer src="([^"?]+\.js)/g)].map(m=>m[1]);
 const entrada=html.split('<section id="inicio"')[1].split('</section>')[0];
 const controles=[...entrada.matchAll(/<button [^>]*?id="([^"]+)"/g)].map(m=>m[1]);
 test('La portada tiene un solo control de cada tipo',()=>{
- for(const id of ['jugar','album','rutas','peques','grandes','sonido','ajustes'])assert.equal(controles.filter(k=>k===id).length,1,'Control de portada '+id)
+ for(const id of ['jugar','libreInicio','album','rutas','ropaInicio','peques','grandes','sonido','ajustes']){
+  assert.equal(controles.filter(k=>k===id).length,1,id)
+ }
 });
-function comprobar(ancho,alto,peques,acceso){
- const ids={},eventos=[],almacen={},nada=()=>{};
+const todos=n=>[n,...(n.children||[]).flatMap(todos)];
+const texto=n=>todos(n).map(e=>e.textContent).join('');
+const coincide=(e,s)=>s.startsWith('.')?(e.className||'').split(' ').includes(s.slice(1)):e.tagName===s.toUpperCase();
+function juego(ancho=390,alto=844,almacen={},hash=''){
+ const ids={},eventos=[],nada=()=>{};
+ const marca=(e,v)=>{for(const h of todos(e))h.isConnected=v};
  function elemento(tag,id=''){
-  const attrs={},hijos=[];
+  const attrs={},hijos=[],oyentes={};
   const e={tagName:tag.toUpperCase(),id,children:hijos,style:{setProperty:nada},className:'',textContent:'',dataset:{},
    isConnected:true,clientWidth:ancho,clientHeight:alto,open:false,
-   getContext:()=>({setTransform:nada}),addEventListener:nada,focus:nada,setAttribute:(k,v)=>attrs[k]=v,getAttribute:k=>attrs[k],
-   classList:{toggle:nada,add:nada,remove:nada},
-   appendChild(h){hijos.push(h);return h},append(h){hijos.push(typeof h==='string'?{textContent:h}:h)},
-   replaceChildren(){for(const h of hijos)h.isConnected=false;hijos.length=0},
-   showModal(){e.open=true},close(){e.open=false},querySelector:s=>todos(e).find(c=>tiene(c,s.slice(1)))};
+   getContext:()=>new Proxy({},{get:(_,k)=>{
+    if(k==='createLinearGradient'||k==='createRadialGradient')return ()=>({addColorStop:nada});
+    if(k==='setTransform')return ()=>{if(!e.isConnected)throw Error('Redibujo fuera del álbum');e.repintada=(e.repintada||0)+1};
+    return nada
+   }}),addEventListener:(k,f,captura)=>{if(captura)oyentes[k]=f},
+   focus:()=>document.activeElement=e,setAttribute:(k,v)=>attrs[k]=v,getAttribute:k=>attrs[k],
+   classList:{toggle:nada,add:nada,remove:nada},get firstChild(){return hijos[0]},get lastChild(){return hijos.at(-1)},
+   appendChild(h){hijos.push(h);h.parentElement=e;return h},append(h){e.appendChild(typeof h==='string'?{textContent:h}:h)},
+   replaceChildren(){for(const h of hijos)marca(h,false);hijos.length=0},
+   remove(){const p=e.parentElement.children;p.splice(p.indexOf(e),1);marca(e,false)},
+   showModal(){e.open=true},close(){e.open=false},
+   querySelectorAll:s=>todos(e).slice(1).filter(n=>s.split(',').some(k=>coincide(n,k))),
+   querySelector:s=>e.querySelectorAll(s)[0],
+   tocar(){assert.ok(e.isConnected&&!e.disabled&&e.onclick,'Acción disponible '+texto(e));
+    oyentes.click?.();e.onclick({stopPropagation:nada})}
+  };
   return e
  }
  for(const [,tag,id] of html.matchAll(/<([a-z0-9]+)\b[^>]*?id="([^"]+)"/g))ids[id]=elemento(tag,id);
  const document={getElementById:k=>ids[k],createElement:elemento,createTextNode:t=>({textContent:t}),
   querySelectorAll:s=>s==='#inicio button'?controles.map(k=>ids[k]):[],addEventListener:nada};
- const contexto=vm.createContext({document,Image:class{},location:{hash:acceso},innerWidth:ancho,innerHeight:alto,
+ const contexto=vm.createContext({document,Path2D:class{},Image:class{},location:{hash},innerWidth:ancho,innerHeight:alto,
   window:{addEventListener:nada,matchMedia:()=>({matches:false})},localStorage:{getItem:k=>almacen[k],setItem:(k,v)=>almacen[k]=v},
   devicePixelRatio:1,performance:{now:()=>10},setTimeout:nada,clearTimeout:nada,
   requestAnimationFrame:fn=>eventos.push(fn),cancelAnimationFrame:nada,console});
- const ejecutar=c=>vm.runInContext(c,contexto);
+ const run=c=>vm.runInContext(c,contexto);
  for(const n of scripts)vm.runInContext(leer(n),contexto,{filename:n});
- // Se conservan los controladores de la portada, el álbum, la navegación, el paseo y la partida.
- ejecutar(`
+ run(`
   listoYa=()=>{listo=true;menuInicio()};
-  pintar=escenario=prepararSonido=croquisCerro=()=>{};
+  pintar=escenario=prepararSonido=croquisCerro=efecto=()=>{};
   personaje=galeria=()=>document.createElement('span');
-  for(const juego of [concierto,fotografo,bosque,barro,vigilantes,conducir,comunidad])juego.pintarInsignia=()=>{};
+  ilustrarGuarda=()=>nodo('div','postal');
+  for(const act of [concierto,fotografo,bosque,barro,vigilantes,conducir,comunidad])act.pintarInsignia=()=>{};
   datos.voz=false;datos.sonido=false;
   bitmap.onload()
  `);
- const todos=n=>[n,...(n.children||[]).flatMap(todos)];
- const tiene=(e,k)=>(e.className||'').split(' ').includes(k);
- const clase=k=>todos(ids.contenido).filter(n=>tiene(n,k));
- const pulsar=b=>{assert(b?.onclick&&!b.disabled,'Botón disponible');b.onclick({stopPropagation:nada})};
- const seccion=i=>{pulsar(clase('campo-album')[i]);assert.equal(clase('campo-album')[i].getAttribute('aria-pressed'),'true')};
- if(acceso)ejecutar('cerrar()');
+ const lista=k=>ids.contenido.querySelectorAll('.'+k),tick=()=>{for(const f of eventos.splice(0))f()};
+ const ir=i=>{lista('campo-album')[i].tocar();assert.equal(lista('campo-album')[i].getAttribute('aria-pressed'),'true')};
+ return {ids,document,run,lista,tick,ir,atras:()=>{run('atras()');tick()}}
+}
+// Entrada por Rutas. Se conserva la prueba de la caminata completa y del botón Detener.
+function comprobar(ancho,alto,peques,acceso){
+ const {ids,run:ejecutar,lista:clase}=juego(ancho,alto,{},acceso);
+ const pulsar=b=>b.tocar();
+ if(acceso){assert.equal(clase('campo').length,4);ejecutar('cerrar()')}
  pulsar(peques?ids.peques:ids.grandes);assert.equal(ejecutar('datos.peques'),peques);
  pulsar(ids.album);assert(ids.panel.open);ejecutar('cerrar()');
  ejecutar('reajustar()');
@@ -89,3 +104,134 @@ function comprobar(ancho,alto,peques,acceso){
 for(const [w,h] of [[320,568],[568,320],[390,844],[844,390],[1024,768]]){
  test(`Recorrido completo en ${w} × ${h}, en Peques y en Grandes`,()=>{comprobar(w,h,true,'');comprobar(w,h,false,'#guardaparques')})
 }
+for(const [w,h] of [[320,568],[568,320],[390,844],[844,390],[1024,768]])for(const peques of [true,false]){
+ test('Navegación · '+w+' × '+h+' · '+(peques?'Peques':'Grandes'),()=>{
+  const almacen={};
+  const {ids,run,lista,tick,ir,atras,document}=juego(w,h,almacen,peques?'':'#guardaparques');
+  if(!peques){assert.equal(lista('campo').length,4);run('cerrar()')}
+  (peques?ids.peques:ids.grandes).tocar();assert.equal(run('datos.peques'),peques);
+  ids.album.tocar();
+  assert.deepEqual(lista('campo-album').map(n=>n.getAttribute('aria-label')),['Láminas. 0 de 20','Retos. 0 de 4','Insignias. 0 de 7','Postales. 0 de 3']);
+  assert.equal(lista('ficha').length,16);assert.equal(lista('filtro').length,0);
+  tick();ids.panel.scrollTop=174;lista('ficha')[9].tocar();atras();
+  assert.equal(ids.panel.scrollTop,174);assert.equal(document.activeElement,lista('ficha')[9]);
+  ir(1);assert.equal(lista('campo').length,4);
+  ir(2);assert.equal(lista('por-ganar').length,7);
+  ir(3);assert.equal(lista('sin-postales').length,1);
+  run("datos.sellos=['semilla'];datos.album=['dalia','turistas','paso']");
+  ir(0);assert.equal(lista('ficha').length,17);
+  assert.equal(lista('campo-album')[0].getAttribute('aria-label'),'Láminas. 2 de 20');
+  assert.equal(lista('campo-album')[1].getAttribute('aria-label'),'Retos. 1 de 4');
+  lista('filtro')[0].tocar();tick();assert.equal(document.activeElement,lista('filtro')[0]);
+  assert.equal(lista('ficha').length,15);assert.equal(lista('falta').length,15);
+  lista('ficha')[11].tocar();atras();assert.equal(document.activeElement,lista('ficha')[11]);
+  assert.equal(lista('filtro')[0].getAttribute('aria-pressed'),'true');
+  ir(1);assert.match(lista('campo')[0].getAttribute('aria-label'),/Jugar. Lámina ganada/);
+  assert.match(lista('campo')[3].getAttribute('aria-label'),/Reto logrado. Lámina pendiente/);
+  ir(0);assert.equal(lista('ficha').length,15);lista('filtro')[0].tocar();tick();assert.equal(lista('ficha').length,17);
+  run('cerrar();datos.encuentro=true;reajustar()');
+  assert.match(ids.jugar.innerHTML,/Jugar · 1\/7/);ids.jugar.tocar();assert.equal(run('fase().id'),'despertar');
+  run('estado.paso=1;casa()');assert.match(ids.jugar.innerHTML,/Continuar · 1\/7/);
+  const anterior=run('JSON.stringify(datos.partida)');
+  assert.equal(ids.estadoPaseo.textContent,'Explorar');ids.libreInicio.tocar();assert(run('enCerro()'));
+  run('estado.x=242;estado.y=48;estado.dir=-1;tiempoLibre=50.5;casa()');
+  assert.equal(ids.estadoPaseo.textContent,'Retomar');assert.match(ids.libreInicio.getAttribute('aria-label'),/El poblado/);assert.equal(run('JSON.stringify(datos.partida)'),anterior);
+  const otra=juego(h,w,almacen);
+  otra.ids.jugar.tocar();assert.equal(otra.run('estado.paso'),1);assert.equal(otra.run('fase().id'),'despertar');assert(!otra.run('libre'));
+  otra.run('casa()');otra.ids.libreInicio.tocar();
+  assert.equal(otra.run('JSON.stringify([nombreLugar(),estado.x,estado.y,estado.dir,tiempoLibre])'),'["El poblado",242,48,-1,50.5]');
+  otra.run('casa()');otra.ids.ropaInicio.tocar();assert(otra.ids.panel.open);otra.run('cerrar()');otra.ids.rutas.tocar();assert(otra.ids.panel.open)
+ })
+}
+test('Colección completa · la lámina retirada se conserva y no eleva el máximo',()=>{
+ const {run,ids,lista,ir,atras,tick,document}=juego();
+ run('datos.album=Object.keys(fichas);datos.sellos=Object.keys(guardas);datos.insignias=Object.keys(insignias);datos.hechas=aventura.map(r=>r.id);menuInicio()');
+ assert.match(ids.jugar.innerHTML,/Repetir · 1\/7/);
+ ids.album.tocar();assert.equal(lista('filtro').length,0);assert.equal(lista('ficha').length,17);
+ assert.equal(lista('campo-album')[0].getAttribute('aria-label'),'Láminas. 20 de 20');
+ assert.equal(lista('campo-album')[1].getAttribute('aria-label'),'Retos. 4 de 4');
+ ir(2);assert.equal(lista('distintivo').length,7);assert.equal(lista('por-ganar').length,0);
+ ir(0);for(let i=0;i<17;i++){
+  lista('ficha')[i].tocar();assert.equal(run('vista'),'detalle');atras();assert.equal(document.activeElement,lista('ficha')[i])
+ }
+ lista('ficha')[3].tocar();run('atras()');ir(1);tick();assert.equal(document.activeElement,lista('campo-album')[1])
+});
+test('Portada · paseo anterior, ruta extra, acceso por el cuaderno y por la pausa',()=>{
+ const {ids,run,lista,atras}=juego(320,568,{'huellas.explora.2':JSON.stringify({paseo:{x:79,y:36,dir:-1},partida:{ruta:'jardinera',paso:1,x:34,y:56,dir:1}})});
+ assert.match(ids.jugar.innerHTML,/Continuar<\/small>/);assert.doesNotMatch(ids.jugar.innerHTML,/\/7/);
+ ids.libreInicio.tocar();assert.equal(run('nombreLugar()'),'El puesto');assert.equal(run('datos.paseo.v'),2);
+ ids.cuaderno.tocar();assert.equal(run('vista'),'album');atras();assert(!ids.panel.open);
+ ids.pausa.tocar();ids.contenido.querySelectorAll('button').find(n=>texto(n)==='Álbum').tocar();
+ assert.equal(lista('campo-album').length,4);atras();assert.equal(run('vista'),'pausa');run('casa()');
+ ids.jugar.tocar();assert.equal(run('fase().id'),'jardinera');assert.equal(run('estado.paso'),1)
+});
+test('Portada · sin almacenamiento se puede alternar durante la sesión',()=>{
+ const {ids,run}=juego(390,844,null);
+ assert(run('sinGuardar'));ids.jugar.tocar();run('estado.paso=2;casa()');ids.libreInicio.tocar();run('casa()');
+ ids.jugar.tocar();assert.equal(run('estado.paso'),2);assert(!run('libre'))
+});
+for(const peques of [true,false])test('Retos · dos rondas completas sin duplicar sellos ni conceder láminas · '+(peques?'Peques':'Grandes'),()=>{
+ const {run,ids,lista,ir,atras}=juego();
+ run('datos.peques='+peques);
+ ids.album.tocar();ir(1);
+ const elegir=t=>lista('ficha').find(b=>texto(b)===t).tocar();
+ for(let ronda=0;ronda<2;ronda++)for(let i=0;i<4;i++){
+  lista('campo')[i].tocar();lista('principal')[0].tocar();assert.equal(run('vista'),'guardaparques');
+  if(i===0)lista('punto')[texto(ids.contenido).includes('a la izquierda')?2:0].tocar();
+  if(i===1)for(let n=0;n<(peques?1:2);n++){
+   const t=lista('leccion')[0].textContent;
+   elegir(run('fichas[Object.keys(notasFauna).find(k=>'+JSON.stringify(t)+'.endsWith(notasFauna[k][0]))][0]'))
+  }
+  if(i===2)for(const a of ['Botella','Envoltura'])elegir(a);
+  if(i===3)for(const a of ['Fruto','Danta','Semillas','Brote'])elegir(a);
+  assert.equal(lista('sello').length,1);atras();atras();assert.equal(run('datos.sellos.length'),ronda?4:i+1);
+  assert.equal(run('datos.album.length'),0)
+ }
+});
+test('Álbum · las cinco plantas muestran créditos y al terminar devuelven el foco a Jugar',()=>{
+ const {run,ids,lista,tick,document}=juego();
+ ids.album.tocar();lista('practicar')[0].tocar();
+ for(let i=0;i<5;i++){
+  const correcta='fotos/'+run('ensayos['+i+'][1]');
+  lista('comparar')[0].children.find(e=>e.querySelector('img').src===correcta).tocar();
+  assert.equal(lista('credito').length,2);lista('principal')[0].tocar()
+ }
+ tick();assert.equal(run('datos.recuerdo.length'),5);assert.equal(document.activeElement,lista('practicar')[0])
+});
+test('Postales · los fondos se sueltan, una carga tardía respeta el cierre y el foco vuelve a la foto',async()=>{
+ const {run,ids,lista,tick,document,ir,atras}=juego();
+ run(`
+  datos.postales=Object.fromEntries(fotografoNaturaleza.objetivos.map(({id,x,y,z},i)=>[id,{v:1,i,x,y,z,t:3.5,q:false}]));
+  globalThis.fondos=0;globalThis.esperaFoto=[];
+  recursos.pedir=claves=>{fondos++;return new Promise(ok=>esperaFoto.push(ok))};
+  recursos.soltar=claves=>{fondos--}
+ `);
+ const inicial=run('JSON.stringify(datos.postales)');
+ ids.album.tocar();assert.equal(run('fondos'),0);
+ for(let i=0;i<3;i++){
+  ir(3);tick();assert.equal(lista('ficha').length,3);assert.equal(run('fondos'),1);
+  assert.equal(lista('campo-album')[3].getAttribute('aria-label'),'Postales. 3 de 3');
+  ids.panel.scrollTop=67;lista('ficha')[i].tocar();assert.equal(run('fondos'),1);
+  assert.equal(lista('postal').length,1);atras();assert.equal(run('fondos'),1);
+  assert.equal(document.activeElement,lista('ficha')[i]);assert.equal(ids.panel.scrollTop,67);
+  ir(0);assert.equal(run('fondos'),0);
+  run('esperaFoto.splice(0).forEach(ok=>ok())');await new Promise(ok=>setImmediate(ok));
+  assert.equal(lista('ficha').length,16)
+ }
+ ir(3);lista('ficha')[0].tocar();const foto=lista('postal')[0],antes=foto.repintada;
+ run('esperaFoto.splice(0).forEach(ok=>ok())');await new Promise(ok=>setImmediate(ok));
+ assert.equal(foto.repintada,antes+1);atras();atras();assert.equal(run('fondos'),0);
+ run('esperaFoto.splice(0).forEach(ok=>ok())');await new Promise(ok=>setImmediate(ok));
+ assert.equal(run('JSON.stringify(datos.postales)'),inicial)
+});
+test('Mi danta · se conservan los accesorios equipados y los requisitos al volver a la portada',()=>{
+ const almacen={},j=juego(390,844,almacen);
+ j.ids.ropaInicio.tocar();assert.equal(j.lista('falta').length,8);assert.equal(j.lista('ficha')[1].disabled,true);j.atras();
+ j.run("datos.hechas=['despertar'];datos.album=Object.keys(fichas).slice(0,8)");
+ j.ids.ropaInicio.tocar();
+ assert.equal(j.lista('ficha')[1].disabled,false);
+ assert.equal(j.lista('ficha')[7].disabled,false);assert.equal(j.lista('ficha')[8].disabled,true);
+ j.lista('ficha')[7].tocar();assert.equal(j.run('datos.acc'),'mariposa');j.atras();
+ const otro=juego(844,390,almacen);otro.ids.ropaInicio.tocar();
+ assert.equal(otro.lista('ficha')[7].getAttribute('aria-pressed'),'true');assert.equal(otro.lista('ficha')[8].disabled,true)
+});

@@ -1,4 +1,7 @@
 const vectores={
+ hoja:'<path d="M20 3Q2 3 5 15c2 8 16 5 15-12ZM3 22 15 10M11 14v-4m0 4h5"/>',
+ camaraAlbum:'<path d="M4 7h3l2-3h6l2 3h3q2 0 2 2v9q0 2-2 2H4q-2 0-2-2V9q0-2 2-2Z"/><circle cx="12" cy="13" r="4"/><path d="M18 10h.3"/>',
+
  play:'<path fill="currentColor" d="M7 4v16l13-8Z"/>',
  pause:'<path d="M8 5v14M16 5v14" stroke-width="4"/>',
  map:'<path d="m2 6 7-3 6 3 7-3v15l-7 3-6-3-7 3ZM9 3v15M15 6v15"/>',
@@ -30,7 +33,15 @@ function menuInicio(){
  for(let k of ['peques','grandes'])$(k).setAttribute('aria-pressed',String(datos.peques===(k==='peques')));
  $('sonido').innerHTML=svg(datos.sonido?'sound':'silent');
  $('sonido').setAttribute('aria-pressed',String(datos.sonido));
- if(listo)$('jugar').innerHTML=svg('play')+(datos.partida?'Continuar':'Jugar')
+ if(listo){
+  const actual=datos.partida?indiceRuta(datos.partida.ruta):primeraPendiente();
+  const n=rutas[actual]?.aventura;
+  const etiqueta=datos.partida?'Continuar':hechos()===aventura.length?'Repetir':'Jugar';
+  $('jugar').innerHTML=svg('play')+'<strong>Aventura<small>'+etiqueta+(n?' · '+n+'/'+aventura.length:'')+'</small></strong>';
+  const lugar=puntoPaseo();
+  $('estadoPaseo').textContent=lugar?'Retomar':'Explorar';
+  $('libreInicio').setAttribute('aria-label',lugar?'Vida libre. Retomar en '+lugar.nombre:'Vida libre. Explorar')
+ }
 }
 let atras=null,vista='';
 // Una vista puede pedir arte mientras está abierta (las postales del álbum): alDejar registra cómo soltarlo cuando se
@@ -118,11 +129,14 @@ function mapa(volver=cerrar){
 }
 // Vida libre es una sola caminata por los siete ambientes del Cerro, sin elegir pantallas. La danta vuelve al lugar
 // donde la dejaste. Jardinera del bosque es una ruta extra fuera del Cerro y se sigue visitando aparte.
+function puntoPaseo(){
+ return datos.paseo?ambientesCerro.find(a=>datos.paseo.x<a.hasta)||ambientesCerro.at(-1):null
+}
 function mapaLibre(volver){
  abrir('Vida libre',volver);parrafo('Caminá a tu ritmo de punta a punta del Cerro: del robledal al poblado, sin pantallas que elegir.','meta');
  const cerro=rutas.find(r=>r.id==='parque');
  let b=boton('',()=>iniciar(rutas.indexOf(cerro),true),'ficha',nodo('div','lista'));galeria('cabin','',b);
- const donde=datos.paseo?ambientesCerro.find(a=>datos.paseo.x<a.hasta)||ambientesCerro.at(-1):null;
+ const donde=puntoPaseo();
  nodo('span','','El Cerro',b);nodo('small','',donde?'Seguir en '+donde.nombre.toLowerCase():'Siete ambientes en una sola caminata',b);
  const extras=rutas.filter(r=>!r.aventura&&!r.soloLibre);
  if(extras.length){
@@ -247,7 +261,7 @@ function versiones(volver){
  boton('Volver a Ajustes',volver,'principal')
 }
 function vestir(volver){
- abrir('Mi danta',volver);parrafo('Cada capítulo que terminás te da un accesorio. Las láminas también desbloquean premios.','meta');
+ abrir('Mi danta',volver);parrafo('Ganás un accesorio por cada uno de los primeros seis capítulos que completés. Con 8 y 16 láminas conseguís otros dos.','meta');
  const l=nodo('div','lista');
  const prendas=[['none','Natural'],['flower','Flor'],['bow','Lazo'],['beanie','Gorro'],['shades','Lentes'],['chonete','Chonete'],['crown','Corona'],['mariposa','Mariposa'],['bandera','Bandera']];
  prendas.forEach(([k,name],i)=>{
@@ -304,45 +318,102 @@ function fuentes(volver){
  enlace(parrafo('','meta'),'Licencia de la tipografía Fredoka','fredoka-OFL.txt');boton('Volver',volver,'principal')
 }
 
-function mostrarAlbum(volver=cerrar){
+// Una sola sección abierta para cargar solo las ilustraciones que se consultan.
+function mostrarAlbum(volver=cerrar,seccion='laminas',foco=false,retorno=null,pendientes=false){
+ // La ficha ampliada también retiene el fondo del parque. Soltarlo al cambiar de sección.
+ if(seccion!=='postales')soltarVista(null);
  abrir('Álbum del Cerro',volver,'album');
- // Las láminas retiradas solo aparecen a quien ya las tenía y no cuentan en el total.
- const total=Object.keys(fichas).filter(id=>!laminasRetiradas.has(id)).length,ganadas=datos.album.filter(id=>!laminasRetiradas.has(id)).length,retornar=()=>mostrarAlbum(volver);
- parrafo(ganadas+' de '+total+' láminas · '+datos.recuerdo.length+' de 5 plantas reconocidas en fotos.','meta');
- if(ganadas===total)parrafo('¡Encontraste todas las láminas!','pista');
- const t=nodo('h3','titulo-guardas','Retos de las guardaparques');
- const fila=nodo('div','lista equipo');fila.setAttribute('aria-label',t.textContent);fila.setAttribute('role','group');
- for(const id of Object.keys(guardas)){
-  const ganada=datos.album.includes(id),hecho=datos.sellos.includes(id);
-  const b=boton('',()=>ficha(id,retornar,!ganada),'ficha campo '+id,fila);
-  personaje(id,b,true);nodo('span','etiqueta',guardas[id].etiqueta,b);
-  const estado=nodo('small','estado-guia','',b);estado.innerHTML=svg(hecho?'good':'play');
-  estado.append(hecho?'Listo':'Jugar');
-  if(ganada){
-   const marca=nodo('span','recogida','',b);marca.innerHTML=svg('book');
-   marca.setAttribute('role','img');marca.setAttribute('aria-label','Lámina ganada')
+ const total=Object.keys(fichas).filter(id=>!laminasRetiradas.has(id)).length;
+ const ganadas=datos.album.filter(id=>!laminasRetiradas.has(id)).length;
+ const premios=Object.keys(insignias);
+ // El índice es local a esta sección y su filtro. También funciona al volver de una foto.
+ let origen;
+ const retornar=()=>mostrarAlbum(volver,seccion,false,origen,pendientes);
+ const barra=nodo('div','campos-album');barra.setAttribute('role','group');barra.setAttribute('aria-label','Secciones del álbum');
+ for(const [id,nombre,n,m] of [
+  ['laminas','Láminas',ganadas,total],['guardas','Retos',datos.sellos.length,Object.keys(guardas).length],
+  ['premios','Insignias',datos.insignias.length,premios.length],
+  ['postales','Postales',fotografoNaturaleza.objetivos.filter(o=>datos.postales[o.id]).length,fotografoNaturaleza.objetivos.length]
+ ]){
+  const b=boton(nombre,()=>mostrarAlbum(volver,id,true,null,pendientes),'campo-album',barra);
+  b.setAttribute('aria-pressed',String(id===seccion));
+  b.setAttribute('aria-label',nombre+'. '+n+' de '+m);
+  nodo('small','',n+' / '+m,b);
+  if(id===seccion&&foco)b.focus?.({preventScroll:true})
+ }
+ if(seccion==='guardas'){
+  const t=nodo('h3','titulo-guardas','Retos de las guardaparques');
+  const fila=nodo('div','lista equipo equipo-album');fila.setAttribute('aria-label',t.textContent);fila.setAttribute('role','group');
+  for(const id of Object.keys(guardas)){
+   const ganada=datos.album.includes(id),hecho=datos.sellos.includes(id);
+   const b=boton('',()=>ficha(id,retornar,!ganada),'ficha campo '+id,fila);
+   personaje(id,b,true);nodo('strong','',guardas[id].nombre,b);
+   nodo('span','etiqueta',guardas[id].etiqueta,b);
+   b.setAttribute('aria-label',[guardas[id].nombre,guardas[id].etiqueta,hecho?'Reto logrado':'Jugar',ganada?'Lámina ganada':'Lámina pendiente'].join('. '));
+   const estado=nodo('small','estado-guia','',b);estado.innerHTML=svg(hecho?'good':'play');
+   estado.append(hecho?'Listo':'Jugar');
+   nodo('small','',ganada?'Lámina ganada':'Lámina pendiente',b)
   }
+ }else if(seccion==='premios'){
+  nodo('h3','titulo-guardas','Insignias de Aventura');
+  parrafo('Completá las actividades de Aventura para ganar las insignias.','meta');
+  const l=nodo('div','distintivos');
+  const juegos={[conciertoAmanecer.insignia]:concierto,[fotografoNaturaleza.insignia]:fotografo,[detectivesBarro.insignia]:barro,[vigilantesParamo.insignia]:vigilantes,[conducirCarretera.insignia]:conducir,[comunidadPoblado.insignia]:comunidad};
+  for(const id of premios){
+   const lista=datos.insignias.includes(id),d=nodo('div','distintivo'+(lista?'':' por-ganar'),'',l);
+   const c=nodo('canvas','','',d);c.setAttribute('aria-hidden','true');
+   (juegos[id]||bosque).pintarInsignia(c,id,82);
+   nodo('strong','',insignias[id],d);
+   nodo('small','',lista?'Conseguida':'Pendiente',d)
+  }
+ }else if(seccion==='postales'){
+  const soltarPostales=fotografo.album($('contenido'),retornar);
+  if(soltarPostales){
+   alDejar('album',soltarPostales);
+   parrafo('Tocá una postal para verla, guardarla o repetir la toma.','meta')
+  }else{
+   soltarVista(null);
+   const vacio=nodo('div','sin-postales');
+   const camara=nodo('span','camara-album','',vacio);camara.innerHTML=svg('camaraAlbum');
+   nodo('h3','','Tu primera postal',vacio);
+   nodo('p','','En Los senderos, capítulo 2 de Aventura, abrí la cámara con Lentes para fotografiar al colibrí, al quetzal y a la danta.',vacio);
+   parrafo('En Vida libre podés practicar sin cambiar las postales de Aventura.','meta')
+  }
+ }else{
+  if(ganadas===total)parrafo('¡Encontraste todas las láminas!','pista');
+  const cab=nodo('div','fototeca');
+  nodo('strong','','Plantas en fotos reales',cab);
+  nodo('small','',datos.recuerdo.length+' de '+ensayos.length+' reconocidas',cab);
+  boton('Jugar',()=>retoFoto(0,retornar),'practicar',cab,'play');
+  const guias=Object.keys(guardas),n=guias.filter(id=>datos.album.includes(id)).length;
+  parrafo('Las '+guias.length+' láminas de las guardaparques están en Retos. Tenés '+n+'.','meta');
+  const faltan=Object.keys(fichas).filter(id=>!esGuarda(id)&&!laminasRetiradas.has(id)&&!datos.album.includes(id)).length;
+  if(!faltan||faltan===total-guias.length)pendientes=false;
+  else{
+   const b=boton('Solo pendientes · '+faltan,()=>mostrarAlbum(volver,seccion,false,{filtro:true},!pendientes),'filtro');
+   b.setAttribute('aria-pressed',String(pendientes))
+  }
+  const l=nodo('div','lista coleccion');
+  Object.entries(fichas).forEach(([id,f])=>{
+   if(esGuarda(id))return;
+   const ganada=datos.album.includes(id);
+   if(ganada?pendientes:laminasRetiradas.has(id))return;
+   const b=boton('',()=>ficha(id,retornar,!ganada),'ficha'+(ganada?'':' falta'),l);
+   galeria(f[1],'',b);nodo('span','',ganada?f[0]:'Ver pista',b);
+   if(!ganada)b.setAttribute('aria-label','Ver pista de la lámina '+l.children.length);
+   if(ganada&&datos.recuerdo.includes(id))nodo('small','','Reconocida',b)
+  });
+  boton('Ver los retos',()=>mostrarAlbum(volver,'guardas',true,null,pendientes),'texto')
  }
- // Insignias de los microjuegos, una por capítulo y una sola vez.
- if(datos.insignias.length){
-  nodo('h3','titulo-guardas','Insignias');
-  const l=nodo('div','lista insignias');
-  for(const id of datos.insignias){const d=nodo('div','','',l),c=nodo('canvas','','',d);c.setAttribute('aria-hidden','true');({[conciertoAmanecer.insignia]:concierto,[fotografoNaturaleza.insignia]:fotografo,[detectivesBarro.insignia]:barro,[vigilantesParamo.insignia]:vigilantes,[conducirCarretera.insignia]:conducir,[comunidadPoblado.insignia]:comunidad}[id]||bosque).pintarInsignia(c,id,44);nodo('span','',insignias[id],d)}
- }
- // Las postales de El fotógrafo de la naturaleza, con sus capas del parque pedidas mientras el álbum está abierto.
- const soltarPostales=fotografo.album($('contenido'),retornar);
- if(soltarPostales)alDejar('album',soltarPostales);
- boton('Jugar con fotos reales',()=>retoFoto(0,retornar),'principal');
- const l=nodo('div','lista');
- Object.entries(fichas).forEach(([id,f])=>{
-  if(esGuarda(id))return;
-  let ganada=datos.album.includes(id);
-  if(laminasRetiradas.has(id)&&!ganada)return;
-  const b=boton('',()=>ficha(id,retornar,!ganada),'ficha'+(ganada?'':' falta'),l);
-  galeria(f[1],'',b);nodo('span','',ganada?f[0]:'¿Dónde está?',b);
-  if(ganada&&datos.recuerdo.includes(id))nodo('small','','Reconocida',b)
- });
- boton('Cerrar el álbum',volver)
+ boton('Cerrar el álbum',volver);
+ const tarjetas=$('contenido').querySelectorAll('.ficha,.practicar');
+ tarjetas.forEach((b,i)=>b.addEventListener('click',()=>{origen={i,y:panel.scrollTop}},true));
+ if(retorno)requestAnimationFrame(()=>{
+  if(!barra.isConnected||vista!=='album')return;
+  const b=retorno.filtro?$('contenido').querySelector('.filtro'):tarjetas[retorno.i];
+  panel.scrollTop=retorno.y||0;
+  b?.focus({preventScroll:true});b?.scrollIntoView?.({block:'nearest'})
+ })
 }
 function ficha(id,volver,oculta=false){
  if(esGuarda(id))return laminaGuarda(id,volver,oculta);
@@ -434,6 +505,8 @@ for(const b of document.querySelectorAll('[data-ico]'))b.insertAdjacentHTML('aft
 const primeraPendiente=()=>Math.max(0,rutas.indexOf(aventura.find(r=>!datos.hechas.includes(r.id))));
 accion($('jugar'),()=>datos.partida?iniciar(0,false,true):iniciar(primeraPendiente()));
 accion($('peques'),()=>nivel(true));accion($('grandes'),()=>nivel(false));
+accion($('libreInicio'),()=>iniciar(indiceRuta('parque'),true));
+accion($('ropaInicio'),()=>vestir(cerrar));
 accion($('rutas'),()=>mapa());accion($('album'),()=>mostrarAlbum());
 accion($('ajustes'),()=>ajustes());accion($('pausa'),pausar);
 accion($('detener'),detenerViaje);accion($('pista'),olfato);accion($('cuaderno'),()=>mostrarAlbum());accion($('observar'),observar);
@@ -443,7 +516,7 @@ const mandosInicio=[...document.querySelectorAll('#inicio button')];
 for(const b of mandosInicio)b.disabled=true;
 bitmap.onload=()=>{
  listoYa();for(const b of mandosInicio)b.disabled=false;
- if(location.hash==='#guardaparques')mostrarAlbum()
+ if(location.hash==='#guardaparques')mostrarAlbum(cerrar,'guardas')
 };
 bitmap.onerror=()=>{$('jugar').textContent='Volver a cargar';$('jugar').disabled=false;$('jugar').onclick=()=>location.reload()};
 bitmap.src='bosque.webp';
