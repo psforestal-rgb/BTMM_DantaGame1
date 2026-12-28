@@ -152,7 +152,8 @@ const PASEO_VERSION=2,CICLO_LIBRE=84;
 function restaurarPaseo(q){
  if(!q||typeof q!=='object'||!Number.isFinite(q.x)||!Number.isFinite(q.y))return null;
  const nuevo=q.v===PASEO_VERSION,lim=(v,a,b)=>Math.min(b,Math.max(a,v));
- return {v:PASEO_VERSION,x:lim(q.x,2,nuevo?CERRO.ancho-2:98),y:lim(q.y,planoCerro.limiteNorte,98),dir:q.dir===-1?-1:1,
+ const dia=nuevo&&(q.dia===1||q.dia===2)?q.dia:0;
+ return {v:PASEO_VERSION,...(dia?{dia}:{}),x:lim(q.x,2,nuevo?CERRO.ancho-2:98),y:lim(q.y,planoCerro.limiteNorte,98),dir:q.dir===-1?-1:1,
   reloj:nuevo&&Number.isFinite(q.reloj)?((q.reloj%CICLO_LIBRE)+CICLO_LIBRE)%CICLO_LIBRE:0}
 }
 // Paseo guiado: desde el puesto hacia el este hasta el poblado, de vuelta hacia el oeste por el parque hasta el robledal

@@ -3528,7 +3528,7 @@ test('El recorte del fondo del Cerro usa píxeles enteros del lienzo y se omite 
   // Una densidad no entera deja la última columna a medio cubrir: el recorte tiene que abarcarla entera.
   dpr=1.6798;canvas.width=Math.round(W*dpr);canvas.height=Math.round(H*dpr);
   const g=${grabadora()},ll=g.llamadas;
-  for(const k of ['save','restore','translate','setTransform','fillRect','beginPath','rect','clip','ellipse','fill','drawImage','createLinearGradient','createRadialGradient'])ctx[k]=g[k];
+  for(const k of ['save','restore','translate','setTransform','fillRect','beginPath','rect','clip','moveTo','lineTo','stroke','ellipse','fill','drawImage','createLinearGradient','createRadialGradient'])ctx[k]=g[k];
   const crear=document.createElement;document.createElement=k=>{const c=crear(k);if(k==='canvas')c.getContext=()=>${grabadora()};return c};
   dibujarMosaico=()=>ll.push(['teselas']);capasDinamicas=()=>{};partida=()=>ll.push(['personajes']);
   mosaico.base={inicio:H*.4,y:H*.35};
@@ -3544,5 +3544,101 @@ test('El recorte del fondo del Cerro usa píxeles enteros del lienzo y se omite 
   assert.ok(a.some(fondoEntero)&&!a.some(q=>q[0]==='clip'));
   // Fuera de Vida libre no hay recorte.
   iniciar(R('senderos'));a=pintarCon(H*3,0);assert.ok(a.some(fondoEntero)&&!a.some(q=>q[0]==='clip'))
+ })()`)
+});
+
+test('La lluvia llega por tramos suaves, con un claro entre chubascos y hojas húmedas al escampar',()=>{
+ mundo(390,844).run(`(()=>{
+  for(const dia of [0,1,2]){
+   for(const x of [2,30,71,100,132,140,180,220,258]){
+    let maxima=0,cortes=0,antes=null;
+    for(let i=0;i<=840;i++){
+     const t=i/10,c=climaDelCerro(t,dia,x);
+     if(!i||i===840)assert.equal(c,null);
+     for(const k of ['gotas','nube','hojas']){
+      const v=c?.[k]||0;
+      assert.ok(v>=0&&v<=1);
+      assert.ok(Math.abs(v-(antes?.[k]||0))<.07,'entrada y salida graduadas');
+      assert.ok(Math.abs(v-(climaDelCerro(t,dia,x+.01)?.[k]||0))<.001,'sin salto al cruzar de ambiente')
+     }
+     if(c?.gotas&&!antes?.gotas)cortes++;
+     maxima=Math.max(maxima,c?.gotas||0);antes=c
+    }
+    assert.ok(maxima>.98&&cortes>=3)
+   }
+  }
+  assert.equal(climaDelCerro(11,0,80).gotas,0);
+  assert.ok(climaDelCerro(14,0,80).gotas<climaDelCerro(22,0,80).gotas);
+  const fin=climaDelCerro(36,0,80);assert.equal(fin.gotas+fin.nube,0);assert.ok(fin.hojas>0);
+  assert.equal(climaDelCerro(56,0,80),null);assert.ok(climaDelCerro(56,1,80).gotas>.9)
+ })()`)
+});
+test('El clima comparte la pausa y el guardado de Vida libre, sin tocar Aventura ni exigir un día guardado',()=>{
+ const key='huellas.explora.2',almacen={};
+ mundo(390,844,almacen).run(`(()=>{
+  iniciar(R('despertar'));guardar();const a=JSON.stringify(datos.partida);
+  iniciar(R('parque'),true);estado.x=80;tiempoLibre=CICLO_LIBRE+56.25;
+  assert.equal(diaDelCerro(),1);panel.open=true;avanzar(1);panel.open=false;
+  assert.equal(tiempoLibre,CICLO_LIBRE+56.25);
+  guardar();assert.equal(datos.paseo.reloj,56.25);assert.equal(datos.paseo.dia,1);
+  assert.equal(JSON.stringify(datos.partida),a)
+ })()`);
+ mundo(844,390,almacen).run(`(()=>{
+  iniciar(R('parque'),true);assert.equal(!!datos.lluvia,true);assert.equal(tiempoLibre,56.25);
+  assert.equal(diaDelCerro(),1);assert.ok(climaDelCerro(tiempoLibre,diaDelCerro(),estado.x).gotas>.9);
+  tiempoLibre=168.75;guardar();assert.equal(datos.paseo.reloj,.75);
+  assert.equal(datos.paseo.dia,undefined);datos.lluvia=false;guardar()
+ })()`);
+ mundo(390,844,almacen).run(`assert.equal(datos.lluvia,false);iniciar(R('parque'),true);assert.equal(diaDelCerro(),0)`);
+ for(const dia of [undefined,-2,10,2.5,'2',true])mundo(390,844,{[key]:JSON.stringify({paseo:{v:2,x:80,y:36,reloj:15,dia}})})
+  .run(`iniciar(R('parque'),true);assert.equal(tiempoLibre,15);assert.equal(diaDelCerro(),0)`)
+});
+test('Llueve detrás de la danta, las ondas quedan dentro de la charca y no hay lluvia en Aventura ni con movimiento reducido',()=>{
+ for(const [w,h] of [[390,844],[844,390]])mundo(w,h).run(`(()=>{
+  iniciar(R('parque'),true);listo=true;datos.ciclo=true;datos.lluvia=true;datos.reducir=false;
+  const g=${grabadora()},ll=g.llamadas;
+  for(const k of ['save','restore','translate','setTransform','fillRect','beginPath','ellipse','fill','drawImage','moveTo','lineTo','stroke','createLinearGradient','createRadialGradient'])ctx[k]=g[k];
+  const crear=document.createElement;let lienzos=0;
+  document.createElement=k=>{const c=crear(k);if(k==='canvas'){lienzos++;c.getContext=()=>${grabadora()}}return c};
+  mosaico.grupos=[{}];dibujarMosaico=()=>ll.push(['suelo']);capasDinamicas=()=>{};partida=()=>ll.push(['danta']);
+  const mirar=t=>{ll.length=0;tiempoLibre=t;pintarConLuz();return ll.slice()};
+  const trazos=a=>a.filter(q=>q[0]==='lineTo'),ondas=a=>a.filter(q=>q[0]==='ellipse'&&q[3]<20&&q[4]<q[3]);
+  estado.x=131.6;estado.y=76;centrarCamara();
+  const z=zonaCharcaCerro(),a=mirar(23.5);
+  assert.ok(ondas(a).length>0&&trazos(a).length>trazos(mirar(15.5)).length);
+  const piso=a.findIndex(q=>q[0]==='suelo'),danta=a.findIndex(q=>q[0]==='danta');
+  assert.ok(piso>=0&&danta>piso);
+  for(let i=0;i<12;i++){
+   const b=mirar(23.4+i*.06);
+   assert.ok(trazos(b).length<=192);
+   assert.ok(!b.some(q=>q[0].startsWith('create')),'gradientes en caché');
+   for(const q of [...ondas(b),...trazos(b)])assert.ok(b.indexOf(q)>b.findIndex(j=>j[0]==='suelo')&&b.indexOf(q)<b.findIndex(j=>j[0]==='danta'));
+   for(const [,x,y,rx,ry] of ondas(b))assert.ok(Math.hypot((x-z.cx)/z.a,(y-z.cy)/z.b)+Math.max(rx/z.a,ry/z.b)<1,'dentro del agua')
+  }
+  assert.equal(lienzos,2,'solo se necesitan las superficies ya usadas por la luz');
+  datos.ciclo=false;assert.ok(trazos(mirar(23.5)).length>0,'la lluvia se regula por separado');
+  estado.x=79;estado.y=36;centrarCamara();assert.equal(ondas(mirar(22)).length,0);
+  datos.lluvia=false;const seco=mirar(22);assert.equal(trazos(seco).length,0);
+  datos.lluvia=true;datos.reducir=true;assert.deepEqual(mirar(22),seco);
+  datos.reducir=false;iniciar(R('senderos'));assert.equal(trazos(mirar(22)).length,0);assert.equal(lienzos,2)
+ })()`)
+});
+test('La lluvia no moja: bajo el aguacero el suelo seco no sacude a la danta y la charca sigue con una sola sacudida',()=>{
+ mundo(844,390).run(`(()=>{
+  iniciar(R('parque'),true);esperaCamino=1e9;datos.lluvia=true;datos.reducir=false;
+  let sacudidas=0;const real=sacudirDanta;sacudirDanta=()=>{const r=real();if(r)sacudidas++;return r};
+  // Primer día del paseo, en pleno aguacero sobre la turbera.
+  tiempoLibre=23.5;estado.x=118;estado.y=40;centrarCamara();
+  assert.ok(climaDelCerro(tiempoLibre%CICLO_LIBRE,diaDelCerro(),estado.x).gotas>.5,'llueve');
+  for(let n=0;n<60*4;n++){teclas.add(n<120?'ArrowRight':'ArrowLeft');avanzar(1/60)}teclas.clear();sim(1);
+  assert.ok(climaDelCerro(tiempoLibre%CICLO_LIBRE,diaDelCerro(),estado.x).gotas>.3,'sigue lloviendo');
+  assert.equal(sacudidas,0,'la lluvia no cuenta como baño');
+  // La charca: la misma regla con y sin lluvia.
+  const niveles=()=>[[131.6,76],[128,76],[135,74],[118,40]].map(([x,y])=>{estado.x=x;estado.y=y;return nivelCharca()});
+  const conLluvia=niveles();datos.lluvia=false;assert.deepEqual(niveles(),conLluvia);datos.lluvia=true;
+  tiempoLibre=23.5;estado.x=124;estado.y=76;centrarCamara();sim(.5);
+  let entro=false;for(let n=0;n<60*6;n++){teclas.add('ArrowRight');avanzar(1/60);entro||=nivelCharca()>.9}
+  teclas.clear();sim(2);assert.ok(entro);assert.equal(sacudidas,1,'una sola sacudida al salir de la charca');
+  sacudirDanta=real
  })()`)
 });

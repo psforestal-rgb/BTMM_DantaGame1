@@ -5,7 +5,7 @@ const KEY='huellas.explora.2',KEY_ANTERIOR='huellas.explora.1';
 const RUTAS_ANTERIORES=['despertar','robledal','turbera','carretera','jardinera','paramo','senderos'];
 // Capítulos cuyos objetivos cambiaron: una partida que venía en curso empieza ese capítulo desde el inicio.
 const OBJETIVOS_NUEVOS=new Set(['carretera','senderos']);
-const nuevosDatos=()=>({peques:true,mando:'derecha',sonido:true,voz:false,reducir:!!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches,encuentro:false,ciclo:true,acc:'none',album:[],hechas:[],recuerdo:[],sellos:[],insignias:[],jardinLibre:[],cantoLibre:null,fotoLibre:null,postales:{},barroLibre:null,vigiaLibre:null,conducirLibre:null,comunidadLibre:null,partida:null,paseo:null,libres:0,puntos:0,migrada:false});
+const nuevosDatos=()=>({peques:true,mando:'derecha',sonido:true,voz:false,reducir:!!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches,encuentro:false,ciclo:true,lluvia:true,acc:'none',album:[],hechas:[],recuerdo:[],sellos:[],insignias:[],jardinLibre:[],cantoLibre:null,fotoLibre:null,postales:{},barroLibre:null,vigiaLibre:null,conducirLibre:null,comunidadLibre:null,partida:null,paseo:null,libres:0,puntos:0,migrada:false});
 let sinGuardar=false;
 const datos=nuevosDatos();
 // Una ruta jugable en Aventura o como extra (no la de Vida libre).
@@ -149,6 +149,9 @@ function plantasValidas(lista){
 }
 leer();
 let estado={},juega=false,libre=false,destino=null,pistaT=0,premioT=0,florecer=0,bocado=0,lugarActual='';
+// El día inicial se conserva al retomar. El reloj del paseo sigue entre 0 y 84 al guardar.
+let diaInicial=0;
+const diaDelCerro=()=> (diaInicial+Math.floor(tiempoLibre/CICLO_LIBRE))%3;
 let tiempoLibre=0,pendiente=0,espera=0,inactivo=0,avisado=false,libreId=null,finLibre=0,ultimoObjeto=null;
 let huellas=[],distPie=0,pie=1,enfocar=false,arrastre=null,pausaAuto=false;
 // Vida libre: caminata hacia un lugar del mapa o paseo guiado, pistas ya vistas y cuándo se anunció cada lugar.
@@ -161,7 +164,10 @@ function guardar(){
  // Aventura guarda su partida por id. Vida libre guarda solo el lugar de la danta en el Cerro, su sentido y su reloj,
  // y nunca toca la partida.
  if(juega&&!libre)datos.partida={ruta:rutas[estado.ruta].id,paso:estado.paso,x:estado.x,y:estado.y,dir:estado.dir,...(estado.micro?{micro:estado.micro}:{})};
- if(juega&&libre&&rutas[estado.ruta].id==='parque')datos.paseo={v:PASEO_VERSION,x:estado.x,y:estado.y,dir:estado.dir,reloj:tiempoLibre%CICLO_LIBRE};
+ if(juega&&libre&&rutas[estado.ruta].id==='parque'){
+  const dia=diaDelCerro();
+  datos.paseo={v:PASEO_VERSION,...(dia?{dia}:{}),x:estado.x,y:estado.y,dir:estado.dir,reloj:tiempoLibre%CICLO_LIBRE}
+ }
  try{localStorage.setItem(KEY,JSON.stringify(datos));sinGuardar=false}catch{sinGuardar=true}
 }
 function ganar(id){
@@ -257,6 +263,7 @@ function iniciar(n=0,modoLibre=false,continuar=false){
  if(continuar&&datos.partida)estado={...datos.partida,ruta:rutaDePartida(datos.partida.ruta)};
  else if(libre&&rutas[n].id==='parque'&&datos.paseo){const {x,y,dir}=datos.paseo;estado={ruta:n,paso:0,x,y,dir};reloj=datos.paseo.reloj}
  else estado={ruta:n,x:p[0],y:p[1],paso:0,dir:1};
+ diaInicial=libre&&rutas[n].id==='parque'?(datos.paseo?.dia||0):0;
  restablecer();tiempoLibre=reloj;if(libre)retoLibre();lugarActual=nombreLugar();
  $('inicio').hidden=true;$('hud').hidden=false;
  reajustar();reiniciarSector();actualizarMeta(true);guardar();canvas.focus({preventScroll:true});

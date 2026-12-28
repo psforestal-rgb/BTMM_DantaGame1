@@ -1100,7 +1100,9 @@ function frente(g){
  const shadow=degradado(g,H-h*1.05,H,'#21493b00',home?'#153f3edb':'#194a44ae');g.fillStyle=shadow;g.fillRect(0,H-h*1.37,W,h*1.37);
  for(let k=0;k<(home?20:11);k++){
   const x=r()*W;if(home&&Math.abs(x/W-(ancho?.68:.5))<.19)continue;
-  arte(g,k%2?'fern1':'fern2',x,H+h*.15,h*(.35+.69*r()),k%2===0)
+  const alto=h*(.35+.69*r());
+  arte(g,k%2?'fern1':'fern2',x,H+h*.15,alto,k%2===0);
+  if(!home&&enCerro())lluviaCerro.fijarHoja(k,x,H+h*.15,alto)
  }
  for(let x of [0,W]){orilla(g,x,H+5,h*1.05,!!x);if(home)arte(g,'dalia2',x+(x?-1:1)*.15*h,H+h*.07,h*.75)}
 }
@@ -1393,6 +1395,102 @@ function luzDelCerro(segundos){
  const sol=1-smoothstep(37,43,t)+smoothstep(78,84,t);
  return {t,alba,tarde,noche,sol}
 }
+// Los tres días tienen horas e intensidades distintas. Se usa el reloj de Vida libre,
+// sin temporizadores. El frente tarda unos segundos en atravesar el paisaje.
+function climaDelCerro(t,dia,x){
+ const u=t-1.7*Math.sin((x-80)*.021);
+ const a=dia===0?9:dia===1?43:4;
+ const v=u-a,breve=u-(dia===0?61:dia===1?16:46);
+ if((v<0||v>33)&&(breve<0||breve>17))return null;
+ // La nube llega antes. Una pausa separa la llovizna del aguacero. Al final quedan
+ // gotas en las hojas mientras vuelve la luz.
+ const tramo=(s,i,j,k,m)=>smoothstep(i,j,s)*(1-smoothstep(k,m,s));
+ const nube=Math.max(.57*tramo(v,0,5,20,26)+.43*tramo(v,8,13,18,24),.54*tramo(breve,0,4,8,13));
+ const gotas=.34*tramo(v,3,5,7,8.5)+tramo(v,10,13,17,22)*(1-.4*tramo(v,13,15,15,16.5))+.38*tramo(breve,2,4,7,10);
+ const hojas=tramo(v,3,8,24,33)+.6*tramo(breve,2,6,11,17);
+ if(!nube&&!gotas&&!hojas)return null;
+ return {t,nube,gotas,hojas}
+}
+// Una distribución reproducible, dos planos de lluvia y un máximo de dos trazos
+// agrupados por cuadro. Los impactos nacen dentro del agua que se usa para el baño.
+const lluviaCerro=(()=>{
+ const azar=semillaAzar(691);
+ let gotas,puntos;
+ function preparar(){
+  if(gotas)return;
+  gotas=Array.from({length:192},()=>({x:azar(),y:azar(),v:.75+.5*azar(),l:.6+.7*azar()}));
+  puntos=Array.from({length:41},(_,i)=>{
+   const a=i*2.4,r=.75*Math.sqrt((i*17%41+.5)/41);
+   return {x:r*Math.cos(a),y:r*Math.sin(a),f:azar()}
+  })
+ }
+ function ondas(a,c){
+  if(a.cx+a.a<0||a.cx-a.a>W||a.cy+a.b<0||a.cy-a.b>H)return;
+  const k=Math.min(1.55*S,a.a/83,a.b/32);
+  if(!(k>0))return;
+  for(let i=0;i<11;i++){
+   const fase=c.t*(.91+i*.046)+puntos[i].f,n=Math.floor(fase),p=(fase-n)*1.3;
+   const f=clamp(c.gotas*11-i,0,1);
+   if(!f||p>=1)continue;
+   const q=puntos[(i*13+n*7)%41],x=a.cx+q.x*a.a,y=a.cy+q.y*a.b;
+   const r=(1.7+10.5*(1-(1-p)*(1-p)))*k;
+   ctx.globalAlpha=f*(1-p)*.86;
+   if(p<.19)oval(ctx,x,y-k*3*Math.sin(p*16.5),1.35*k,1.9*k,'#f1fffd');
+   anillo(x,y,r,r*.34,'#eaffff',1.22*k);
+   if(p>.18){
+    ctx.globalAlpha*=.61*smoothstep(.18,.35,p);
+    anillo(x,y,r*.57,r*.18,'#e1faff',.85*k)
+   }
+  }
+ }
+ function caer(c){
+  if(!c.gotas)return;
+  preparar();ctx.save();ctx.lineCap='round';
+  const k=clamp(S,.78,1.65),f=c.gotas,t=c.t;
+  const w=W+36*k,h=H+36*k,viento=.153+.038*Math.sin(t*.85);
+  const cantidad=clamp(W*H/(k*k*3300),62,96);
+  for(let plano=0;plano<2;plano++){
+   const factor=plano?.85:.43,vel=(plano?472:298)*k;
+   const n=Math.ceil(cantidad*(.25+.75*f)*(plano?.83:1));
+   ctx.lineWidth=(plano?1.36:.91)*k;ctx.strokeStyle=plano?'#edffff':'#cae8f0';
+   ctx.globalAlpha=Math.min(1,f*2.4)*(plano?.62:.43);
+   ctx.beginPath();
+   for(let i=0;i<n;i++){
+    const q=gotas[i+96*plano],z=q.v*vel*t;
+    const y=((q.y*h+z-cam.y*factor)%h+h)%h-18*k;
+    const x=((q.x*w-z*.153-cam.x*factor)%w+w)%w-18*k;
+    const largo=q.l*k*(plano?14:8)*(.56+.44*f);
+    ctx.moveTo(x,y);ctx.lineTo(x-viento*largo,y+largo)
+   }
+   ctx.stroke()
+  }
+  ondas(zonaCharcaCerro(),c);ctx.restore()
+ }
+ // Las puntas pertenecen a los dos helechos originales del marco. Sus coordenadas
+ // se fijan cuando se compone el primer plano, también al girar el teléfono.
+ const hojas=[];
+ function fijarHoja(i,x,y,h){
+  const a=i%2===1;
+  hojas[i]={x:x+h*(a?.46:i===4?.38:-.4),y:y-h*(a?.852:i===4?.77:.84)}
+ }
+ function rocio(c){
+  if(!c.hojas)return;
+  const k=clamp(S,.73,1.65);
+  ctx.save();
+  for(let i=0;i<hojas.length;i++){
+   const q=hojas[i];if(!q)continue;
+   const u=(c.t*(.31+.027*i)+i*.373)%1;
+   const x=q.x,y=q.y+19*k*smoothstep(.89,1,u);
+   const r=k*(1.32+1.55*smoothstep(.03,.87,u));
+   ctx.globalAlpha=c.hojas*smoothstep(0,.13,u)*(1-smoothstep(.92,1,u));
+   oval(ctx,x,y,r,r*1.13,'#94d7cc','#235d58',.76*k);
+   oval(ctx,x-.29*r,y-.39*r,.43*r,.41*r,'#fcfff5')
+  }
+  ctx.restore()
+ }
+ return {caer,fijarHoja,rocio}
+})();
+
 // Los astros quedan detrás de las montañas. La neblina va entre el paisaje y los
 // personajes. Ningún cambio de hora exige volver a componer el terreno o las poses.
 const luzCerro=(()=>{
@@ -1400,8 +1498,13 @@ const luzCerro=(()=>{
  // Mezclar los tonos del terreno en una miniatura evita dos o tres degradados
  // superpuestos del tamaño de la pantalla durante el crepúsculo.
  let luzSuelo;
- function suelo(c,l){
-  if(!l.alba&&!l.tarde&&!l.noche)return;
+ function suelo(c,l,nube){
+  // En la mañana se usa un color plano. Las otras horas ya mezclan la luz
+  // en la miniatura, donde se incorpora el mismo tono, sin otra pasada.
+  if(!l.alba&&!l.tarde&&!l.noche){
+   if(nube)velo(c.lluvioso,nube*.36);
+   return
+  }
   if(!luzSuelo){
    luzSuelo=document.createElement('canvas');luzSuelo.width=48;luzSuelo.height=64
   }
@@ -1409,6 +1512,7 @@ const luzCerro=(()=>{
   g.setTransform(48/W,0,0,k,0,0);g.clearRect(0,0,W,H);
   if(l.alba){g.globalAlpha=l.alba;g.fillStyle=c.este;g.fillRect(0,0,W,H)}
   if(l.tarde){g.globalAlpha=l.tarde;g.fillStyle=c.oeste;g.fillRect(0,0,W,H)}
+  if(nube){g.globalAlpha=nube*.36;g.fillStyle=c.lluvioso;g.fillRect(0,0,W,H)}
   if(l.noche){
    const giro=Math.min(H*.4,cam.y*.68);
    g.globalAlpha=l.noche;g.fillStyle=c.sombra;g.translate(0,-giro);g.fillRect(0,0,W,H+giro)
@@ -1431,6 +1535,7 @@ const luzCerro=(()=>{
    g.addColorStop(0,a);g.addColorStop(.43,b);g.addColorStop(1,c);return g
   };
   colores={w:W,h:H,d:dpr,r,alto,
+   nublado:'#7198a8',lluvioso:'#164761',
    amanecer:cielo('#8a7ba8','#ffb081','#ffefa0'),
    atardecer:cielo('#574475','#fe8064','#ffce72'),
    azul:cielo('#112140','#234766','#83a9b4'),
@@ -1483,38 +1588,48 @@ const luzCerro=(()=>{
   }
   ctx.restore()
  }
- function cielo(l,visible){
+ function cielo(l,visible,nube){
   const c=preparar();
   if(!visible)return;
-  if(!l){astro(W*.74,H*.19,c.r,c.claro,false);return}
+  if(!l){
+   ctx.save();ctx.globalAlpha=1-nube;astro(W*.74,H*.19,c.r,c.claro,false);ctx.restore();
+   nublar(c,nube,0,visible);return
+  }
   ctx.save();
   velo(c.amanecer,l.alba*.79,Math.min(c.alto,visible));
   velo(c.atardecer,l.tarde*.91,Math.min(c.alto,visible));
   velo(c.azul,l.noche*.98,Math.min(c.alto,visible));
   const quieto=datos.reducir;
   if(l.noche>0){
-   ctx.globalAlpha=l.noche;
+   ctx.globalAlpha=l.noche*(1-.91*nube);
    for(const [x,y,r] of estrellas)oval(ctx,x*W,H*y,r,r,'#fff8d4');
    const u=quieto?.25:smoothstep(42,82,l.t);
    astro(W*(.78-.56*u),H*(.142-.068*Math.sin(Math.PI*u))-cam.y*.12,c.r*.72,c.luna,true)
   }
-  if(l.sol>0){
-   ctx.globalAlpha=l.sol;
+  if(l.sol>0&&nube<1){
+   ctx.globalAlpha=l.sol*(1-nube);
    const u=quieto?.12:l.t>=78?0:smoothstep(0,42,l.t);
    astro(W*(.76-.54*u),H*(.152-.079*Math.sin(Math.PI*u))-cam.y*.14,c.r,c.claro,false)
   }
-  ctx.restore()
+  ctx.restore();
+  nublar(c,nube,l.noche,visible)
  }
- function aire(l){
+ function nublar(c,nube,noche,visible){
+  if(!nube)return;
+  ctx.save();velo(c.nublado,nube*.61*(1-.79*noche),Math.min(c.alto,visible));ctx.restore()
+ }
+ const diaFijo={alba:0,noche:0,tarde:0};
+ function aire(l,nube,t){
   const c=colores;
+  l=l||diaFijo;
   ctx.save();
-  suelo(c,l);
+  suelo(c,l,nube);
   // Más humedad junto al robledal y en la turbera, sin saltos en sus límites.
   const x=estado.x,bosque=1-smoothstep(20,48,x);
   const turbera=smoothstep(94,110,x)*(1-smoothstep(132,148,x));
   const humedad=.32+.35*bosque+.68*turbera;
-  const viento=datos.reducir?0:Math.sin(TAU*l.t/CICLO_LIBRE)*H*.062;
-  const fuerza=(l.alba*.84+l.tarde*.35+l.noche*.17+.048)*humedad;
+  const viento=datos.reducir?0:Math.sin(TAU*t/CICLO_LIBRE)*H*.062;
+  const fuerza=Math.min(1,(l.alba*.84+l.tarde*.35+l.noche*.17+(l===diaFijo?0:.048))*humedad+nube*.46);
   if(fuerza>.01){
    const f=niebla(),w=Math.max(W*.94,H*.91),h=Math.min(.18*H,w*.18);
    for(let i=0;i<2;i++){
@@ -1579,16 +1694,24 @@ function pintar(){
   ctx.setTransform(dpr,0,0,dpr,0,0);ctx.drawImage(fondo,0,0,W,H);ctx.restore()
  }
  const luz=cerro&&datos.ciclo?luzDelCerro(tiempoLibre):null;
- if(cerro)luzCerro.cielo(luz,visible);
+ const clima=cerro&&datos.lluvia&&!datos.reducir?climaDelCerro(tiempoLibre%CICLO_LIBRE,diaDelCerro(),estado.x):null;
+ const nube=clima?.nube||0;
+ if(cerro)luzCerro.cielo(luz,visible,nube);
  if(mundoGrande()&&mosaico.grupos.length)dibujarMosaico(ctx,visible);
- if(luz)luzCerro.aire(luz);
+ if(luz||nube)luzCerro.aire(luz,nube,luz?.t??clima.t);
+ if(clima)lluviaCerro.caer(clima);
  capasDinamicas(0,100);
  if(juega)partida();else{portada();capasDinamicas(100,210)}
- capasDinamicas(210,220);
+ if(!clima?.gotas)capasDinamicas(210,220);
+ else if(clima.gotas<.35){
+  ctx.save();ctx.globalAlpha=1-smoothstep(0,.35,clima.gotas);
+  capasDinamicas(210,220);ctx.restore()
+ }
  // El marco de helechos ocupa solo el extremo inferior de esta escena.
  if(cerro)ctx.drawImage(borde,0,borde.height*.80,borde.width,borde.height*.20,0,H*.80,W,H*.20);
  else ctx.drawImage(borde,0,0,W,H);
  capasDinamicas(220,Infinity);
+ if(clima)lluviaCerro.rocio(clima);
  if(luz&&luz.noche>0)luzCerro.noche(luz)
 }
 
