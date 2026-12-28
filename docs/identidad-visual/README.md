@@ -8,6 +8,8 @@ La paleta elegida para los siete capítulos y Vida libre es [C · Explorador nat
 
 [La carretera · Capítulo 6](la-carretera.md) enlaza el refugio del roble, la chusquea y el arbusto con frutos. La escena y las dos piezas de **¡Ahora conducís vos!** ocupan 424,74 de 500 KB, incluidas las cuatro ilustraciones compartidas.
 
+[El poblado · Capítulo 7](el-poblado.md) cierra el recorrido con la dalia imperial, el arbusto con frutos y el roble. Incluye el corazón de bellota y la insignia **Amigo de las dantas**. Las 21 piezas suman 469,93 de 500 KB.
+
 ## Los siete escenarios forman una sola matriz de paisaje
 
 En **Vida libre**, la danta puede salir del puesto, bajar por el sendero, bordear las charcas y regresar por el robledal. Puede darse vuelta a medio camino y volver a encontrar el mismo árbol. El terreno continúa bajo sus patas mientras la cámara la acompaña. Los números del plano corresponden al relato de **Aventura**. El jugador elige el recorrido en Vida libre.

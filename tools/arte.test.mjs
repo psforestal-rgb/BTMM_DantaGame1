@@ -182,11 +182,69 @@ test('Las piezas de Vida libre tienen base, transparencia y carga independiente'
   assert.ok(e.alto>=96&&e.alto<=600);
   const bytes=readFileSync(join(dir,e.src)),tipo=bytes.toString('ascii',12,16);
   assert.ok((tipo==='VP8X' && bytes[20]&0x10) || (tipo==='VP8L' && bytes[24]&0x10),clave);
-  const compartida=clave!=='casaPoblado'&&run("escenas.paramo?.piezas?.includes('"+clave+"')");
+  const escena=clave==='casaPoblado'?'poblado':'paramo';
+  const compartida=run("escenas."+escena+"?.piezas?.includes('"+clave+"')");
   for(const id of run('Object.keys(escenas)')){
-   assert.equal(run("recursos.clavesDe('"+id+"').has('"+clave+"')"),id==='paramo'&&!!compartida,id+' '+clave);
+   assert.equal(run("recursos.clavesDe('"+id+"').has('"+clave+"')"),id===escena&&!!compartida,id+' '+clave);
    assert.equal(run("recursos.clavesDe('"+id+"',true).has('"+clave+"')"),false,id+' '+clave)
   }
+ }
+});
+const artePoblado={
+ cieloPoblado:[1024,576],arboledaPoblado:[1152,187],sodaPoblado:[365,250],huertaPoblado:[236,126],
+ cercaPoblado:[236,125],vecinaPoblado:[160,266],mascotasPoblado:[240,159],daliaPoblado:[207,248],
+ corazonBellota:[112,112],insigniaAmigoDantas:[256,256]
+};
+const paisajesCompartidos=['lejaniaCarretera','cerrosCarretera','pastoParque','senderoTierra','casaPoblado','visitanteCamara','robleAdulto','frutosCarretera'];
+const libretaPoblado=['corazonBellota','insigniaAmigoDantas','iconoFoto','comidaVisitante','mochilaCarretera'];
+test('El poblado incluye la libreta, el álbum y las once piezas compartidas dentro de los 500 KB y 32 MiB',()=>{
+ const {run}=cargar(),r=run('recursos'),archivos=new Set();
+ const claves=new Set([...Object.keys(artePoblado),...paisajesCompartidos,...libretaPoblado]);
+ let peso=0,memoria=0;
+ for(const k of claves){
+  const e=r.entrada(k);assert.ok(e,k);
+  const ruta=join(dir,e.src),b=readFileSync(ruta);
+  archivos.add(e.src);peso+=b.length;memoria+=e.ancho*e.alto*4;
+  if(!artePoblado[k])continue;
+  assert.ok(e.src.startsWith('arte/cap7-poblado/'));assert.equal(e.anticipar,false,k);
+  assert.deepEqual([...e.capitulos],[],k);
+  const [ancho,alto]=artePoblado[k];
+  assert.deepEqual(dimensiones(ruta),{formato:'webp',ancho,alto},k);
+  const tipo=b.toString('ascii',12,16);
+  assert.equal(!!((tipo==='VP8X'&&b[20]&16)||(tipo==='VP8L'&&b[24]&16)),k!=='cieloPoblado',k);
+  if(k==='arboledaPoblado')assert.equal(e.lineaHorizonte,184);
+  else if(k==='cieloPoblado')assert.deepEqual([...e.foco],[.6,.79]);
+  else if(libretaPoblado.includes(k))assert.deepEqual([...e.ancla],[.5,.5]);
+  else assert.ok(e.ancla[1]>.9&&e.ancla[1]<=1,k)
+ }
+ assert.equal(archivos.size,21);assert.ok(peso<=500*KB,peso+' bytes');assert.ok(memoria<=32*MB,memoria+' bytes RGBA')
+});
+test('El poblado reserva la despedida y el premio para la libreta, sin anticipar las piezas del capítulo',async()=>{
+ const {ctx,run}=cargar(),r=run('recursos'),pedidos=[],claves=Object.keys(artePoblado);
+ ctx.Image=class{set src(url){pedidos.push(url);this.onload()}};
+ for(const id of run('Object.keys(escenas)')){
+  const pre=r.clavesDe(id,true),actual=r.clavesDe(id);
+  for(const k of claves){
+   assert.ok(!pre.has(k),id+' '+k);
+   if(id!=='poblado'||libretaPoblado.includes(k))assert.ok(!actual.has(k),id+' '+k)
+  }
+ }
+ // La rama de arte se prueba también sin instalar la composición.
+ if(run('escenas.poblado?.capas.some(c=>c.src==="cieloPoblado")')){
+  const actuales=r.clavesDe('poblado');
+  for(const k of [...paisajesCompartidos,...claves.filter(k=>!libretaPoblado.includes(k))])assert.ok(actuales.has(k),k);
+  for(const k of libretaPoblado)assert.ok(!actuales.has(k),k);
+  assert.deepEqual(new Set(run('escenas.poblado.bajoDemanda')),new Set(libretaPoblado))
+ }
+ for(const k of claves){
+  const [a,b]=await Promise.all([r.cargar(k),r.cargar(k)]);assert.ok(a,k);assert.equal(a,b);
+  assert.equal(pedidos.filter(s=>s===r.entrada(k).src+'?v='+r.entrada(k).version).length,1,k)
+ }
+ if(r.pedir){
+  await r.pedir(libretaPoblado);await r.preparar('poblado');
+  for(const k of libretaPoblado)assert.ok(r.imagen(k),k);
+  r.soltar(libretaPoblado);
+  for(const k of libretaPoblado)assert.equal(r.imagen(k),null,k)
  }
 });
 const arteCarretera={
@@ -224,7 +282,9 @@ test('La carretera carga cada pieza una vez y reserva la mochila y la insignia p
   const pre=r.clavesDe(id,true),actual=r.clavesDe(id);
   for(const k of claves){
    assert.ok(!pre.has(k),id+' '+k);
-   if(id!=='carretera'||actividad.includes(k))assert.ok(!actual.has(k),id+' '+k)
+   if(id==='poblado'&&paisajesCompartidos.includes(k)){
+    if(actual.has(k))assert.ok(run('escenas.poblado.capas').some(c=>c.src===k)||run('escenas.poblado.piezas').includes(k),k)
+   }else if(id!=='carretera'||actividad.includes(k))assert.ok(!actual.has(k),id+' '+k)
   }
  }
  ctx.Image=class{set src(url){pedidos.push(url);this.onload()}};
