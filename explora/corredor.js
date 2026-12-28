@@ -27,7 +27,7 @@ const CERRO=Object.freeze({ancho:260,pantallas:13,mezcla:6});
 // del este moja a la danta. El barro queda limpio para las huellas de Detectives del barro.
 const planoCerro={
  camino:[88.4,92],asfalto:[2,8],limiteNorte:10.5,
- bahias:[[146,153,8,15],[170,177,8,15]],torre:[163.2,-.75,112],
+ bahias:[[146,153,8,15],[170,177,8,15]],torre:[163.2,.95,84],
  lagunas:[[111.5,29,102,false],[123.7,51,54,true]],
  agua:[[107,28,5.4,4.8],[112,32,5.6,4.8],[117.4,29,3.4,4.2],[123.7,51,3.5,4.1]],
  charca:[131.6,76,5.18],barro:[113.2,66,91],
@@ -158,9 +158,16 @@ function restaurarPaseo(q){
 // Paseo guiado: desde el puesto hacia el este hasta el poblado, de vuelta hacia el oeste por el parque hasta el robledal
 // y regreso al puesto. Si la danta no está en el puesto, primero va hasta él.
 function etapasPaseo(x){
- const a=id=>ambientesCerro.find(h=>h.id===id),ida=['turbera','paramo','carretera','poblado'],vuelta=['carretera','paramo','turbera','puesto','senderos','robledal','puesto'];
+ const a=id=>ambientesCerro.find(h=>h.id===id);
+ // Durante el paseo la cámara sigue a la danta. Desde cada lado se ve la torre junto a la bahía
+ // opuesta, con la danta en la vegetación. El mapa conserva sus destinos de siempre.
+ const paramo=a('paramo');
+ const ida=[a('turbera'),{...paramo,x:159,y:16},a('carretera'),a('poblado')];
+ // En el robledal hay un claro distinto en cada encuadre por el tamaño de las copas en pantalla.
+ const roble={...a('robledal'),x:ancho?23.8:21.3,y:ancho?25:20};
+ const vuelta=[a('carretera'),{...paramo,x:167.4,y:16},a('turbera'),a('puesto'),a('senderos'),roble,a('puesto')];
  const lejos=Math.abs(x-a('puesto').x)>4;
- return [...(lejos?['puesto']:[]),...ida,...vuelta].map(a)
+ return [...(lejos?[a('puesto')]:[]),...ida,...vuelta]
 }
 /* Integración con el motor: la ruta de Vida libre (id parque) se vuelve el mundo completo. Comparte la escena parque
    (sus capas, su paleta y su arte, hasta 800 KB) y agrega el este. Aventura, el capítulo 2 y su encuadre no cambian. */

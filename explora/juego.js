@@ -486,6 +486,9 @@ function avanzarViaje(dt){
  if(lejos<Math.max(6,6*S)){
   // Llegó: una sola pista por lugar en este paseo y una breve parada si el paseo sigue.
   destino=null;
+  // Con Reducir el movimiento la cámara salta por tramos. En una parada del paseo da un solo salto al mismo encuadre
+  // en el que se detiene la cámara que se desliza, para que la torre o el quetzal queden a la vista sin movimiento.
+  if(datos.reducir&&viaje.guiado)centrarCamara(60,true);
   if(!pistasVistas.has(e.id)){pistasVistas.add(e.id);aviso(e.nombre+' · '+e.pista,4.2)}
   else aviso(e.nombre,2.2);
   viaje.i++;viaje.parada=viaje.i<viaje.etapas.length?2:0;

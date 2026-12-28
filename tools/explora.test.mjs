@@ -3114,6 +3114,59 @@ test('El Cerro: volver a cruzar un límite enseguida, mismos objetos al ir y al 
   assert.equal(reinicios,0);aviso=avisoReal;iniciar=reales.iniciar;restablecer=reales.restablecer;reiniciarSector=reales.reiniciarSector
  })()`)
 });
+test('El paseo encuadra la torre y el quetzal sin mover los destinos del mapa ni entrar a una bahía',()=>{
+ for(const [w,h] of [[320,568],[390,844],[568,320],[844,390],[1024,768]])for(const reducir of [false,true]){
+  mundo(w,h).run(`(()=>{
+   iniciar(R('parque'),true);datos.reducir=${reducir};esperaCamino=1e9;
+   const antes=JSON.stringify(ambientesCerro),vistas=[];
+   const [u,v,alto]=planoCerro.torre;
+   assert.ok(v<planoCerro.asfalto[0],'la torre queda al otro lado de la carretera');
+   assert.ok(paseoGuiado());
+   const ave=fase().objetos.find(o=>o[1]==='quetzal');
+   for(let n=0;n<60*180&&viaje;n++){
+    const i=viaje.i;avanzar(1/60);
+    assert.ok(estado.y>=planoCerro.limiteNorte);
+    assert.ok(!planoCerro.bahias.some(([x0,x1,y0,y1])=>estado.x>=x0&&estado.x<=x1&&estado.y>=y0&&estado.y<=y1));
+    if(!viaje||viaje.i===i)continue;
+    const id=viaje.etapas[i].id;
+    if(id!=='paramo'&&id!=='robledal')continue;
+    vistas.push(id);sim(1);
+    const torre=id==='paramo',x=torre?X(u):X(ave[2]),y=torre?Y(v+transversalCerro(u)):Y(ave[3]);
+    const altoPx=(torre?alto:ave[4]*1.94)*S;
+    assert.ok(y-altoPx>0&&y<H,id+' completo en vertical');
+    assert.ok(x>altoPx*.4&&x<W-altoPx*.4,id+' dentro del ancho');
+    assert.ok(y-altoPx>130||Math.abs(x-W/2)>80,id+' a un lado de Detener o bajo el botón')
+   }
+   assert.deepEqual(vistas,['paramo','paramo','robledal']);
+   assert.equal(ambienteActual().id,'puesto');assert.equal(viaje,null);
+   assert.equal(JSON.stringify(ambientesCerro),antes)
+  })()`)
+ }
+});
+test('Girar la pantalla durante el paseo guiado no mueve a la danta ni cambia el trayecto elegido al empezar',()=>{
+ mundo(390,844).run(`(()=>{
+  iniciar(R('parque'),true);datos.reducir=false;esperaCamino=1e9;
+  assert.ok(paseoGuiado());
+  const plan=JSON.stringify(viaje.etapas),roble=viaje.etapas.find(e=>e.id==='robledal');
+  assert.deepEqual([roble.x,roble.y],[21.3,20],'el claro del robledal se elige con la orientación del inicio');
+  const giros=[[844,390],[390,844],[568,320]];let paradas=[];
+  for(let n=0;n<60*240&&viaje;n++){
+   const i=viaje.i;
+   if(giros.length&&estado.x>[140,200,60][3-giros.length]&&(giros.length!==1||viaje.i>8)){
+    const [w,h]=giros.shift(),antes=[estado.x,estado.y,estado.dir,viaje.i,viaje.parada];
+    canvas.clientWidth=w;canvas.clientHeight=h;reajustar();centrarCamara();
+    assert.deepEqual([estado.x,estado.y,estado.dir,viaje.i,viaje.parada],antes,'el giro no mueve a la danta ni salta una etapa');
+    assert.equal(JSON.stringify(viaje.etapas),plan)
+   }
+   avanzar(1/60);
+   if(viaje&&viaje.i!==i)paradas.push(viaje.etapas[i].id);
+   if(!viaje)paradas.push('puesto')
+  }
+  assert.equal(giros.length,0,'se giró tres veces durante la marcha');
+  assert.deepEqual(paradas,['turbera','paramo','carretera','poblado','carretera','paramo','turbera','puesto','senderos','robledal','puesto']);
+  assert.equal(ambienteActual().id,'puesto');assert.equal(viaje,null)
+ })()`)
+});
 test('El paseo guiado va al este hasta el poblado, vuelve por el parque hasta el robledal y regresa al puesto, con baño y espera en el lastre',()=>{
  mundo(844,390).run(`(()=>{
   iniciar(R('parque'),true);${recorridoCerro}
@@ -3244,7 +3297,8 @@ test('Reglas del campo en el Cerro: visitas en sus trazados y en las bahías, na
   }
   assert.ok(!fase().objetos.some(o=>/torre/i.test(o[1])),'la torre no se toca');
   centrarCamara();estado.x=163;estado.y=30;centrarCamara();
-  assert.equal(encontrar(X(163.2),Y(-.75+transversalCerro(163.2))-40*S),null,'tocar la torre no hace nada');
+  const [tx,ty,th]=planoCerro.torre;
+  assert.equal(encontrar(X(tx),Y(ty+transversalCerro(tx))-th*S*.5),null,'tocar la torre no hace nada');
   // La calzada se curva al norte y su borde sur nunca baja de 8.
   for(let u=0;u<=260;u+=.5)assert.ok(transversalCerro(u)<=0&&planoCerro.asfalto[1]+transversalCerro(u)<=8);
   // Los vehículos de la Interamericana siguen su carril, también en la curva.
@@ -3297,6 +3351,8 @@ test('Las siete actividades se abren en su punto de encuentro o desde la pausa d
   const tocarObjeto=(id,cuenta)=>{
    const o0=fase().objetos.find(o=>o[0]===id);estado.x=o0[2]+(o0[2]>130?-4:4);estado.y=o0[3]+4;centrarCamara();
    const o=objetos().find(o=>o.id===id),antes=vistas(),lugar=JSON.stringify([estado.x,estado.y]);
+   // Si la búsqueda anterior se resolvió al final de la caminata, ir() ignora el toque durante esa pausa de 0,4 s.
+   for(let k=0;k<40&&espera>0;k++)sim(.05);
    datos.mando='tocar';ir(o.cx??o.x,(o.cy??o.y-o.h*.45),true);sim(8);
    assert.notEqual(vistas(),antes,id+' abre su actividad');panel.open=false;return lugar
   };

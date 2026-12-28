@@ -883,21 +883,22 @@ function sueloCompleto(){
  return c
 }
 // La cámara sigue a la danta en cada eje con un margen central en el que no se mueve.
-function seguirEje(eje,pos,centro,lado,max,dt){
+function seguirEje(eje,pos,centro,lado,max,dt,deslizar){
  if(max<=0){cam[eje]=0;return}
  const objetivo=clamp(pos-centro,0,max),en=pos-cam[eje];
  if(dt===undefined){cam[eje]=objetivo;return}
  // Con Reducir el movimiento la cámara salta por tramos en lugar de deslizarse.
- if(datos.reducir){if(en<centro-lado*.35||en>centro+lado*.35)cam[eje]=objetivo;return}
+ if(datos.reducir&&!deslizar){if(en<centro-lado*.35||en>centro+lado*.35)cam[eje]=objetivo;return}
  const margen=lado*.12;
  if(Math.abs(en-centro)>margen){
   const meta=clamp(pos-centro-Math.sign(en-centro)*margen,0,max);
   cam[eje]+=(meta-cam[eje])*(1-Math.exp(-dt*6))
  }
 }
-function centrarCamara(dt){
- seguirEje('x',rect.x+uX()*estado.x,W/2,W,camMax(),dt);
- seguirEje('y',rect.y+mundoH()*estado.y/100,rect.y+rect.h*.55,rect.h,camMaxY(),dt)
+// deslizar calcula el encuadre de la cámara que se desliza aunque esté activo Reducir el movimiento (con un dt largo, de un salto).
+function centrarCamara(dt,deslizar){
+ seguirEje('x',rect.x+uX()*estado.x,W/2,W,camMax(),dt,deslizar);
+ seguirEje('y',rect.y+mundoH()*estado.y/100,rect.y+rect.h*.55,rect.h,camMaxY(),dt,deslizar)
 }
 recursos.alCambiar(()=>{if(listo){escenario();pintar()}});
 function floraPortada(g){
