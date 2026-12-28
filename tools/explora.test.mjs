@@ -3938,3 +3938,74 @@ test('Móvil · si un canto no responde se pausa y aparecen las pistas sin encim
  })()`);
  await tic()
 });
+
+// Se controla el orden de las descargas, incluso cuando el usuario ya cambió de vista.
+function bancoRecursos(){
+ const cuadros=[],pedidos=[],cerradas=[],avisos=[];
+ const registro=Object.fromEntries([['sol','a'],['lago','a'],['nube','b'],['premio','album']].map(([k,id])=>[k,{capitulos:[id],src:k}]));
+ class Imagen{
+  set src(k){this.k=k;pedidos.push(this)}
+  close(){cerradas.push(this.k)}
+ }
+ const r=vm.runInNewContext(readFileSync(join(dir,'recursos.js'),'utf8')+';recursos',{
+  Image:Imagen,recursosArte:registro,escenas:{},requestAnimationFrame:f=>cuadros.push(f),console:{warn:()=>{}}
+ });
+ r.alCambiar(()=>avisos.push(1));
+ const turno=()=>new Promise(ok=>setImmediate(ok));
+ const terminar=async(k,bien=true)=>{
+  await turno();const a=pedidos.find(q=>q.k===k&&!q.lista);assert.ok(a,'pedido '+k);
+  a.lista=true;if(bien)a.onload();else a.onerror();await turno()
+ };
+ const pintar=()=>{for(const fn of cuadros.splice(0))fn()};
+ return {r,cuadros,pedidos,cerradas,avisos,terminar,pintar,turno}
+}
+test('Carga del paseo · insignias y anticipos quedan aparte y dos imágenes visibles comparten un redibujo',async()=>{
+ const {r,cuadros,avisos,terminar,pintar}=bancoRecursos();
+ const fondos=r.preparar('a','b'),premios=r.pedir(['premio']);
+ await terminar('premio');await terminar('nube');assert.equal(cuadros.length,0);
+ assert.equal((await premios)[0],r.imagen('premio'));assert.ok(r.imagen('nube'));
+ await terminar('sol');await terminar('lago');await fondos;
+ assert.equal(cuadros.length,1);pintar();assert.equal(avisos.length,1);
+ r.soltar(['premio']);assert.equal(r.imagen('premio'),null);assert.ok(r.imagen('nube'))
+});
+test('Carga del paseo · un cambio de escena descarta el aviso viejo y cierra la imagen que llegó tarde',async()=>{
+ const {r,cerradas,avisos,terminar,pintar}=bancoRecursos();
+ const a=r.usar(['sol','lago']);await terminar('sol');
+ const b=r.usar(['nube']);pintar();assert.equal(avisos.length,0);
+ await terminar('lago');await a;assert.deepEqual(cerradas,['sol','lago']);
+ await terminar('nube');await b;pintar();assert.equal(avisos.length,1);
+ assert.equal(r.imagen('lago'),null);assert.ok(r.imagen('nube'))
+});
+test('Carga del paseo · una vista cerrada durante la descarga no se apropia de la imagen al volver a abrir',async()=>{
+ const {r,avisos,cerradas,terminar,pintar}=bancoRecursos();
+ const viejo=r.pedir(['premio']);r.soltar(['premio']);const nuevo=r.pedir(['premio']);
+ await terminar('premio');assert.equal((await viejo)[0],null);assert.equal(r.imagen('premio'),null);
+ await terminar('premio');assert.equal((await nuevo)[0],r.imagen('premio'));assert.ok(r.retenida('premio'));
+ r.soltar(['premio']);pintar();assert.deepEqual(cerradas,['premio','premio']);assert.equal(avisos.length,0)
+});
+test('Carga del paseo · al recuperar la conexión se reintenta solo lo fallido de la escena activa',async()=>{
+ const {r,avisos,pedidos,terminar,pintar,turno}=bancoRecursos();
+ const p=r.preparar('a','b');await terminar('sol',false);await terminar('nube',false);
+ r.reintentar();r.reintentar();await turno();
+ assert.deepEqual(pedidos.map(im=>im.k),['sol','lago','nube','sol']);
+ await terminar('sol');await terminar('lago');await p;pintar();assert.equal(avisos.length,1);
+ assert.ok(r.imagen('sol'));assert.ok(r.imagen('lago'));assert.equal(r.imagen('nube'),null);
+ r.reintentar();await turno();assert.equal(pedidos.length,4);
+ mundo(390,844).run("assert.equal(oyentes.online,recursos.reintentar)")
+});
+test('Carga del paseo · si el terreno tapa el cielo se compone solo el suelo y el fondo reaparece al subir',()=>{
+ for(const [w,h] of [[390,844],[844,390]])mundo(w,h).run(`
+  globalThis.Path2D=class{};iniciar(R('parque'),true);const lienzo=()=>${grabadora()};
+  document.createElement=()=>{const g=lienzo();return {width:0,height:0,getContext:()=>g}};
+  const esc=escenas.parque;reiniciarMosaico('parque',{home:false,i:estado.ruta,tema:esc.paleta,colores:esc.colores,horizonte:esc.horizonte,y:H*esc.horizonte,inicio:H*esc.horizonte+.049*H,semilla:esc.semilla});
+  cam.y=0;dibujarMosaico(lienzo(),0);anticipar(1e9);
+  const grupos=mosaico.grupos;
+  assert.ok(grupos.at(-1).teselas.size>0);assert.ok(grupos.slice(0,-1).every(g=>!g.teselas.size));
+  dibujarMosaico(lienzo(),H);
+  for(const g of grupos){
+   const [a,b,c,d]=rangoVisible(g);
+   for(let i=a;i<=b;i++)for(let j=c;j<=d;j++)assert.ok(g.teselas.has(i+','+j))
+  }
+  assert.ok(mosaico.bytes<=TOTAL_MAX)
+ `)
+});

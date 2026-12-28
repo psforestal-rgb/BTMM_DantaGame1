@@ -84,8 +84,10 @@ panel.addEventListener('click',e=>{
 function pausar(){
  if(!juega||!listo)return;
  guardar();abrir(libre?'Vida libre':fase().nombre,cerrar,'pausa');
- parrafo(sinGuardar?'El navegador no permite guardar. Tu aventura dura mientras esta página siga abierta.':libre?'El álbum y tus hallazgos se guardan sin cambiar la aventura.':'Tu avance quedó guardado en este dispositivo.','meta');
- boton('Seguir jugando',cerrar,'principal',undefined,'play');
+ parrafo(sinGuardar?'El navegador no permite guardar. Tu aventura dura mientras esta página siga abierta.':viaje?'Guardamos tu paseo. Podés seguir desde aquí.':libre?'El álbum y tus hallazgos se guardan sin cambiar la aventura.':'Tu avance quedó guardado en este dispositivo.','meta');
+ if(viaje)parrafo((viaje.guiado?'Próxima parada · '+(viaje.i+1)+' de '+viaje.etapas.length:'Destino')+' · '+viaje.etapas[viaje.i].nombre,'pista centro');
+ boton(viaje?'Seguir el paseo':'Seguir jugando',cerrar,'principal',undefined,'play');
+ if(viaje)boton('Detener el paseo',()=>{cerrar();detenerViaje()},'',undefined,'pause');
  if(mundoGrande())boton('Ver el mapa',()=>plano(pausar),'',undefined,'map');
  const f=nodo('div','fila');boton('Rutas',()=>mapa(pausar),'',f,'map');boton('Álbum',()=>mostrarAlbum(pausar),'',f,'book');boton('Mi danta',()=>vestir(pausar),'',f,'hat');
  // Actividades de Vida libre según el lugar donde está la danta, sin premios de Aventura ni cambios en la partida.

@@ -161,12 +161,11 @@ const teclas=new Set(),panel=$('panel');
 const fase=()=>rutas[estado.ruta];
 const enRiesgo=()=>juega&&!libre&&rasgo('cazador')&&estado.paso===2&&datos.encuentro&&!datos.peques;
 function guardar(){
- // Aventura guarda su partida por id. Vida libre guarda solo el lugar de la danta en el Cerro, su sentido y su reloj,
- // y nunca toca la partida.
+ // Vida libre conserva el lugar, sentido, reloj y tramo del paseo sin tocar Aventura.
  if(juega&&!libre)datos.partida={ruta:rutas[estado.ruta].id,paso:estado.paso,x:estado.x,y:estado.y,dir:estado.dir,...(estado.micro?{micro:estado.micro}:{})};
  if(juega&&libre&&rutas[estado.ruta].id==='parque'){
   const dia=diaDelCerro();
-  datos.paseo={v:PASEO_VERSION,...(dia?{dia}:{}),x:estado.x,y:estado.y,dir:estado.dir,reloj:tiempoLibre%CICLO_LIBRE}
+  datos.paseo={v:PASEO_VERSION,...(dia?{dia}:{}),...tramoGuardado(viaje),x:estado.x,y:estado.y,dir:estado.dir,reloj:tiempoLibre%CICLO_LIBRE}
  }
  try{localStorage.setItem(KEY,JSON.stringify(datos));sinGuardar=false}catch{sinGuardar=true}
 }
@@ -267,7 +266,12 @@ function iniciar(n=0,modoLibre=false,continuar=false){
  diaInicial=libre&&rutas[n].id==='parque'?(datos.paseo?.dia||0):0;
  restablecer();tiempoLibre=reloj;if(libre)retoLibre();lugarActual=nombreLugar();
  $('inicio').hidden=true;$('hud').hidden=false;
- reajustar();reiniciarSector();actualizarMeta(true);guardar();canvas.focus({preventScroll:true});
+ reajustar();reiniciarSector();actualizarMeta(true);
+ if(libre&&enCerro()&&(viaje=recuperarViaje(datos.paseo?.tramo))){
+  for(const e of viaje.etapas.slice(0,viaje.i))pistasVistas.add(e.id);
+  botonDetener();pintar();pausar();return
+ }
+ guardar();canvas.focus({preventScroll:true});
  if(estado.paso===3&&!libre){cierre();return}
  if(libre&&rutas[n].id==='paramo')aviso(datos.mando==='tocar'?'Tocá lo que querás explorar. Tocá una bahía para jugar con Visera.':'Mové la palanca para explorar. En la pausa está Vigilantes del páramo.',5.8);
  else if(libre&&rutas[n].id==='poblado')aviso('Recorré el poblado por el sendero. En el roble y en la pausa está la libreta de Gorro.',5.8);
@@ -477,13 +481,13 @@ function irA(id){
 }
 function paseoGuiado(){
  if(!libre||!enCerro())return false;
- dejarControl();viaje={etapas:etapasPaseo(estado.x),i:0,guiado:true,parada:0};botonDetener();
+ dejarControl();viaje={etapas:etapasPaseo(estado.x),i:0,guiado:true,horizontal:ancho,parada:0};botonDetener();
  aviso('Paseo guiado. Podés tomar el control cuando quieras.',3.4);
  return true
 }
 function detenerViaje(){
  if(!viaje)return;
- viaje=null;destino=null;botonDetener();aviso('El paseo se detuvo. La danta espera tu señal.',2.8)
+ viaje=null;destino=null;botonDetener();guardar();aviso('El paseo se detuvo. La danta espera tu señal.',2.8)
 }
 function botonDetener(){const b=$('detener');if(b)b.hidden=!viaje}
 function avanzarViaje(dt){
@@ -501,7 +505,7 @@ function avanzarViaje(dt){
   if(!pistasVistas.has(e.id)){pistasVistas.add(e.id);aviso(e.nombre+' · '+e.pista,4.2)}
   else aviso(e.nombre,2.2);
   viaje.i++;viaje.parada=viaje.i<viaje.etapas.length?2:0;
-  if(viaje.i>=viaje.etapas.length){viaje=null;botonDetener()}
+  if(viaje.i>=viaje.etapas.length){viaje=null;botonDetener();guardar()}
   return
  }
  if(!destino)destino={x:e.x,y:e.y,id:null}
@@ -627,14 +631,21 @@ window.addEventListener('keydown',e=>{
  }
 });
 window.addEventListener('keyup',e=>teclas.delete(e.key.length===1?e.key.toLowerCase():e.key));
-// Al perder el foco o la visibilidad se cancela cualquier canto del concierto y su silencio pendiente.
-window.addEventListener('blur',()=>{dejarControl();concierto.detener();if(juega)guardar()});
-window.addEventListener('pagehide',()=>{dejarControl();concierto.detener();guardar()});
-document.addEventListener('visibilitychange',()=>{if(document.hidden){concierto.detener();if(juega){guardar();if(!panel.open)pausar()}}});
+// La entrada manual pertenece a la pantalla anterior. La ruta está en coordenadas del mundo.
+function soltarPantalla(){centrarPalanca();soltarEntrada();if(!viaje)destino=null}
+function interrumpir(oculta=false){
+ soltarPantalla();concierto.detener();
+ if(datos.voz)window.speechSynthesis?.cancel();
+ // El foco y la visibilidad pueden cambiar en cualquier orden. Se conserva el panel que ya esté abierto.
+ if(juega&&listo&&!panel.open&&(oculta||viaje))pausar();
+ else if(juega||oculta)guardar()
+}
+window.addEventListener('blur',()=>interrumpir());
+window.addEventListener('pagehide',()=>interrumpir(true));
+document.addEventListener('visibilitychange',()=>{if(document.hidden)interrumpir(true)});
+window.addEventListener('online',recursos.reintentar);
 window.addEventListener('resize',()=>{
- // La entrada manual pertenece a la pantalla anterior. Las etapas del mapa
- // y del paseo guiado están en coordenadas de mundo y siguen vigentes.
- centrarPalanca();soltarEntrada();if(!viaje)destino=null;
+ soltarPantalla();
  reajustar();bosque.reajustar();barro.reajustar();vigilantes.reajustar();conducir.reajustar();comunidad.reajustar();concierto.reajustar();fotografo.reajustar()
 });
 let anterior=0,autoT=0;

@@ -812,7 +812,7 @@ function liberarFuera(){
   const [i0,i1,j0,j1]=rangoVisible(gr,1);
   for(const [k,t] of gr.teselas){
    const [i,j]=k.split(',').map(Number);
-   if((i<i0||i>i1||j<j0||j>j1)&&(!peor||t.uso<peor[2].uso))peor=[gr,k,t]
+   if((gr.oculto||i<i0||i>i1||j<j0||j>j1)&&(!peor||t.uso<peor[2].uso))peor=[gr,k,t]
   }
  }
  if(!peor)return false;
@@ -825,6 +825,8 @@ function dibujarMosaico(g,visible=H){
  for(const gr of mosaico.grupos){
   // No copiar las franjas de fondo que quedarán debajo del terreno opaco.
   const tope=gr.f===1?Infinity:Math.ceil(visible*dpr);
+  gr.oculto=tope<=0;
+  if(gr.oculto)continue;
   const [i0,i1,j0,j1]=rangoVisible(gr),ox=cam.x*gr.f,oy=cam.y*gr.f,a=TESELA/gr.d;
   // Las teselas visibles que faltan se componen en el momento, juntas: nunca queda un hueco.
   let faltan=null;
@@ -852,6 +854,7 @@ function anticipar(limite=6){
  const t0=typeof performance!=='undefined'?performance.now():0;
  let hechas=0;
  for(const gr of [...mosaico.grupos].reverse()){
+  if(gr.oculto)continue;
   const [i0,i1,j0,j1]=rangoVisible(gr,1),centro=rangoVisible(gr);
   const faltan=[];
   for(let j=j0;j<=j1;j++)for(let i=i0;i<=i1;i++)if(!gr.teselas.has(i+','+j))

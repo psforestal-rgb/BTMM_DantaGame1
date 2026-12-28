@@ -18,7 +18,8 @@ const todos=n=>[n,...(n.children||[]).flatMap(todos)];
 const texto=n=>todos(n).map(e=>e.textContent).join('');
 const coincide=(e,s)=>s.startsWith('.')?(e.className||'').split(' ').includes(s.slice(1)):e.tagName===s.toUpperCase();
 function juego(ancho=390,alto=844,almacen={},hash=''){
- const ids={},eventos=[],nada=()=>{};
+ const ids={},eventos=[],nada=()=>{},oyentes={};
+ const escuchar=(k,fn)=>(oyentes[k]??=[]).push(fn),emitir=k=>{for(const fn of oyentes[k]||[])fn()};
  const marca=(e,v)=>{for(const h of todos(e))h.isConnected=v};
  function elemento(tag,id=''){
   const attrs={},hijos=[],oyentes={};
@@ -44,9 +45,9 @@ function juego(ancho=390,alto=844,almacen={},hash=''){
  }
  for(const [,tag,id] of html.matchAll(/<([a-z0-9]+)\b[^>]*?id="([^"]+)"/g))ids[id]=elemento(tag,id);
  const document={getElementById:k=>ids[k],createElement:elemento,createTextNode:t=>({textContent:t}),
-  querySelectorAll:s=>s==='#inicio button'?controles.map(k=>ids[k]):[],addEventListener:nada};
+  querySelectorAll:s=>s==='#inicio button'?controles.map(k=>ids[k]):[],addEventListener:escuchar};
  const contexto=vm.createContext({document,Path2D:class{},Image:class{},location:{hash},innerWidth:ancho,innerHeight:alto,
-  window:{addEventListener:nada,matchMedia:()=>({matches:false})},localStorage:{getItem:k=>almacen[k],setItem:(k,v)=>almacen[k]=v},
+  window:{addEventListener:escuchar,matchMedia:()=>({matches:false})},localStorage:{getItem:k=>almacen[k],setItem:(k,v)=>almacen[k]=v},
   devicePixelRatio:1,performance:{now:()=>10},setTimeout:nada,clearTimeout:nada,
   requestAnimationFrame:fn=>eventos.push(fn),cancelAnimationFrame:nada,console});
  const run=c=>vm.runInContext(c,contexto);
@@ -62,7 +63,7 @@ function juego(ancho=390,alto=844,almacen={},hash=''){
  `);
  const lista=k=>ids.contenido.querySelectorAll('.'+k),tick=()=>{for(const f of eventos.splice(0))f()};
  const ir=i=>{lista('campo-album')[i].tocar();assert.equal(lista('campo-album')[i].getAttribute('aria-pressed'),'true')};
- return {ids,document,run,lista,tick,ir,atras:()=>{run('atras()');tick()}}
+ return {ids,document,run,lista,tick,ir,emitir,atras:()=>{run('atras()');tick()}}
 }
 // Entrada por Rutas. Se conserva la prueba de la caminata completa y del botón Detener.
 function comprobar(ancho,alto,peques,acceso){
@@ -234,4 +235,118 @@ test('Mi danta · se conservan los accesorios equipados y los requisitos al volv
  j.lista('ficha')[7].tocar();assert.equal(j.run('datos.acc'),'mariposa');j.atras();
  const otro=juego(844,390,almacen);otro.ids.ropaInicio.tocar();
  assert.equal(otro.lista('ficha')[7].getAttribute('aria-pressed'),'true');assert.equal(otro.lista('ficha')[8].disabled,true)
+});
+
+const destinoActivo=j=>j.run('viaje?.etapas[viaje.i]?.id');
+const posicionActual=j=>j.run('[estado.x,estado.y,tiempoLibre,viaje?.i,viaje?.parada].join(",")');
+function botonPaseo(j,nombre){
+ const b=todos(j.ids.contenido).find(b=>b.tagName==='BUTTON'&&texto(b)===nombre);
+ assert.ok(b,nombre);b.tocar()
+}
+function interrumpirJuego(j,orden){
+ for(const k of orden){
+  if(k==='ocultar'){j.document.hidden=true;j.emitir('visibilitychange')}
+  else j.emitir(k)
+ }
+ j.run('for(let n=0;n<60;n++)avanzar(1/60)');
+ j.document.hidden=false;j.emitir('visibilitychange')
+}
+for(const [w,h] of [[320,568],[390,844],[844,390],[1024,768]]){
+ test('Continuidad · paseo y mapa con interrupciones en '+w+' × '+h,()=>{
+  for(const guia of [true,false])for(const orden of [['blur'],['pagehide'],['ocultar','blur'],['blur','ocultar','pagehide'],['pagehide','ocultar','blur','resize']]){
+   const j=juego(w,h),{ids,run}=j;
+   ids.jugar.tocar();run('casa()');const partida=run('JSON.stringify(datos.partida)');
+   ids.libreInicio.tocar();ids.pausa.tocar();botonPaseo(j,'Ver el mapa');
+   if(guia)botonPaseo(j,'Paseo guiado');else j.lista('destinos')[0].children[6].tocar();
+   run('for(let n=0;n<30;n++)avanzar(1/60)');
+   const p=posicionActual(j),id=guia?'turbera':'poblado';
+   assert.equal(destinoActivo(j),id);
+   interrumpirJuego(j,orden);
+   assert.equal(destinoActivo(j),id,orden.join(' '));assert.equal(posicionActual(j),p);
+   assert.equal(run('vista'),'pausa');assert.equal(ids.panel.open,true);
+   assert.ok(texto(ids.contenido).includes(guia?'1 de 11 · La turbera':'Destino · El poblado'));
+   assert.equal(run('datos.paseo.tramo.id'),id);assert.equal(run('JSON.stringify(datos.partida)'),partida);
+   botonPaseo(j,'Seguir el paseo');run('avanzar(1/60)');
+   assert.notEqual(posicionActual(j),p);assert.equal(destinoActivo(j),id);
+   ids.pausa.tocar();botonPaseo(j,'Detener el paseo');
+   assert.equal(run('viaje'),null);assert.equal(ids.detener.hidden,true);
+   assert.equal(run('datos.paseo.tramo'),undefined);
+   const quieta=run('estado.x');run('avanzar(1/60)');assert.equal(run('estado.x'),quieta)
+  }
+ })
+}
+test('Continuidad · una vista abierta sigue abierta y al volver se conserva el tiempo de la parada',()=>{
+ const j=juego(),{ids,run}=j;ids.libreInicio.tocar();
+ run('paseoGuiado();for(let n=0;n<6000&&!viaje.parada;n++)avanzar(1/60);avanzar(.25)');
+ assert.equal(run('viaje.i'),1);assert.equal(run('viaje.parada'),1.75);
+ const p=posicionActual(j);
+ ids.pausa.tocar();botonPaseo(j,'Ver el mapa');
+ const panel=ids.contenido.firstChild;
+ interrumpirJuego(j,['blur','ocultar','pagehide']);
+ assert.equal(ids.contenido.firstChild,panel);assert.equal(run('vista'),'plano');
+ assert.equal(posicionActual(j),p);botonPaseo(j,'Volver al juego');run('avanzar(.25)');
+ assert.equal(run('viaje.parada'),1.5);assert.equal(destinoActivo(j),'paramo')
+});
+test('Continuidad · la entrada manual se suelta, sin arrancar otro viaje ni dejar la voz activa',()=>{
+ const j=juego(),{ids,run}=j;ids.libreInicio.tocar();
+ run("globalThis.cancelada=false;datos.voz=true;window.speechSynthesis={cancel(){cancelada=true}};mando.dedo=8;mando.x=1;teclas.add('a');destino={x:30,y:30};arrastre={id:9}");
+ interrumpirJuego(j,['blur','ocultar','pagehide']);
+ assert(run('cancelada&&!teclas.size&&mando.dedo===null&&mando.x===0&&!destino&&!viaje&&!arrastre'));
+ botonPaseo(j,'Seguir jugando');const x=run('estado.x');run('avanzar(1/60)');assert.equal(run('estado.x'),x)
+});
+test('Continuidad · una recarga recupera el viaje en pausa, con la parada correcta a la ida y a la vuelta',()=>{
+ for(const horizontal of [true,false])for(const prev of [false,true])for(const indice of [1,5,9,10]){
+  const almacen={},w=horizontal?844:390,h=horizontal?390:844,j=juego(w,h,almacen);j.ids.libreInicio.tocar();
+  j.run((prev?'estado.x=34;':'')+'paseoGuiado();viaje.i='+(indice+Number(prev))+';viaje.parada=1.25;tiempoLibre=43;guardar()');
+  const id=destinoActivo(j),p=posicionActual(j);
+  const otro=juego(h,w,almacen);otro.ids.libreInicio.tocar();
+  assert.equal(otro.run('vista'),'pausa');assert.equal(destinoActivo(otro),id);assert.equal(posicionActual(otro),p);
+  assert.equal(otro.run('viaje.etapas.length'),prev?12:11);
+  assert.equal(otro.run('viaje.etapas.at(-2).x'),horizontal?23.8:21.3);
+  assert.equal(otro.run('viaje.etapas[viaje.i].x'),[1,5].includes(indice)?(indice===1?159:167.4):indice===9?(horizontal?23.8:21.3):79);
+  assert(otro.run('pistasVistas.has("turbera")'));
+  otro.run('avanzar(1)');assert.equal(posicionActual(otro),p);
+  botonPaseo(otro,'Seguir el paseo');otro.run('avanzar(.25)');assert.equal(otro.run('viaje.parada'),1)
+ }
+});
+test('Continuidad · recarga de un destino del mapa, llegada y nueva partida sin destino residual',()=>{
+ const almacen={},j=juego(844,390,almacen);
+ j.ids.libreInicio.tocar();j.run("irA('poblado');avanzar(.2)");j.emitir('pagehide');
+ const nuevo=juego(390,844,almacen);nuevo.ids.libreInicio.tocar();
+ assert.equal(destinoActivo(nuevo),'poblado');assert.equal(nuevo.run('viaje.guiado'),false);
+ botonPaseo(nuevo,'Seguir el paseo');nuevo.run('for(let n=0;n<14400&&viaje;n++)avanzar(1/60)');
+ assert.equal(nuevo.run('viaje'),null);assert.equal(nuevo.run('ambienteActual().id'),'poblado');
+ const fin=juego(390,844,almacen);fin.ids.libreInicio.tocar();assert.equal(fin.run('viaje'),null);assert(!fin.ids.panel.open);
+ assert.equal(fin.run('ambienteActual().id'),'poblado')
+});
+test('Continuidad · tramos inválidos se descartan sin perder el lugar, la hora o la partida',()=>{
+ const base={i:0,id:'turbera',previa:false,horizontal:true,espera:1};
+ for(const tramo of [null,'turbera',{id:'falso'},{...base,i:-1},{...base,i:1.5},{...base,i:12},{...base,previa:'no'},{...base,horizontal:0},{...base,espera:3},{...base,espera:-1},{...base,id:'poblado'}]){
+  const paseo={v:2,x:89,y:42,dir:-1,dia:2,reloj:35,tramo},partida={ruta:'despertar',paso:1,x:40,y:50,dir:1};
+  const j=juego(320,568,{'huellas.explora.2':JSON.stringify({paseo,partida})});j.ids.libreInicio.tocar();
+  assert(j.run('!viaje&&!panel.open&&estado.x===89&&estado.y===42&&tiempoLibre===35&&diaDelCerro()===2&&datos.partida.paso===1'));
+  assert.equal(j.run('datos.paseo.tramo'),undefined)
+ }
+});
+test('Continuidad · un paseo completo con una recarga en cada tramo termina en el puesto',()=>{
+ const almacen={};
+ let j=juego(390,844,almacen);
+ j.ids.jugar.tocar();j.run('casa()');
+ const partida=JSON.parse(j.run('JSON.stringify(datos.partida)'));
+ j.ids.libreInicio.tocar();j.run('paseoGuiado()');
+ const orden=['turbera','paramo','carretera','poblado','carretera','paramo','turbera','puesto','senderos','robledal','puesto'];
+ for(const [i,id] of orden.entries()){
+  j.run('for(let n=0;n<151;n++)avanzar(1/60)');
+  assert.equal(destinoActivo(j),id);assert.equal(j.run('viaje.i'),i);
+  const p=j.run('[estado.x,estado.y,estado.dir,viaje.i].join(",")');
+  interrumpirJuego(j,['blur','ocultar','pagehide']);
+  j=i%2?juego(390,844,almacen):juego(844,390,almacen);j.ids.libreInicio.tocar();
+  assert.equal(j.run('[estado.x,estado.y,estado.dir,viaje.i].join(",")'),p);
+  assert.equal(destinoActivo(j),id);assert.equal(j.run('vista'),'pausa');
+  botonPaseo(j,'Seguir el paseo');
+  j.run('for(let n=0;n<7200&&viaje&&viaje.i==='+i+';n++)avanzar(1/60)');
+  assert.equal(j.run('ambienteActual().id'),id);assert.deepEqual(JSON.parse(j.run('JSON.stringify(datos.partida)')),partida)
+ }
+ assert.equal(j.run('viaje'),null);assert.equal(j.run('datos.paseo.tramo'),undefined);
+ assert.equal(j.run('nombreLugar()'),'El puesto');assert.equal(j.ids.detener.hidden,true)
 });

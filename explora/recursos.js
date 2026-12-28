@@ -7,7 +7,8 @@ const recursos=(()=>{
  const cargas=new Map(),avisos=new Set();
  // Claves pedidas por una vista abierta (un microjuego). preparar no las libera hasta que la vista las suelta.
  const retenidas=new Map();
- let alCambiar=null,pendienteAviso=false,enUso=new Set();
+ const cambios=new Set();
+ let alCambiar=null,enUso=new Set(),actuales=enUso;
  function entrada(k){
   if(PROTEGIDAS.has(k)||!Object.hasOwn(recursosArte,k))return null;
   return recursosArte[k]
@@ -18,11 +19,16 @@ const recursos=(()=>{
   const c=cargas.get(k);
   return c&&c.estado==='lista'&&entrada(k)?c.img:null
  }
- function avisar(){
-  if(pendienteAviso||!alCambiar)return;
-  pendienteAviso=true;
-  // Un solo redibujo aunque terminen varias descargas seguidas.
-  const fn=()=>{pendienteAviso=false;alCambiar?.()};
+ // Las vistas pintan sus propias imágenes. Un anticipo tampoco cambia el capítulo visible.
+ function avisar(k){
+  if(!alCambiar||!actuales.has(k))return;
+  const pendiente=cambios.size;
+  cambios.add(k);
+  if(pendiente)return;
+  const fn=()=>{
+   const vigente=[...cambios].some(k=>actuales.has(k)&&imagen(k));
+   cambios.clear();if(vigente)alCambiar?.()
+  };
   if(typeof requestAnimationFrame==='function')requestAnimationFrame(fn);else Promise.resolve().then(fn)
  }
  async function desdeCache(url){
@@ -58,8 +64,8 @@ const recursos=(()=>{
   if(previa&&previa.url===url)return previa.promesa;
   const c={url,estado:'cargando',img:null};
   c.promesa=desdeCache(url).then(img=>img||directa(url)).then(img=>{
-   if(cargas.get(k)!==c)return null;
-   c.img=img;c.estado='lista';avisar();return img
+   if(cargas.get(k)!==c){img?.close?.();return null}
+   c.img=img;c.estado='lista';avisar(k);return img
   },()=>{
    c.estado='error';
    if(!avisos.has(k)){avisos.add(k);console.warn('Arte no disponible, se usa el provisional: '+k)}
@@ -92,15 +98,20 @@ const recursos=(()=>{
   }
  }
  function preparar(id,siguiente){
-  const usar=new Set([...clavesDe(id),...(siguiente?clavesDe(siguiente,true):[])]);
+  actuales=clavesDe(id);
+  const usar=new Set([...actuales,...(siguiente?clavesDe(siguiente,true):[])]);
   enUso=usar;liberar();
   return Promise.all([...usar].map(cargar))
  }
  // Vida libre: el conjunto exacto de claves del tramo a la vista y del siguiente en el sentido de la marcha. Se
  // conserva lo que una vista retiene; lo demás se libera.
  function usar(claves){
-  enUso=new Set([...claves].filter(k=>entrada(k)));liberar();
+  actuales=enUso=new Set([...claves].filter(k=>entrada(k)));liberar();
   return Promise.all([...enUso].map(cargar))
+ }
+ // Solo al volver la conexión. No iniciar otro pedido si el primero sigue en curso.
+ function reintentar(){
+  for(const k of actuales)if(cargas.get(k)?.estado==='error'){cargas.delete(k);cargar(k)}
  }
  // Bajo demanda: una vista pide sus claves al abrirse y las suelta al cerrarse. Mientras tanto quedan en memoria
  // aunque se recomponga la escena. Una clave sin registrar o que no carga se resuelve con null.
@@ -143,7 +154,7 @@ const recursos=(()=>{
   g.drawImage(img,sx,sy,sw,sh,-w*ax,-h*ay,w,h);return true
  }
  return {
-  entrada,imagen,cargar,preparar,usar,enUso:()=>new Set(enUso),pedir,soltar,retenida:k=>retenidas.has(k),clavesDe,celda,proporcion,dibujar,protegida:k=>PROTEGIDAS.has(k),
+  entrada,imagen,cargar,preparar,usar,reintentar,enUso:()=>new Set(enUso),pedir,soltar,retenida:k=>retenidas.has(k),clavesDe,celda,proporcion,dibujar,protegida:k=>PROTEGIDAS.has(k),
   alCambiar(fn){alCambiar=fn}
  }
 })();

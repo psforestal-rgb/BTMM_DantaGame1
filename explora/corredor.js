@@ -153,22 +153,38 @@ function restaurarPaseo(q){
  if(!q||typeof q!=='object'||!Number.isFinite(q.x)||!Number.isFinite(q.y))return null;
  const nuevo=q.v===PASEO_VERSION,lim=(v,a,b)=>Math.min(b,Math.max(a,v));
  const dia=nuevo&&(q.dia===1||q.dia===2)?q.dia:0;
- return {v:PASEO_VERSION,...(dia?{dia}:{}),x:lim(q.x,2,nuevo?CERRO.ancho-2:98),y:lim(q.y,planoCerro.limiteNorte,98),dir:q.dir===-1?-1:1,
+ return {v:PASEO_VERSION,...(dia?{dia}:{}),...(nuevo?tramoGuardado(recuperarViaje(q.tramo)):{}),x:lim(q.x,2,nuevo?CERRO.ancho-2:98),y:lim(q.y,planoCerro.limiteNorte,98),dir:q.dir===-1?-1:1,
   reloj:nuevo&&Number.isFinite(q.reloj)?((q.reloj%CICLO_LIBRE)+CICLO_LIBRE)%CICLO_LIBRE:0}
 }
 // Paseo guiado: desde el puesto hacia el este hasta el poblado, de vuelta hacia el oeste por el parque hasta el robledal
 // y regreso al puesto. Si la danta no está en el puesto, primero va hasta él.
-function etapasPaseo(x){
+function etapasPaseo(x,previa,horizontal=ancho){
  const a=id=>ambientesCerro.find(h=>h.id===id);
  // Durante el paseo la cámara sigue a la danta. Desde cada lado se ve la torre junto a la bahía
  // opuesta, con la danta en la vegetación. El mapa conserva sus destinos de siempre.
  const paramo=a('paramo');
  const ida=[a('turbera'),{...paramo,x:159,y:16},a('carretera'),a('poblado')];
  // En el robledal hay un claro distinto en cada encuadre por el tamaño de las copas en pantalla.
- const roble={...a('robledal'),x:ancho?23.8:21.3,y:ancho?25:20};
+ const roble={...a('robledal'),x:horizontal?23.8:21.3,y:horizontal?25:20};
  const vuelta=[a('carretera'),{...paramo,x:167.4,y:16},a('turbera'),a('puesto'),a('senderos'),roble,a('puesto')];
- const lejos=Math.abs(x-a('puesto').x)>4;
+ const lejos=previa??(Math.abs(x-a('puesto').x)>4);
  return [...(lejos?[a('puesto')]:[]),...ida,...vuelta]
+}
+// Solo se guardan referencias. El mapa y las paradas se reconstruyen con los datos del juego.
+function tramoGuardado(v){
+ if(!v)return {};
+ const id=v.etapas[v.i].id;
+ return {tramo:v.guiado?{id,i:v.i,horizontal:v.horizontal,previa:v.etapas[0].id==='puesto',espera:Math.max(0,v.parada)}:{id}}
+}
+function recuperarViaje(t){
+ if(!t||typeof t.id!=='string')return null;
+ const a=ambientesCerro.find(h=>h.id===t.id);
+ if(!a)return null;
+ if(t.i===undefined)return {etapas:[a],i:0,guiado:false,parada:0};
+ if(!Number.isInteger(t.i)||typeof t.previa!=='boolean'||typeof t.horizontal!=='boolean'||!Number.isFinite(t.espera)||t.espera<0||t.espera>2)return null;
+ const etapas=etapasPaseo(null,t.previa,t.horizontal);
+ if(etapas[t.i]?.id!==t.id)return null;
+ return {etapas,i:t.i,guiado:true,horizontal:t.horizontal,parada:t.espera}
 }
 /* Integración con el motor: la ruta de Vida libre (id parque) se vuelve el mundo completo. Comparte la escena parque
    (sus capas, su paleta y su arte, hasta 800 KB) y agrega el este. Aventura, el capítulo 2 y su encuadre no cambian. */
