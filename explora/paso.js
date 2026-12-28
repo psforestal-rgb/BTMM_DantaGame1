@@ -37,7 +37,7 @@ function updateDantaExpressions(dt){
  if(!player.alive||!dantaMotionEnabled())return;
  const f=dantaFace;f.clock+=dt;
  const caminando=player.vx!==0||player.vy!==0||dantaGait.weight>0;
- const ocupada=comiendoDanta(f)||cruzando>0;
+ const ocupada=comiendoDanta(f);
  if(caminando||ocupada)f.quietaDesde=f.clock;
  if(f.clock<f.shakeStart+f.shakeLength)return;
  if(ocupada){

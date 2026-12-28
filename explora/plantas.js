@@ -146,6 +146,28 @@ function dibujo(k){
   trazo(g,'M-39 -3 L-39 -34 A39 39 0 0 1 39 -34 L39 -3Z','#214b49','#ded9ae',6);
   trazo(g,'M-31 -2 L-11 -24 Q0 -33 11 -24 L31 -2Z','#dab278');
   for(let i=-1;i<=1;i++)hoja(i*28,-73,i*16,-18,7,luz)
+ }else if(k==='torreTelecomunicaciones'){
+  // Provisional hasta integrar el WebP del PR de arte (misma clave): torre de celosía roja y blanca con antenas.
+  for(const [y0,y1,c] of [[0,-25,'#e2584d'],[-25,-50,'#fbf6ea'],[-50,-75,'#e2584d'],[-75,-100,'#fbf6ea']]){
+   const w0=15-(-y0)*.1,w1=15-(-y1)*.1;
+   trazo(g,`M${-w0} ${y0} L${-w1} ${y1} L${w1} ${y1} L${w0} ${y0}Z`,'',tinta,1.6);
+   linea(g,-w0,y0,w1,y1,c==='#e2584d'?'#c2453c':'#d8d2c0',2.4);linea(g,w0,y0,-w1,y1,c==='#e2584d'?'#c2453c':'#d8d2c0',2.4);
+   linea(g,-w0,y0,-w1,y1,c,3.2);linea(g,w0,y0,w1,y1,c,3.2);linea(g,-w1,y1,w1,y1,tinta,1.4)
+  }
+  linea(g,0,-100,0,-110,tinta,2.2);oval(g,0,-111,2,2,'#e2584d');
+  for(const s of [-1,1]){oval(g,s*9,-86,4.5,6,'#f2efe6',tinta,1.3);linea(g,s*5,-86,s*3,-86,tinta,1.4)}
+  for(const s of [-1,1])trazo(g,`M${s*5} -68 h${s*3} v-9 h${-s*3}Z`,'#d8d2c0',tinta,1.2)
+ }else if(k==='casaPoblado'){
+  // Provisional hasta integrar el WebP del PR de arte (misma clave): casa de techo rojo con jardineras.
+  trazo(g,'M-58 0 L-58 -50 L58 -50 L58 0Z','#f6ecd0',tinta,2.4);
+  trazo(g,'M-68 -48 L0 -92 L68 -48Z','#d4554a',tinta,2.6);
+  linea(g,-50,-56,50,-56,'#b8443b',2);linea(g,-30,-70,30,-70,'#b8443b',2);
+  trazo(g,'M-10 0 L-10 -32 L10 -32 L10 0Z','#8b5e3c',tinta,2);oval(g,6,-16,1.4,1.4,'#f6d36b');
+  for(const s of [-1,1]){
+   trazo(g,`M${s*24-11} -24 h22 v-16 h-22Z`,'#a9dcef',tinta,2);linea(g,s*24,-24,s*24,-40,tinta,1.4);
+   trazo(g,`M${s*24-13} -22 h26 v6 h-26Z`,'#9b6b45',tinta,1.6);
+   for(let j=0;j<3;j++)oval(g,s*24-8+j*8,-24,3.2,3.2,['#f5bbec','#ffde8a','#f87868'][j],tinta,.8)
+  }
  }else if(k==='huella'){
   oval(g,0,-26,23,16,'#996240','#65382d',2);
   for(let i=-1;i<=1;i++)oval(g,i*23,-53+Math.abs(i)*9,8,14,'#996240','#633e2c',2,i*.57)
