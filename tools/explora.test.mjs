@@ -42,12 +42,15 @@ function mundo(W,H,datos={},{registro}={}){
   let vistasVigia=0;vigilantes.mostrar=()=>{vistasVigia++;panel.open=true};
   // Y con ¡Ahora conducís vos! (capítulo 6).
   let vistasConducir=0;conducir.mostrar=()=>{vistasConducir++;panel.open=true};
+  // Y con Una comunidad amiga de las dantas (capítulo 7).
+  let vistasComunidad=0;comunidad.mostrar=()=>{vistasComunidad++;panel.open=true};
   // Resuelve el microjuego del capítulo actual sin errores (o con los que ya se hayan hecho).
   function resolverMicro(){
    if(fase().microjuego==='bosque'){bosque.elegir('robleVeterano');for(const [k] of bosqueEscondido.plantas)bosque.hallar(k);return bosque.seguir()}
    if(fase().microjuego==='barro'){for(let i=0;i<9&&!barro.completo();i++){barro.elegir(barro.micro().huella);barro.siguiente()}if(barro.micro()?.huella)barro.siguiente();return barro.seguir()}
    if(fase().microjuego==='vigilantes'){for(let i=0;i<9&&!vigilantes.completo();i++){if(!vigilantes.micro().resuelto)vigilantes.elegir(vigilantes.correcta);vigilantes.siguiente()}return vigilantes.seguir()}
    if(fase().microjuego==='conducir'){for(let i=0;i<9&&!conducir.completo();i++){if(!conducir.micro().resuelto)conducir.elegir(conducir.correcta);conducir.siguiente()}return conducir.seguir()}
+   if(fase().microjuego==='comunidad'){for(let i=0;i<9&&!comunidad.completo();i++){if(!comunidad.micro().resuelto)comunidad.elegir(comunidad.correcta);comunidad.siguiente()}return comunidad.seguir()}
    return false
   }
   function sim(seconds){for(let i=0;i<seconds*60;i++)avanzar(1/60)}
@@ -117,6 +120,16 @@ for(const [w,h] of [[320,568],[390,844],[844,390],[1363,936]])for(const peq of [
    assert.ok(resolverMicro());panel.open=false;assert.ok(datos.insignias.includes('protectorCaminos'));
    assert.equal(preguntas,esperadas,'la decisión de la velocidad no se repite');
    assert.equal(datos.hechas.length,n+1);assert.ok(datos.hechas.includes(r.id));assert.ok(datos.album.includes('camino'));return
+  }
+  // En El poblado: Una comunidad amiga de las dantas, con un error en la soda; la foto es la decisión final.
+  if(r.microjuego==='comunidad'){
+   sim(3);assert.equal(preguntas,esperadas);assert.equal(estado.micro.fase,'momentos');
+   const m=estado.micro;assert.equal(m.opciones.length,${peq}?2:3);
+   comunidad.elegir(comunidad.correcta);comunidad.siguiente();
+   assert.equal(comunidad.elegir(m.opciones.find(k=>k!==comunidad.correcta)),'pista');assert.equal(m.trato.visita,'comida');
+   assert.ok(resolverMicro());panel.open=false;assert.ok(datos.insignias.includes('amigoDantas'));
+   assert.equal(preguntas,esperadas,'la decisión de la foto no se repite');
+   assert.equal(datos.hechas.length,n+1);assert.ok(datos.hechas.includes(r.id));assert.ok(datos.album.includes(r.final[0]));return
   }
   esperadas++;assert.equal(preguntas,esperadas);
   completar();assert.equal(datos.hechas.length,n+1);assert.ok(datos.hechas.includes(r.id))
@@ -365,10 +378,10 @@ for(const [w,h] of [[320,568],[390,844],[568,320],[844,390],[1363,936]])for(cons
      assert.equal(mando.dedo,null)
     }
     if(r.microjuego)resolverMicro();
-    // ¡Ahora conducís vos! ya cierra el capítulo.
-    if(r.microjuego!=='conducir')completar()
+    // ¡Ahora conducís vos! y Una comunidad amiga de las dantas ya cierran su capítulo.
+    if(!['conducir','comunidad'].includes(r.microjuego))completar()
    }
-   assert.equal(datos.hechas.length,7);assert.equal(preguntas,6)`)
+   assert.equal(datos.hechas.length,7);assert.equal(preguntas,5)`)
  })
 }
 
@@ -730,7 +743,7 @@ test('Aventura sigue el orden acordado con ids estables, escenas y rasgos; el t�
   assert.equal(new Set(rutas.map(r=>r.id)).size,rutas.length);
   for(const r of rutas){assert.ok(escenas[escenaDe(r)],r.id);assert.ok(r.rasgos.every(x=>conocidos.includes(x)),r.id)}
   for(const id of Object.keys(escenas))for(const c of escenas[id].capas)if(c.provisional)assert.ok(capasProvisionales[c.provisional],id+' '+c.id);
-  assert.deepEqual(rutas.filter(r=>r.provisional).map(r=>r.id),['senderos','poblado']);
+  assert.deepEqual(rutas.filter(r=>r.provisional).map(r=>r.id),['senderos']);
   assert.deepEqual(rutas.filter(r=>!r.aventura).map(r=>r.id),['jardinera','parque']);
   // El capítulo 2 y Vida libre comparten el mismo terreno y las mismas piezas.
   const s=rutas[R('senderos')],p=rutas[R('parque')];
@@ -1612,7 +1625,7 @@ test('Los fondos del parque usan su WebP solo si la clave está registrada y las
   assert.deepEqual(p.filter(c=>c.z<60).map(c=>[c.id,c.z]),[['cielo',0],['astro',10],['nubes',20],['lejania',30],['cerros',40],['arboleda',50],['bruma',55]]);
   // Las demás escenas no reciben ningún fondo ni ninguna clave nueva.
   for(const [id,e] of Object.entries(escenas))if(id!=='parque')for(const c of e.capas){
-   assert.ok(!claves.includes(c.src)&&!c.clave,id+' '+c.id);if(c.id==='arboleda')assert.equal(c.tipo,['turbera','paramo','carretera'].includes(id)?'banda':'dispersos')
+   assert.ok(!claves.includes(c.src)&&!c.clave,id+' '+c.id);if(c.id==='arboleda')assert.equal(c.tipo,['turbera','paramo','carretera','poblado'].includes(id)?'banda':'dispersos')
   }
   const piezas=escenas.parque.piezas;assert.equal(new Set(piezas).size,piezas.length,'sin claves repetidas en piezas');
   for(const k of claves)assert.ok(!piezas.includes(k)&&!(escenas.parque.bajoDemanda||[]).includes(k))`);
@@ -2360,5 +2373,184 @@ test('La carretera dibuja los carros antes que los objetos y pide la mochila sol
   iniciar(R('carretera'),true);conducir.abrir('libre');assert.ok(recursos.retenida('mochilaCarretera'));conducir.cerrarLibre();
   assert.ok(!recursos.retenida('mochilaCarretera'));
   for(const id of ['parque','turbera','paramo','robledal','portada'])for(const k of Object.keys(${JSON.stringify(registro)}))assert.ok(!recursos.clavesDe(id).has(k),id+' '+k)
+ })()`)
+});
+
+test('En El poblado se distinguen los tres hallazgos con ambas palancas y por toque en las dos orientaciones',()=>{
+ for(const [w,h] of [[320,568],[568,320],[390,844],[844,390],[768,1024],[1024,768]]){
+  const {run}=mundo(w,h);
+  run(`
+   iniciar(R('poblado'));
+   assert.deepEqual(fase().pasos.map(p=>p[0]),['jardin','cerco','roble']);
+   assert.deepEqual(fase().inicio,[48,88]);
+   for(const lado of ['izquierda','derecha','tocar']){
+    elegirMando(lado);
+    for(const [id] of fase().pasos){
+     const o=objetos().find(p=>p.id===id),x=o.cx??o.x,y=o.cy??o.y-o.h*.465;
+     assert.ok(x>0&&x<W&&y>0&&y<H,id);
+     assert.equal(encontrar(x,y)?.id,id);
+     if(lado!=='tocar')assert.ok(y<H-110||(lado==='derecha'?x<W-110:x>110),id+' '+lado+' '+W+'×'+H)
+    }
+   }
+   for(const id of ['jardin','cerco','roble']){assert.equal(actual()[0],id);visita(id)}
+   assert.equal(estado.paso,3)
+  `)
+ }
+});
+
+/* Capítulo 7: El poblado y Una comunidad amiga de las dantas. */
+test('Una comunidad amiga de las dantas: tres situaciones tras el roble, la foto cierra la aventura sin repetir la pregunta',()=>{
+ for(const peques of [true,false])for(const [w,h] of [[320,568],[568,320],[844,390]])mundo(w,h).run(fixturaVigia+`(()=>{
+  datos.peques=${peques};datos.mando='tocar';datos.puntos=3;
+  const r=rutas[R('poblado')];assert.equal(r.microjuego,'comunidad');assert.equal(r.aventura,7);assert.equal(r.luz,'ocaso');
+  assert.deepEqual(r.inicio,[48,88]);assert.ok(!r.provisional);assert.deepEqual(r.pasos.map(p=>p[0]),['jardin','cerco','roble']);
+  assert.ok(/volvió al bosque/.test(r.final[6]));
+  const mo=comunidadPoblado.momentos;assert.deepEqual(mo.map(m=>m.id),['casa','soda','foto']);assert.notEqual(mo[2].pregunta,r.final[2]);
+  // Los seis capítulos anteriores ya terminados: El poblado cierra los siete.
+  datos.hechas=aventura.filter(x=>x.id!=='poblado').map(x=>x.id);
+  iniciar(R('poblado'));comunidad.azar=semillaAzar(9);
+  for(const id of ['jardin','cerco','roble'])visita(id);
+  sim(3);assert.equal(estado.paso,3);assert.equal(comunidad.modo,'aventura');assert.equal(preguntas,0);
+  const m=estado.micro;let anterior=-1;
+  for(let paso=0;paso<3;paso++){
+   assert.equal(m.paso,paso);assert.equal(m.opciones.length,${peques}?2:3);
+   const orden=[...m.opciones],lugar=m.opciones.indexOf(comunidad.correcta);assert.notEqual(lugar,anterior);anterior=lugar;
+   const mal=m.opciones.find(k=>k!==comunidad.correcta);
+   assert.equal(comunidad.elegir(mal),'pista');assert.equal(m.eleccion,mal);assert.deepEqual(m.opciones,orden);
+   assert.equal(datos.puntos,3);assert.equal(m.paso,paso);
+   assert.equal(comunidad.elegir(comunidad.correcta),'bien');assert.equal(comunidad.elegir(comunidad.correcta),'','un único acierto');
+   assert.equal(datos.insignias.includes('amigoDantas'),paso===2);
+   assert.ok(comunidad.siguiente());assert.equal(m.eleccion,null)
+  }
+  assert.deepEqual(m.trato,{vecina:'espacio',visita:'foto'},'la última conducta de cada persona');
+  assert.ok(comunidad.seguir());assert.equal(preguntas,0,'no hay otra pregunta final');
+  assert.equal(datos.hechas.length,7);assert.equal(datos.partida,null,'terminan los siete capítulos');
+  // Volver a jugar no da otra insignia y la ruta extra sigue disponible.
+  iniciar(R('poblado'));for(const id of ['jardin','cerco','roble'])visita(id);sim(3);resolverMicro();
+  assert.equal(datos.insignias.filter(k=>k==='amigoDantas').length,1);assert.ok(rutas.some(x=>x.id==='jardinera'&&!x.aventura))
+ })()`)
+});
+test('La despedida sigue la última conducta de la vecina y de la visita, cambia si cambian y el beso sale de la trompa',()=>{
+ for(const [w,h] of [[320,568],[844,390]])mundo(w,h).run(fixturaVigia+`(()=>{
+  const lienzo=()=>${grabadora()};
+  iniciar(R('poblado'));recursos.imagen=()=>null;arte=(g,k,x,y,h)=>g.drawImage(k,x,y,h);
+  for(const id of ['jardin','cerco','roble'])visita(id);sim(3);
+  const m=estado.micro,lam=()=>comunidad.pintarLamina(lienzo(),300,190,m,false);
+  // La vecina: con las mascotas afuera la danta sigue con indiferencia; cuando cambia, llega el beso.
+  for(const id of ['huerto','bosque'])if(m.opciones.includes(id)){comunidad.elegir(id);assert.equal(m.trato.vecina,comunidadPoblado.momentos[0].conductas[id]);assert.equal(lam().beso??false,false)}
+  comunidad.elegir('adentro');assert.equal(m.trato.vecina,'espacio');assert.ok(m.resuelto);
+  comunidad.siguiente();
+  // La visita: el ejemplo del pan se ve antes de elegir, con la danta indiferente y sin tomarlo.
+  let r=lam();assert.equal(r.beso,false);
+  for(const id of ['ofrecer','suelo'])if(m.opciones.includes(id)){comunidad.elegir(id);assert.equal(m.trato.visita,'comida');assert.equal(lam().beso,false)}
+  comunidad.elegir('mochila');assert.equal(m.trato.visita,'espacio');comunidad.siguiente();
+  // Si la visita la sigue o se pone delante, la despedida es indiferente aunque antes guardara la merienda.
+  for(const id of ['seguir','delante'])if(m.opciones.includes(id)){comunidad.elegir(id);assert.notEqual(m.trato.visita,'espacio');assert.equal(lam().beso,false)}
+  comunidad.elegir('lejos');assert.equal(m.trato.visita,'foto');r=lam();assert.equal(r.beso,true);
+  // El corazón nace en la trompa, mirando a la persona, y se desvanece antes de alcanzarla, en los dos sentidos.
+  for(const [x,px] of [[200,40],[100,260]]){
+   const g=lienzo(),d0=comunidad.despedida(g,300,190,x,180,px,120,'foto',0),dir=px<x?-1:1;
+   assert.equal(d0.dir,dir);assert.ok(dir<0?d0.trompa[0]<x:d0.trompa[0]>x);
+   assert.ok(Math.hypot(d0.corazon[0]-d0.trompa[0],d0.corazon[1]-d0.trompa[1])<1e-9,'sale de la trompa');
+   const lejos=a=>{const c=comunidad.despedida(lienzo(),300,190,x,180,px,120,'foto',a).corazon;return c&&Math.hypot(c[0]-px,c[1]-(120-190*.25))};
+   assert.ok(lejos(.5)<lejos(0));const fin=comunidad.despedida(lienzo(),300,190,x,180,px,120,'foto',1);assert.equal(fin.corazon,null,'se desvaneció');
+   // Con una conducta poco amable mira hacia el bosque, lejos de la persona, sin corazón.
+   const no=comunidad.despedida(lienzo(),300,190,x,180,px,120,'comida');assert.equal(no.dir,-dir);assert.equal(no.corazon,null)
+  }
+  // Las dos composiciones fijas son distintas y llevan un texto breve.
+  const fija=c=>{const g=lienzo();comunidad.despedida(g,300,190,200,180,40,120,c);return g.llamadas.filter(l=>l[0]==='fillText').map(l=>l[1])};
+  assert.deepEqual(fija('foto'),['Un beso desde lejos']);assert.deepEqual(fija('sigue'),['Sigue su camino'])
+ })()`)
+});
+test('El beso se anima una sola vez por persona y se guarda; reabrir, girar o reanudar muestran la composición fija',()=>{
+ const datos={};
+ mundo(390,844,datos).run(fixturaVigia+`(()=>{
+  iniciar(R('poblado'));for(const id of ['jardin','cerco','roble'])visita(id);sim(3);
+  const m=estado.micro;comunidad.elegir('adentro');
+  assert.ok(comunidad.animarAcierto(m,.02)>0);assert.equal(m.despedidas.vecina,true);
+  assert.ok(comunidad.animarAcierto(m,1.5)>0);assert.equal(comunidad.animarAcierto(m,3.4),null,'termina');
+  assert.equal(comunidad.animarAcierto(m,.02),null,'no se repite al volver a abrir');guardar()
+ })()`);
+ mundo(844,390,datos).run(fixturaVigia+`(()=>{
+  assert.deepEqual(datos.partida.micro.despedidas,{vecina:true});assert.equal(datos.partida.micro.trato.vecina,'espacio');
+  iniciar(0,false,true);assert.equal(comunidad.modo,'aventura');assert.equal(comunidad.animarAcierto(estado.micro,.02),null);
+  comunidad.siguiente();comunidad.elegir('mochila');assert.equal(comunidad.animarAcierto(estado.micro,.02),null,'la soda no anima');
+  comunidad.siguiente();comunidad.elegir('lejos');assert.ok(comunidad.animarAcierto(estado.micro,.02)>0);assert.equal(estado.micro.despedidas.visita,true)
+ })()`);
+ for(const [micro,esperado] of [
+  [{fase:'momentos',paso:1,opciones:['mochila','ofrecer'],trato:{vecina:'espacio',visita:'raro',otro:'foto'},despedidas:{vecina:true,visita:'si'}},
+   {fase:'momentos',paso:1,resuelto:false,opciones:['mochila','ofrecer'],intentos:0,ultima:-1,trato:{vecina:'espacio'},despedidas:{vecina:true}}],
+  [{fase:'momentos',paso:2,resuelto:false,opciones:['seguir','lejos'],eleccion:'seguir',trato:{visita:'sigue'}},
+   {fase:'momentos',paso:2,resuelto:false,opciones:['seguir','lejos'],intentos:0,ultima:-1,eleccion:'seguir',trato:{visita:'sigue'},despedidas:{}}],
+  [{fase:'x'},undefined]]){
+  mundo(390,844,{'huellas.explora.2':JSON.stringify({partida:{ruta:'poblado',paso:3,x:50,y:70,dir:1,micro}})})
+   .run(`assert.deepEqual(datos.partida.micro,${JSON.stringify(esperado)})`)
+ }
+ // Una partida antigua sin avance de la libreta abre la primera situación.
+ mundo(390,844,{'huellas.explora.1':JSON.stringify({hechas:[0,1,2],partida:{ruta:5,paso:3,x:50,y:70,dir:1}})}).run(fixturaVigia+`(()=>{
+  assert.equal(datos.partida.ruta,'paramo');iniciar(R('poblado'));for(const id of ['jardin','cerco','roble'])visita(id);sim(3);assert.equal(estado.micro.paso,0)})()`)
+});
+test('En El poblado nadie se acerca a las personas, la casa ni las mascotas, y en Vida libre la libreta se abre aparte',()=>{
+ const datos={};
+ for(const [w,h] of [[390,844],[844,390]])mundo(w,h,datos).run(fixturaVigia+`(()=>{
+  datos.mando='tocar';iniciar(R('poblado'));espera=0;
+  let texto='';aviso=t=>{if(t)texto=t};
+  for(const id of ['vecina','turista','casa','casa2']){
+   const o=objetos().find(o=>o.id===id),x=o.cx??o.x,y=o.cy??o.y-o.h*.45;
+   if(encontrar(x,y)?.id!==id)continue;
+   const antes=[estado.x,estado.y];ir(x,y,true);assert.equal(destino,null,id);sim(2);assert.deepEqual([estado.x,estado.y],antes);assert.ok(texto.length>0)
+  }
+  assert.equal(estado.paso,0,'tocar personas no avanza ni premia');
+  iniciar(R('despertar'));visita('flor');guardar();const partida=JSON.stringify(datos.partida),insignias=JSON.stringify(datos.insignias);
+  iniciar(R('poblado'),true);espera=0;estado.x=40;estado.y=80;estado.dir=-1;tiempoLibre=33;const camara=[cam.x,cam.y];
+  const roble=objetos().find(o=>o.id==='roble');teclas.add('ArrowLeft');inspeccion(roble);assert.equal(comunidad.modo,'libre');
+  while(!comunidad.completo()){if(!comunidad.micro().resuelto)comunidad.elegir(comunidad.correcta);comunidad.siguiente()}
+  assert.equal(JSON.stringify(datos.insignias),insignias,'Vida libre no da insignias');
+  comunidad.seguir();
+  assert.deepEqual([estado.x,estado.y,estado.dir],[40,80,-1]);assert.deepEqual([cam.x,cam.y],camara);assert.equal(tiempoLibre,33,'reloj conservado');
+  assert.equal(teclas.size,0);assert.equal(mando.dedo,null);assert.equal(destino,null);
+  assert.equal(JSON.stringify(datos.partida),partida);assert.equal(datos.comunidadLibre.paso,0);
+  comunidad.abrir('libre');comunidad.elegir(comunidad.correcta);comunidad.siguiente();comunidad.cerrarLibre();
+  assert.equal(datos.comunidadLibre.paso,1);assert.equal(datos.comunidadLibre.trato.vecina,'espacio');
+  datos.comunidadLibre=null
+ })()`)
+});
+test('Una comunidad amiga de las dantas pide sus imágenes por situación, las suelta al salir y se dibuja sin WebP',()=>{
+ const claves=['corazonBellota','insigniaAmigoDantas','iconoFoto','comidaVisitante','mochilaCarretera'];
+ const registro=Object.fromEntries(claves.map(k=>[k,{src:'arte/cap7-poblado/'+k+'.webp',ancho:112,alto:112,ancla:[.5,.5],capitulos:[],anticipar:false}]));
+ mundo(390,844,{},{registro}).run(fixturaVigia+`(()=>{
+  recursos.cargar=k=>Promise.resolve(null);
+  iniciar(R('poblado'));for(const id of ['jardin','cerco','roble'])visita(id);sim(3);
+  assert.deepEqual(comunidad.pedidas,['corazonBellota']);
+  comunidad.elegir(comunidad.correcta);comunidad.siguiente();assert.deepEqual(comunidad.pedidas,['comidaVisitante','mochilaCarretera']);
+  assert.ok(!recursos.retenida('corazonBellota'));
+  comunidad.elegir(comunidad.correcta);comunidad.siguiente();assert.deepEqual(comunidad.pedidas,['corazonBellota','iconoFoto']);
+  comunidad.elegir(comunidad.correcta);comunidad.siguiente();assert.deepEqual(comunidad.pedidas,['corazonBellota','mochilaCarretera']);
+  assert.ok(!recursos.retenida('insigniaAmigoDantas'));
+  comunidad.seguir();for(const k of ${JSON.stringify(claves)})assert.ok(!recursos.retenida(k),k);
+  for(const id of ['parque','turbera','paramo','carretera','robledal','portada'])for(const k of ['corazonBellota','insigniaAmigoDantas'])assert.ok(!recursos.clavesDe(id).has(k),id+' '+k);
+  // Sin ningún WebP, todo se dibuja en las dos orientaciones y la danta nunca aparece junto a las mascotas.
+  const lienzo=()=>${grabadora()};recursos.imagen=()=>null;arte=(g,k,x,y,h)=>g.drawImage(k,x,y,h);
+  for(const mo of comunidadPoblado.momentos)for(const [id] of mo.opciones)for(const [cw,ch] of [[104,78],[92,66]]){
+   const g=lienzo();comunidad.pintarOpcion(g,cw,ch,id);assert.ok(g.llamadas.length>6,id);
+   if(mo.id==='casa')assert.ok(!g.llamadas.some(l=>l[0]==='drawImage'&&/^dant/.test(l[1])),id)
+  }
+  for(let paso=0;paso<3;paso++)for(const e of [null,...comunidadPoblado.momentos[paso].opciones.map(o=>o[0])])for(const resuelto of [false,true]){
+   const g=lienzo();comunidad.pintarLamina(g,300,190,{paso,resuelto,eleccion:e,opciones:['x','y'],intentos:e?1:0},!!e);assert.ok(g.llamadas.length>10)
+  }
+  let pintada=false;const cv={style:{},getContext:()=>{pintada=true;return lienzo()}};comunidad.pintarInsignia(cv,'amigoDantas',64);assert.ok(pintada)
+ })()`)
+});
+test('En El poblado los tres hallazgos también se alcanzan con el teclado, en vertical y en horizontal',()=>{
+ for(const [w,h] of [[320,568],[844,390]])mundo(w,h).run(`(()=>{
+  elegirMando('derecha');iniciar(R('poblado'));
+  for(let j=0;j<3;j++){
+   for(let n=0;n<2400&&estado.paso===j;n++){
+    const meta=objetos().find(o=>o.id===actual()[0]),dx=meta.x-X(estado.x),dy=meta.y-Y(estado.y);teclas.clear();
+    if(Math.abs(dx)>4)teclas.add(dx>0?'ArrowRight':'ArrowLeft');if(Math.abs(dy)>4)teclas.add(dy>0?'ArrowDown':'ArrowUp');
+    avanzar(1/60)
+   }
+   teclas.clear();sim(2.4);assert.equal(estado.paso,j+1,'Objetivo '+fase().pasos[j][0]+' '+W+'×'+H)
+  }
  })()`)
 });

@@ -43,8 +43,8 @@ function cerrar(){
 function abrir(titulo,volver=cerrar,tipo=''){
  dejarControl();if(datos.voz)window.speechSynthesis?.cancel();
  atras=volver;vista=tipo;
- // Los microjuegos de los capítulos 3 a 6 usan un panel más ancho para sus láminas.
- panel.classList.toggle('amplio',['bosque','barro','vigia','conducir'].includes(tipo));
+ // Los microjuegos de los capítulos 3 a 7 usan un panel más ancho para sus láminas.
+ panel.classList.toggle('amplio',['bosque','barro','vigia','conducir','comunidad'].includes(tipo));
  const c=$('contenido');c.replaceChildren();
  const cab=nodo('div','cab');let t=nodo('h2','',titulo,cab);t.id='encabezado';
  if(volver){
@@ -69,6 +69,7 @@ function pausar(){
  // En el páramo, Vigilantes del páramo también se abre desde aquí, sin mover a la danta hacia la carretera.
  if(libre&&idEscena()==='paramo')boton('Vigilantes del páramo',()=>vigilantes.abrir('libre'),'',undefined,'bino');
  if(libre&&idEscena()==='carretera')boton('¡Ahora conducís vos!',()=>conducir.abrir('libre'),'',undefined,'book');
+ if(libre&&idEscena()==='poblado')boton('Una comunidad amiga',()=>comunidad.abrir('libre'),'',undefined,'book');
  if(libre)boton('Cambiar la búsqueda',()=>{retoLibre();actualizarMeta();aviso('¡Una pista nueva!');cerrar()});
  boton('Ajustes y ayuda',()=>ajustes(pausar),'texto',undefined,'settings');
  boton('Volver al inicio',casa,'texto',undefined,'home')
@@ -271,7 +272,7 @@ function mostrarAlbum(volver=cerrar){
  if(datos.insignias.length){
   nodo('h3','titulo-guardas','Insignias');
   const l=nodo('div','lista insignias');
-  for(const id of datos.insignias){const d=nodo('div','','',l),c=nodo('canvas','','',d);c.setAttribute('aria-hidden','true');({[detectivesBarro.insignia]:barro,[vigilantesParamo.insignia]:vigilantes,[conducirCarretera.insignia]:conducir}[id]||bosque).pintarInsignia(c,id,44);nodo('span','',insignias[id],d)}
+  for(const id of datos.insignias){const d=nodo('div','','',l),c=nodo('canvas','','',d);c.setAttribute('aria-hidden','true');({[detectivesBarro.insignia]:barro,[vigilantesParamo.insignia]:vigilantes,[conducirCarretera.insignia]:conducir,[comunidadPoblado.insignia]:comunidad}[id]||bosque).pintarInsignia(c,id,44);nodo('span','',insignias[id],d)}
  }
  boton('Jugar con fotos reales',()=>retoFoto(0,retornar),'principal');
  const l=nodo('div','lista');

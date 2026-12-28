@@ -57,7 +57,11 @@ function reajustar(){
  let w=Math.min(.954*W,H*1.76);
  rect={x:(W-w)/2,w,y:H*(ancho?.374:.33),h:H*(ancho?.461:.516)};
  // Mantener libres los objetos del borde inferior aunque cambie la orientación.
- if(juega&&ancho&&rasgo('carretera')){
+ if(juega&&ancho&&idEscena()==='poblado'){
+  // En horizontal se deja la franja de la palanca libre en ambos lados.
+  const margen=Math.min(W*.205,Math.max(104,Math.min(160,H*.308)));
+  rect={x:margen,w:W-2*margen,y:H*.343,h:H*.575}
+ }else if(juega&&ancho&&rasgo('carretera')){
   // En horizontal se aprovecha la franja entre el cuaderno y la palanca para
   // que el refugio no quede reducido a una línea por debajo del tráfico.
   const margen=Math.min(W*.21,Math.max(112,Math.min(160,H*.32)));
@@ -355,7 +359,73 @@ function frenteParamo(g){
   mataParamo(g,k,x,z,h,rng()<.5);x+=h*(.45+.29*rng())
  }
 }
+// El atajo peatonal entre los cultivos se pierde en el bosque. Se compone una vez junto con el suelo.
+function huertosPoblado(g){
+ const tinta='#143e32',tierra=recursos.imagen('senderoTierra');
+ g.save();
+ const v=Math.min(rect.w,rect.h*1.58),r=semillaAzar(72);
+ // Fundir la última fila de árboles con el jardín.
+ const bosque=H*.309;
+ g.fillStyle=degradado(g,bosque-H*.048,bosque+H*.062,'#133f3100','#36592888','#ab9f4c00');
+ g.fillRect(0,bosque-H*.048,W,H*.11);
+ for(let j=0;j<104;j++){
+  const x=(j+r())*W/104,y=bosque+H*(r()*.012+.004);
+  arte(g,j%3?'grass1':'shrub1',x,y,H*(.009+r()*.019),j%2===0)
+ }
+ const senda=(t,s)=>[X(44-10*Math.sin(6*t)+12*t)+s*v*(.012+.147*t+.003*Math.sin(t*157)),lerp(H*.31,H+3,t)];
+ g.beginPath();
+ for(let i=0;i<=80;i++)g.lineTo(...senda(i/80,-1));
+ for(let i=80;i>=0;i--)g.lineTo(...senda(i/80,1));
+ g.closePath();g.clip();
+ g.fillStyle=degradado(g,H*.3,H,'#e9cd91','#f5db9f','#cd975a');g.fillRect(0,H*.3,W,H);
+ if(tierra){
+  g.globalAlpha=.42;g.scale(.5,.5);g.fillStyle=g.createPattern(tierra,'repeat');g.fillRect(0,H*.6,2*W,2*H)
+ }
+ g.restore();
+ for(const s of [-1,1])for(let i=0;i<100;i++){
+  const t=r(),[x,y]=senda(t,s),x1=x+s*S*(r()-.34)*(3+16*t);
+  oval(g,x1,y,S*(.6+r()*2.2),S*.85,i%3?'#e8ce91a8':'#78854776')
+ }
+ for(const lado of [0,1]){
+  const ladoX=lado?W:0;
+  for(let j=0;j<(ancho?7:2);j++){
+   const x=ladoX+(lado?-1:1)*(j*24-13)*S,y=H*(.34+(.035*r()));
+   arbol(g,'robleAdulto',x,y,S*(51+42*r()),lado===1,tinta)
+  }
+ }
+ // Las verduras y la cerca nunca son objetivos. La dalia y el arbusto se colocan con los objetos.
+ const h=Math.min(S*50,rect.w*.108);
+ for(const [u,v] of [[46,14],[48,21]]){
+  if(recursos.imagen('huertaPoblado'))arte(g,'huertaPoblado',X(u),Y(v),h);
+  else for(const dx of [-19,0,19])arte(g,'roseta',X(u)+S*dx,Y(v),S*19)
+ }
+ if(recursos.imagen('cercaPoblado')){
+  for(const [u,v,alto] of [[11,62,40],[94,37,33]])arte(g,'cercaPoblado',X(u),Y(v),S*alto)
+ }else{
+  for(const u of [3,11,19])linea(g,X(u),Y(62),X(u),Y(62)-30*S,'#845a41',5*S);
+  for(const y of [8,22])linea(g,X(3),Y(62)-S*y,X(19),Y(62)-S*y,'#ae764b',4*S)
+ }
+ for(let i=0;i<64;i++){
+  const x=r()*W,y=H*(.34+.66*r());
+  if(x>W*.08&&x<W*.92&&r()<.83)continue;
+  if(Math.abs(x-senda((y/H-.31)/.69,0)[0])<v*.17)continue;
+  arte(g,i%3?'grass1':'grass2',x,y,S*(7+11*r()),i%2===0)
+ }
+}
+function frentePoblado(g){
+ const r=semillaAzar(64);
+ for(const derecha of [false,true]){
+  for(let i=0;i<9;i++){
+   const u=i/8,x=(derecha?1-u*.265:u*.265)*W,y=H*(1.015-.116*(1-u)**2);
+   const alto=(1.13-.83*u)*S*(38+25*r());
+   arte(g,i%3?'fern1':'fern2',x,y,alto,derecha);
+   if(i%3===0)arte(g,'shrub1',x,y+S*19,alto*.84,derecha)
+  }
+ }
+}
 const capasProvisionales={
+ huertosPoblado,frentePoblado,
+ solPoblado(g,e){g.save();g.translate(-W*.132,-H*.024);capasProvisionales.astro(g,e);g.restore()},
  bahiasParamo,pajonalParamo,frenteParamo,
  solParamo(g,e){
   g.save();g.translate(-.45*W,-.059*H);g.globalAlpha=.925;capasProvisionales.astro(g,e);g.restore()
@@ -1039,6 +1109,20 @@ function objetoVisible(o){
 }
 function lienzoObjeto(o){
  let [id,k,u,v,tam]=o,x=X(u),y=Y(v),h=S*tam;
+ if(idEscena()==='poblado'){
+  const p=dibujosPoblado[id],imagen=p&&recursos.imagen(p[0])?p[0]:null;
+  if(imagen||id==='casa'||id==='roble'||id==='casa2'){
+   // Las dos fachadas y el roble dejan libres las tres áreas de toque.
+   const r=imagen?recursos.proporcion(imagen):recursos.proporcion(k)??(id==='roble'?1:1.46);
+   const [ax,ay]=recursos.entrada(imagen||k)?.ancla||[.5,1];
+   h=S*(imagen?p[1]:tam);
+   if(id==='casa2'||id==='casa')h=Math.min(h,rect.w*.349/r,H*(ancho?.225:.188));
+   if(id==='roble')h=Math.min(h,rect.w*.21/r,rect.h*.54);
+   if(id==='jardin')h=Math.min(h,rect.h*.319,rect.w*.16/r);
+   const w=h*r;
+   return {id,k,x,y,cx:x+(.5-ax)*w,cy:y+(.5-ay)*h,w,h,imagen,base:o}
+  }
+ }
  if(idEscena()==='paramo'){
   const p=plantasParamo[id];
   if(p&&recursos.imagen(p[0])){
@@ -1137,7 +1221,13 @@ function pintarObjeto(o,t){
    // El bocado recorta solo las puntas de las cañas centrales. El pie de la planta no se desplaza.
    ctx.beginPath();ctx.rect(x-w,y-h*1.1,2*w,h*1.35);ctx.moveTo(x+w*.23,y-h*.96);ctx.arc(x+w*.06,y-h*.96,w*.17,0,TAU);ctx.clip('evenodd')
   }
-  arte(ctx,o.imagen||k,x,y,h,k==='coati'||k==='danto',o.imagen?0:rot);ctx.globalAlpha=1;
+  if(o.imagen==='visitanteCamara')arte(ctx,o.imagen,x,y,h,false,0,'reposo');
+  else arte(ctx,o.imagen||k,x,y,h,k==='coati'||k==='danto',o.imagen?0:rot);
+  if(idEscena()==='poblado'&&id==='casa'&&recursos.imagen('casaPoblado')&&recursos.imagen('mascotasPoblado')){
+   // La ventana se coloca con relación a la fachada, también al girar.
+   arte(ctx,'mascotasPoblado',x-w*.253,y-h*.262,w*.227/recursos.proporcion('mascotasPoblado'))
+  }
+  ctx.globalAlpha=1;
  }
  if(k==='cabin'){
   sombra(ctx,x-w*.38,y+h*.07,h*.12,.5);

@@ -271,9 +271,9 @@ button.guia:hover,button.guia:active{transform:none;filter:none}
 .barro .opciones.vistas canvas{width:92px;height:66px}
 .barro .pista{margin:0!important}
 /* Vigilantes del páramo (capítulo 5): la lámina del amanecer y las opciones dibujadas, de 44 píxeles como mínimo. */
-.vigia .lamina,.conducir .lamina{display:flex;justify-content:center;background:#fde7c3}
-.vigia .animal span,.conducir .animal span{font-size:.88rem}
-.vigia .adulto,.conducir .adulto{background:#fff0bf;border-radius:14px;padding:.45rem .7rem;font-size:.98rem}
+.vigia .lamina,.conducir .lamina,.comunidad .lamina{display:flex;justify-content:center;background:#fde7c3}
+.vigia .animal span,.conducir .animal span,.comunidad .animal span{font-size:.88rem}
+.vigia .adulto,.conducir .adulto,.comunidad .adulto{background:#fff0bf;border-radius:14px;padding:.45rem .7rem;font-size:.98rem}
 /* ¡Ahora conducís vos! (capítulo 6): en Peques, después de un error, la opción útil queda resaltada. */
 .conducir button.animal.util{outline:4px solid #2f8f5b;outline-offset:-4px}
 .lista.insignias{display:flex;gap:.6rem;flex-wrap:wrap;margin:.4rem 0 .9rem}

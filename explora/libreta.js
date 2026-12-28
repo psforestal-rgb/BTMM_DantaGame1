@@ -10,9 +10,9 @@
    En Vida libre el avance vive aparte (datos[claveLibre]), no da premios ni toca la partida, y al cerrar se devuelven
    la posición, la orientación y la cámara de la danta y se sueltan los controles.
    cfg: datos (guarda, invitacion, reintento, cierre, momentos, insignia), titulo, tipo (clase del panel), claveLibre,
-   clavesVista(m), pintarOpcion(g, w, h, id), pintarLamina(g, w, h, m, pista), pintarResumen(g, w, h, id), resumen
-   (texto por id de momento), pintarInsignia(cv, id, D), alTerminar(), resaltarEnPeques y animarAcierto(cv, m, dibujar),
-   opcional, que solo se usa sin Reducir el movimiento. */
+   clavesVista(m), pintarOpcion(g, w, h, id), pintarLamina(g, w, h, m, pista), pintarResumen(g, w, h, id, momento, m), resumen
+   (texto por id de momento), pintarInsignia(cv, id, D), alTerminar(), resaltarEnPeques, alElegir(m, momento, id, bien)
+   y animarAcierto(m, segundos), opcionales; la animación solo se usa sin Reducir el movimiento y devuelve null al terminar. */
 // Un lienzo nítido en píxeles CSS para las láminas de los paneles.
 function lienzoLibreta(cv,w,h){
  const r=Math.min(devicePixelRatio||1,2);
@@ -43,7 +43,7 @@ function momentosLibreta(cfg){
   const n=datos.peques?2:3,opciones=otras.slice(0,n-1);
   const lugares=[...Array(n).keys()].filter(i=>i!==m.ultima),lugar=lugares[Math.floor(azar()*lugares.length)%lugares.length];
   opciones.splice(lugar,0,mo.opciones[0][0]);
-  Object.assign(m,{opciones,intentos:0,ultima:lugar,resuelto:false});errores=new Set()
+  Object.assign(m,{opciones,intentos:0,ultima:lugar,resuelto:false,eleccion:null});errores=new Set()
  }
  function pedir(lista){
   lista=[...new Set(lista)];
@@ -77,8 +77,11 @@ function momentosLibreta(cfg){
  function elegir(id){
   const m=micro();
   if(!m||m.fase!=='momentos'||!abierto(m)||!m.opciones.includes(id))return '';
-  const mo=momento(m);
-  if(id===correcta(m)){
+  const mo=momento(m),bien=id===correcta(m);
+  // La última elección queda en el avance: la lámina muestra lo que cambia al elegir y cfg.alElegir puede anotar la
+  // conducta que se observó (en El poblado, el trato de cada persona).
+  m.eleccion=id;cfg.alElegir?.(m,mo,id,bien);
+  if(bien){
    m.resuelto=true;resultado='bien';
    // La insignia es del capítulo: una sola vez, aunque se juegue otra vez. En Vida libre no hay premios.
    if(!enLibre()&&m.paso===N-1&&!datos.insignias.includes(V.insignia))datos.insignias.push(V.insignia);
@@ -94,7 +97,7 @@ function momentosLibreta(cfg){
   const m=micro();
   if(!m||m.paso>=N||!m.resuelto)return false;
   parar();
-  m.paso++;m.resuelto=false;m.opciones=[];m.intentos=0;
+  m.paso++;m.resuelto=false;m.opciones=[];m.intentos=0;m.eleccion=null;
   if(m.paso<N)nuevaRonda(m);
   guardar();pedir(cfg.clavesVista(m));api.mostrar();
   if(datos.voz){const mo=momento(m);voz(mo?textoMomento(m,mo):V.cierre)}
@@ -215,7 +218,7 @@ function momentosLibreta(cfg){
    nodo('span','',cfg.resumen[mo.id],d)
   }
   botonSeguir(l?'Volver a caminar':'Seguir',seguir,fin);
-  vista={dibujar(){for(const [id,c] of dibujos)cfg.pintarResumen(lienzoLibreta(c,92,66),92,66,id)}};
+  vista={dibujar(){V.momentos.forEach((mo,i)=>{const [id,c]=dibujos[i];cfg.pintarResumen(lienzoLibreta(c,92,66),92,66,id,mo,micro())})}};
   vista.dibujar()
  }
  const api={

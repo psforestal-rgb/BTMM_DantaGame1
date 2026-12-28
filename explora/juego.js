@@ -5,7 +5,7 @@ const KEY='huellas.explora.2',KEY_ANTERIOR='huellas.explora.1';
 const RUTAS_ANTERIORES=['despertar','robledal','turbera','carretera','jardinera','paramo','senderos'];
 // Capítulos cuyos objetivos cambiaron: una partida que venía en curso empieza ese capítulo desde el inicio.
 const OBJETIVOS_NUEVOS=new Set(['carretera','senderos']);
-const nuevosDatos=()=>({peques:true,mando:'derecha',sonido:true,voz:false,reducir:!!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches,encuentro:false,ciclo:true,acc:'none',album:[],hechas:[],recuerdo:[],sellos:[],insignias:[],jardinLibre:[],barroLibre:null,vigiaLibre:null,conducirLibre:null,partida:null,paseo:null,libres:0,puntos:0,migrada:false});
+const nuevosDatos=()=>({peques:true,mando:'derecha',sonido:true,voz:false,reducir:!!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches,encuentro:false,ciclo:true,acc:'none',album:[],hechas:[],recuerdo:[],sellos:[],insignias:[],jardinLibre:[],barroLibre:null,vigiaLibre:null,conducirLibre:null,comunidadLibre:null,partida:null,paseo:null,libres:0,puntos:0,migrada:false});
 let sinGuardar=false;
 const datos=nuevosDatos();
 // Una ruta jugable en Aventura o como extra (no la de Vida libre).
@@ -33,6 +33,8 @@ function leer(){
   datos.vigiaLibre=microVigia(raw.vigiaLibre);
   // ¡Ahora conducís vos! en Vida libre, con su propio avance.
   datos.conducirLibre=microMomentos(conducirCarretera,raw.conducirLibre);
+  // Una comunidad amiga de las dantas en Vida libre, con su trato y sus despedidas aparte.
+  datos.comunidadLibre=microComunidad(raw.comunidadLibre);
   const p=raw.partida,ruta=p?id(p.ruta):null,i=rutaDePartida(ruta);
   if(i>=0&&Number.isInteger(p.paso)&&p.paso>=0&&p.paso<=3&&Number.isFinite(p.x)&&Number.isFinite(p.y)){
    if(anterior&&OBJETIVOS_NUEVOS.has(ruta))datos.partida={ruta,paso:0,dir:1,x:rutas[i].inicio[0],y:rutas[i].inicio[1]};
@@ -45,6 +47,7 @@ function leer(){
     else if(tipo==='barro'){const b=microBarro(m);if(b)datos.partida.micro=b}
     else if(tipo==='vigilantes'){const v=microVigia(m);if(v)datos.partida.micro=v}
     else if(tipo==='conducir'){const v=microMomentos(conducirCarretera,m);if(v)datos.partida.micro=v}
+    else if(tipo==='comunidad'){const v=microComunidad(m);if(v)datos.partida.micro=v}
    }
    if(rasgo('carretera',i))datos.partida.y=Math.max(62,datos.partida.y)
   }
@@ -70,16 +73,28 @@ function microBarro(m){
 /* Avance de una actividad de la libreta por momentos (Vigilantes del páramo, ¡Ahora conducís vos!) con datos
    reconocibles, o null. paso es el momento (0 a N; N es el final), resuelto dice si el momento ya se acertó, opciones son
    las de ese momento (con la correcta) y ultima, el lugar de la correcta en el momento anterior. */
-function microMomentos(V,m){
+function microMomentos(V,m,extra){
  const N=V.momentos.length;
  if(!m||typeof m!=='object'||!['momentos','hecho'].includes(m.fase)||!Number.isSafeInteger(m.paso))return null;
  const paso=clamp(m.paso,0,N),mo=V.momentos[paso],ids=mo?mo.opciones.map(o=>o[0]):[];
  const opciones=Array.isArray(m.opciones)?[...new Set(m.opciones.filter(k=>ids.includes(k)))]:[];
  const valida=!!mo&&opciones.length>=2&&opciones.length<=3&&opciones.includes(ids[0]);
- return {fase:m.fase,paso,resuelto:valida&&m.resuelto===true,opciones:valida?opciones:[],
-  intentos:Number.isSafeInteger(m.intentos)?clamp(m.intentos,0,99):0,ultima:Number.isSafeInteger(m.ultima)?clamp(m.ultima,-1,2):-1}
+ const r={fase:m.fase,paso,resuelto:valida&&m.resuelto===true,opciones:valida?opciones:[],
+  intentos:Number.isSafeInteger(m.intentos)?clamp(m.intentos,0,99):0,ultima:Number.isSafeInteger(m.ultima)?clamp(m.ultima,-1,2):-1};
+ // La última elección del momento abierto, si es una de sus opciones.
+ if(valida&&opciones.includes(m.eleccion))r.eleccion=m.eleccion;
+ return extra?{...r,...extra(m)}:r
 }
 const microVigia=m=>microMomentos(vigilantesParamo,m);
+// En El poblado también se guardan la última conducta de cada persona (trato) y qué despedidas ya se animaron.
+function microComunidad(m){
+ const conductas=new Set(comunidadPoblado.momentos.flatMap(mo=>Object.values(mo.conductas))),quienes=comunidadPoblado.personas;
+ return microMomentos(comunidadPoblado,m,m=>{
+  const trato={},despedidas={};
+  for(const q of quienes){if(conductas.has(m.trato?.[q]))trato[q]=m.trato[q];if(m.despedidas?.[q]===true)despedidas[q]=true}
+  return {trato,despedidas}
+ })
+}
 // Claves conocidas de las epífitas, sin repetir y en el orden en que se vieron.
 function plantasValidas(lista){
  const ids=bosqueEscondido.plantas.map(p=>p[0]);
@@ -191,6 +206,7 @@ function iniciar(n=0,modoLibre=false,continuar=false){
  reajustar();reiniciarSector();actualizarMeta(true);guardar();canvas.focus({preventScroll:true});
  if(estado.paso===3&&!libre){cierre();return}
  if(libre&&rutas[n].id==='paramo')aviso(datos.mando==='tocar'?'Tocá lo que querás explorar. Tocá una bahía para jugar con Visera.':'Mové la palanca para explorar. En la pausa está Vigilantes del páramo.',5.8);
+ else if(libre&&rutas[n].id==='poblado')aviso('Recorré el poblado por el sendero. En el roble y en la pausa está la libreta de Gorro.',5.8);
  else if(libre&&rutas[n].id==='carretera')aviso('Explorá del lado del bosque. En el roble grande y en la pausa está ¡Ahora conducís vos!',5.8);
  else if(libre)aviso(datos.mando==='tocar'?'Tocá lo que querás explorar. Cambiá de lugar desde la pausa.':'Mové la palanca para explorar. Podés cambiar de lugar en la pausa.',5.8);
  else if(esTutorial())aviso(datos.mando==='tocar'?'Tocá el paisaje para caminar.':'Mové la palanca para caminar.',5.2);
@@ -204,14 +220,17 @@ function cierre(){
  if(fase().microjuego==='vigilantes'&&estado.micro?.fase!=='hecho'){vigilantes.abrir();return}
  // En La carretera la decisión de la velocidad va dentro de la actividad: al terminarla se cierra el capítulo.
  if(fase().microjuego==='conducir'){if(estado.micro?.fase!=='hecho')conducir.abrir();else completar();return}
+ // En El poblado la última situación es la pregunta final: al terminar la actividad se cierra la aventura.
+ if(fase().microjuego==='comunidad'){if(estado.micro?.fase!=='hecho')comunidad.abrir();else completar();return}
  pregunta()
 }
 // El barro limpio de la turbera: en Vida libre abre Detectives del barro; en Aventura espera a los tres hallazgos.
 const esBarro=o=>!!o&&o.k==='barro'&&rutas[estado.ruta].id==='turbera';
 // En Vida libre el roble veterano del parque abre El jardín del roble. El capítulo 2 conserva sus límites.
 const esVeterano=o=>libre&&!!o&&o.k==='robleVeterano'&&rutas[estado.ruta].id==='parque';
-// En Vida libre el roble del refugio, al sur del asfalto, abre ¡Ahora conducís vos! sin acercar a la danta a la vía.
-const esRefugio=o=>libre&&!!o&&o.id==='espera'&&rutas[estado.ruta].id==='carretera';
+// En Vida libre la libreta de un lugar se abre desde su árbol: el roble del refugio de La carretera, al sur del asfalto,
+// abre ¡Ahora conducís vos!, y el roble de la salida de El poblado, Una comunidad amiga de las dantas.
+const libretaDe=o=>libre&&!!o?({carretera:{espera:conducir},poblado:{roble:comunidad}}[rutas[estado.ruta].id]?.[o.id]||null):null;
 function casa(){
  guardar();cerrar();juega=false;libre=false;restablecer();
  $('inicio').hidden=false;$('hud').hidden=true;menuInicio();escenario();pintar()
@@ -251,16 +270,24 @@ function observar(){
 function inspeccion(o){
  enfocar=false;$('observar').classList.remove('activo');aviso();
  if(esVeterano(o)){dejarControl();bosque.abrir('libre');return}
- if(esRefugio(o)){dejarControl();conducir.abrir('libre');return}
+ if(libretaDe(o)){dejarControl();libretaDe(o).abrir('libre');return}
  if(esBarro(o)){barroTocado();return}
  if(!o){aviso('Probá con las hojas, las flores o un animal.');return}
  if(o.base[5]&&['ave','avecita','pizote','animal','par'].includes(o.id))ganar(o.base[5]);
  cercaDe(o)
 }
+// En El poblado las personas, la casa y la soda se miran desde el sendero: tocarlas no lleva a la danta hasta ellas.
+function sinAcercarse(o){
+ if(idEscena()!=='poblado')return '';
+ return {vecina:'La vecina trabaja en su huerta. La danta le da espacio y sigue por el sendero.',
+  turista:'La visita mira desde la soda. La danta sigue por el sendero.',
+  casa:'El perro y el gato están en casa. La danta pasa por fuera.',casa2:'La soda es de la gente. La danta sigue por el sendero.'}[o.id]||''
+}
 function ir(px,py,tocar){
  if(!juega||panel.open||espera>0)return;
  let o=tocar?encontrar(px,py):null;
  if(!o&&idEscena()==='paramo'&&py<rect.y){dejarControl();if(tocar)bahiaTocada(px,py);return}
+ if(o&&sinAcercarse(o)){dejarControl();enfocar=false;$('observar').classList.remove('activo');aviso(sinAcercarse(o),3.8);return}
  if(enfocar){inspeccion(o);return}
  if(o&&['pizote','animal','ave','avecita','par'].includes(o.id)){
   dejarControl();
@@ -294,9 +321,10 @@ function llegada(o){
   if(p[0]===id)acertar(o);
   bosque.abrir('libre');return
  }
- if(esRefugio(o)){
+ if(libretaDe(o)){
+  const act=libretaDe(o);
   if(p[0]===id)acertar(o);
-  conducir.abrir('libre');return
+  act.abrir('libre');return
  }
  if(esBarro(o)){barroTocado();return}
  if(p[0]!==id){
@@ -441,7 +469,7 @@ canvas.addEventListener('pointerup',e=>{
  if(!tap)return;
  const o=encontrar(e.clientX,e.clientY);
  if(!o)return;
- if(['pizote','animal','ave','avecita','par'].includes(o.id)){
+ if(['pizote','animal','ave','avecita','par'].includes(o.id)||sinAcercarse(o)){
   ir(e.clientX,e.clientY,true)
  }else if(cerca(o))llegada(o);
  else aviso('Acercate con la palanca o usá los binoculares.',2.8)
@@ -466,7 +494,7 @@ window.addEventListener('keyup',e=>teclas.delete(e.key.length===1?e.key.toLowerC
 window.addEventListener('blur',()=>{dejarControl();if(juega)guardar()});
 window.addEventListener('pagehide',()=>{dejarControl();guardar()});
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&juega){guardar();if(!panel.open)pausar()}});
-window.addEventListener('resize',()=>{dejarControl();reajustar();bosque.reajustar();barro.reajustar();vigilantes.reajustar();conducir.reajustar()});
+window.addEventListener('resize',()=>{dejarControl();reajustar();bosque.reajustar();barro.reajustar();vigilantes.reajustar();conducir.reajustar();comunidad.reajustar()});
 let anterior=0,autoT=0;
 function cuadro(ms){
  const dt=Math.min(.35,(ms-anterior)/1000);

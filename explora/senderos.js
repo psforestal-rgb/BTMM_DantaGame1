@@ -119,16 +119,19 @@ const rutas=[
  ['canas','Buscá las hojas de bambú','Encontrá hojas estrechas en cañas con nudos','Buscá hojas finas agrupadas al final de tallos delgados, en tu lado del bosque.','Un bocado de chusquea. Las hojas no llevan semillas.'],
  ['fruta','Buscá el arbusto con frutos','Distinguí el arbusto de altura lejos de la carretera','Entre hojas pequeñas hay frutos redondos.','Lejos del asfalto también hay mucho que explorar.']],
  final:['camino','Ahora conducís','Ves una danta cerca de la orilla. ¿Qué hacés al volante?','Bajo la velocidad y presto atención.','Acelero para pasar pronto.','Al ir más rápido tenés menos tiempo para reaccionar.','La danta se quedó en el bosque y pasaste despacio.']},
- // Capítulo 7 provisional: el poblado, junto a la Interamericana. Microjuego pendiente: Una comunidad amiga de las dantas,
- // con la despedida según el trato recibido (corazón de bellota o indiferencia).
- {id:'poblado',aventura:7,provisional:true,rasgos:[],nombre:'El poblado',arte:'casaPoblado',luz:'ocaso',inicio:[48,88],objetos:[
- ['casa','casaPoblado',70,14,96],['casa2','casaPoblado',27,10,80],['vecina','tour_wave',52,30,70],['turista','tour_cam',12,40,70],
- ['jardin','dalia',84,56,98,'dalia'],['cerco','bayas',22,74,64,'frutos'],['roble','oak1',90,92,150]],
+ // Capítulo 7: el poblado al ocaso. La danta llega al borde del poblado por un sendero peatonal: la casa a la derecha,
+ // la soda a la izquierda, la huerta y un cerco corto; el perro y el gato miran desde la casa. La vecina y la visita se
+ // quedan en su lugar y ningún objetivo pide tocarlas, entrar a una casa ni acercarse a las mascotas. Sin cruces de la
+ // Ruta 2. Microjuego: Una comunidad amiga de las dantas (explora/comunidad.js). Su última situación es la pregunta de
+ // final, que ya no se repite: al terminarla se cierra el capítulo; final sigue dando la lámina y el cierre.
+ {id:'poblado',aventura:7,rasgos:[],microjuego:'comunidad',nombre:'El poblado',arte:'casaPoblado',luz:'ocaso',inicio:[48,88],objetos:[
+ ['casa','casaPoblado',78,18,91],['casa2','casaPoblado',20,15,80],['vecina','tour_wave',55,31,70],['turista','tour_cam',17,34,70],
+ ['jardin','dalia',68,54,88,'dalia'],['cerco','bayas',23,72,64,'frutos'],['roble','oak1',86,93,150]],
  pasos:[
  ['jardin','Buscá la dalia del jardín','Encontrá la dalia que crece junto a la casa','Las dalias también crecen en los jardines. Buscá flores lilas en un tallo alto.','¡Una dalia imperial en el jardín!'],
  ['cerco','Buscá el arbusto del cerco','Encontrá el arbusto con frutos junto al cerco','Entre hojas pequeñas hay frutos redondos.','Los frutos se quedan en su planta.'],
  ['roble','Volvé al bosque por el roble','Despedite del poblado junto al roble grande','Buscá el tronco grueso en la orilla del poblado.','La danta se despidió y volvió al bosque.']],
- final:['turistas','Una comunidad amiga','Una danta pasa cerca de las casas. ¿Qué hacemos?','Le damos espacio y la dejamos seguir.','La seguimos para verla de cerca.','Si la seguís, la asustás y puede cruzar la carretera.','Le dieron espacio. La danta se despidió tranquila.']},
+ final:['turistas','Una comunidad amiga','Una danta pasa cerca de las casas. ¿Qué hacemos?','Le damos espacio y la dejamos seguir.','La seguimos para verla de cerca.','Si la seguís, la asustás.','¡La danta volvió al bosque! En el poblado le dejaron el camino libre.']},
  // Ruta extra fuera de los siete capítulos: se conserva para quienes la empezaron o la terminaron.
  {id:'jardinera',rasgos:['germinar'],nombre:'Jardinera del bosque',arte:'brote',luz:'ocaso',inicio:[47,87],objetos:[
  ['fruta','bayas',79,71,96,'frutos'],['viaje','semilla',21,57,70,'semilla'],['retoño','brote',59,19,74,'semilla'],
@@ -297,8 +300,50 @@ const conducirCarretera={
  fuentes:['sinac2017','crsAtropellos','crsAlimentacion'],
  insignia:'protectorCaminos'
 };
+/* Una comunidad amiga de las dantas, microjuego del capítulo 7. Gorro, la guardaparque de las semillas, presenta desde
+   la libreta tres situaciones del mismo poblado; la estructura es la de vigilantesParamo. Cada situación es un encuentro
+   con una persona (persona) y cada opción es una conducta observable (conductas): dar espacio, esperar o tomar la foto
+   desde lejos (amables), o atraerla con comida, seguirla o cerrarle el paso. La despedida de la danta depende de la
+   última conducta de cada persona, viva en el poblado o esté de visita, y cambia si la persona cambia: con una conducta
+   amable la danta la mira y le manda desde lejos un solo beso, un corazón de bellota que sale de la trompa y se
+   desvanece; con las demás vuelve la mirada al bosque, mueve una oreja y sigue. Nunca se premia la cercanía.
+   Fuentes: fuentesPoblado. */
+const fuentesPoblado={
+ convivamos:['Universidad Nacional, MINAE y Humane World for Animals. Convivamos con los animales silvestres: libro de actividades Silvestres urbanos, nuestros vecinos. Actividad «Mis mascotas están dentro de casa»: mantener a las mascotas y su alimento dentro de la casa.','https://costaricasilvestre.go.cr/wp-content/uploads/2025/10/vecinos-silvestres-2025_compressed.pdf#page=23','leída'],
+ crsAlimentacion:fuentesCarretera.crsAlimentacion,
+ stopSelfies:['Gobierno de Costa Rica · Costa Rica Silvestre. Campaña nacional #StopAnimalSelfies, sobre los impactos negativos de los selfies con animales silvestres.','https://costaricasilvestre.go.cr/campanas/stopanimalselfies/','parcial: se leyó la página de la campaña; su guía de código ético, sin abrir']
+};
+const comunidadPoblado={
+ guarda:'semilla',
+ invitacion:'¡Hola! Soy Gorro. Veamos cómo este poblado le deja el camino libre a la danta.',
+ reintento:'Mirá qué cambió en el dibujo y probá otra vez.',
+ cierre:'¡La comunidad le dejó el camino libre! La danta volvió al bosque.',
+ momentos:[
+  {id:'casa',persona:'vecina',pregunta:'¿Dónde se quedan el perro y el gato?',
+   opciones:[['adentro','Dentro de casa, con su comida'],['huerto','En el huerto'],['bosque','En la orilla del bosque']],
+   conductas:{adentro:'espacio',huerto:'cierra',bosque:'sigue'},
+   pista:'Buscá una ventana con techo.',
+   bien:'¡Eso es! El perro y el gato miran desde la ventana. La danta pasa tranquila por fuera.',
+   adulto:'Para la persona adulta: las mascotas y su alimento se quedan dentro de casa; así la fauna no come esa comida y se evitan peleas y enfermedades, como explica Convivamos con los animales silvestres.'},
+  {id:'soda',persona:'visita',pregunta:'¿Qué hacemos con la merienda?',
+   opciones:[['mochila','La guardamos en la mochila'],['ofrecer','Le ofrecemos pan'],['suelo','Dejamos el pan en el suelo']],
+   conductas:{mochila:'espacio',ofrecer:'comida',suelo:'comida'},
+   pista:'La danta encuentra su alimento en el bosque.',
+   bien:'¡Así es! La merienda queda en la mochila y la danta sigue hacia el bosque.',
+   adulto:'Para la persona adulta: dar comida a la fauna silvestre altera su comportamiento natural y la comida de las personas no tiene lo que necesita, según la ficha de alimentación de Costa Rica Silvestre.'},
+  {id:'foto',persona:'visita',pregunta:'La danta va hacia el bosque. ¿Desde dónde la vemos?',
+   opciones:[['lejos','Desde lejos, con el camino libre'],['seguir','La seguimos'],['delante','Nos ponemos delante']],
+   conductas:{lejos:'foto',seguir:'sigue',delante:'cierra'},
+   pista:'Fijate por dónde puede seguir.',
+   bien:'¡Muy bien! Desde lejos, con el acercamiento de la cámara y sin flash. La danta se despide con un beso.'}
+ ],
+ amables:['espacio','espera','foto'],
+ personas:['vecina','visita'],
+ fuentes:['convivamos','crsAlimentacion','stopSelfies'],
+ insignia:'amigoDantas'
+};
 // Insignias que se pueden ganar. Cada una se otorga una sola vez.
-const insignias={guardianRobles:'Guardián de los robles',detectiveFauna:'Detective de fauna',vigilanteParamo:'Vigilante del páramo',protectorCaminos:'Protector de los caminos'};
+const insignias={guardianRobles:'Guardián de los robles',detectiveFauna:'Detective de fauna',vigilanteParamo:'Vigilante del páramo',protectorCaminos:'Protector de los caminos',amigoDantas:'Amigo de las dantas'};
 const ensayos=[
  ['dalia','dah1.png','puy2.jpg','¿Dónde están las dalias?','Buscá flores lilas agrupadas al final de tallos altos.'],
  ['puya','puy1.jpg','blue2.jpg','¿Cuál planta forma una roseta?','En la puya las hojas largas parten de la base.'],

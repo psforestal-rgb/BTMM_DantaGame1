@@ -84,6 +84,16 @@ function planoCarretera(id,z,tipo,provisional,ajustes={}){
  return {id,z,tipo,provisional,anticipar:false,...ajustes,...(r?{src:k}:{}),
   ...(r?.lineaHorizonte!=null?{lineaHorizonte:r.lineaHorizonte}:{}),...(r?.foco?{foco:[...r.foco]}:{})}
 }
+// El poblado toma el perfil de la cordillera de La carretera. Cada plano conserva el foco y la fila del WebP.
+function planoPoblado(id,clave,z,tipo,provisional,ajustes={}){
+ const r=Object.hasOwn(recursosArte,clave)?recursosArte[clave]:null;
+ return {id,z,tipo,provisional,anticipar:false,...ajustes,...(r?{src:clave}:{}),
+  ...(r?.lineaHorizonte!=null?{lineaHorizonte:r.lineaHorizonte}:{}),...(r?.foco?{foco:[...r.foco]}:{})}
+}
+const dibujosPoblado={
+ casa2:['sodaPoblado',103],vecina:['vecinaPoblado',77],turista:['visitanteCamara',70],
+ jardin:['daliaPoblado',91],cerco:['frutosCarretera',66],roble:['robleAdulto',154]
+};
 // Capas provisionales de un capítulo. Las opciones reproducen la escena publicada sin cambiar un píxel.
 // camino:false deja la escena sin sendero (la carretera no lleva ningún camino hacia el asfalto).
 function escenaProvisional({arboleda='robles',marco='helechos',marcoAncho=true,camino={},extra=[],niebla=null}={}){
@@ -186,9 +196,23 @@ const escenas={
    {id:'niebla',z:200,tipo:'banda',provisional:'niebla',dinamica:true,opacidad:.18,opacidadFinal:.065},
    {id:'motas',z:210,tipo:'pantalla',provisional:'motas',dinamica:true},
    {id:'primerPlano',z:220,tipo:'pantalla',provisional:'frenteParamo'}]},
- // Capítulo 7 provisional: el poblado.
- poblado:{horizonte:.245,semilla:104,paleta:['#b3b0da','#ffe0b0','#c9d983','#86b878','#5f8a6c','#3f725c'],
-  capas:escenaProvisional({camino:{fase:6}})},
+ // El poblado al ocaso. El camino termina en el robledal. La libreta pide sus propios objetos al abrirse.
+ poblado:{horizonte:.245,semilla:104,paleta:['#8dbdcf','#fcd7ad','#c9d983','#86b878','#5f8a6c','#3f725c'],
+  colores:{sombra:'#143e32',bosque:'#347b7a',bruma:'#ffdeb8',acento:'#eaa449',lejos:'#748da2'},
+  anticipar:false,piezas:['casaPoblado','senderoTierra','huertaPoblado','cercaPoblado','mascotasPoblado',
+   ...Object.values(dibujosPoblado).map(p=>p[0])],
+  bajoDemanda:['corazonBellota','insigniaAmigoDantas','iconoFoto','comidaVisitante','mochilaCarretera'],
+  capas:[
+   planoPoblado('cielo','cieloPoblado',0,'cielo','cielo',{altoCielo:.285}),
+   {id:'astro',z:10,tipo:'pantalla',provisional:'solPoblado'},
+   planoPoblado('lejania','lejaniaCarretera',30,'banda','lejania',{alto:.107,continua:true,altoMinS:42,dy:0}),
+   planoPoblado('cerros','cerrosCarretera',40,'banda','cerros',{alto:.105,continua:true,escalaAncha:1.21,altoMinS:49,dy:.022,extender:true}),
+   planoPoblado('suelo','pastoParque',48,'textura','pisoTurbera',{franja:[.278,1],degradado:['#b5aa52','#d1c37b','#98b668','#206053'],opacidad:.41}),
+   planoPoblado('arboleda','arboledaPoblado',50,'banda','arboleda',{alto:.096,continua:true,escalaAncha:1.4,altoMinS:44,dy:.063,especie:'robles'}),
+   {id:'bruma',z:55,tipo:'pantalla',provisional:'bruma'},
+   {id:'huertos',z:80,tipo:'zona',provisional:'huertosPoblado'},
+   {id:'motas',z:210,tipo:'pantalla',provisional:'motas',dinamica:true},
+   {id:'primerPlano',z:220,tipo:'pantalla',provisional:'frentePoblado'}]},
  /* El parque: claro del puesto, senderos y robledal en un solo terreno (Vida libre y capítulo 2).
     Mide cinco pantallas de ancho y tres zonas de juego de alto. Las capas lejanas se desplazan menos que el suelo
     (profundidad 0,3 y 0,6; ver docs/contrato-arte.md, sección 13). Todas las coordenadas del terreno están en
