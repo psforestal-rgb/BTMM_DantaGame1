@@ -20,6 +20,16 @@ function mundo(W,H,datos={},{registro}={}){
  const ctx=vm.createContext({document:{getElementById:id=>nodemap[id]??=el(id),createElement:el,addEventListener(){}},
   window:{addEventListener(k,v){listeners[k]=v},matchMedia:()=>({matches:false})},localStorage:{getItem:key=>datos[key],setItem:(k,v)=>{datos[k]=v}},
   performance:{now:()=>0},Image:class{},devicePixelRatio:1,console,assert});
+ // Temporizadores simulados: avanzan solo con reloj.avanzar(ms), así una prueba controla cada silencio entre cantos.
+ const reloj={ahora:0,n:0,tareas:new Map(),avanzar(ms){
+  const fin=this.ahora+ms;
+  for(;;){
+   let prox=null;for(const [id,t] of this.tareas)if(t.t<=fin&&(!prox||t.t<prox[1].t))prox=[id,t];
+   if(!prox)break;this.tareas.delete(prox[0]);this.ahora=prox[1].t;prox[1].fn()
+  }
+  this.ahora=fin
+ }};
+ Object.assign(ctx,{reloj,oyentes:listeners,setTimeout:(fn,ms)=>{const id=++reloj.n;reloj.tareas.set(id,{fn,t:reloj.ahora+(ms||0)});return id},clearTimeout:id=>{reloj.tareas.delete(id)}});
  const run=s=>vm.runInContext(s,ctx);
  // Mismo orden de carga que la página.
  for(const n of guiones) {
@@ -44,8 +54,15 @@ function mundo(W,H,datos={},{registro}={}){
   let vistasConducir=0;conducir.mostrar=()=>{vistasConducir++;panel.open=true};
   // Y con Una comunidad amiga de las dantas (capítulo 7).
   let vistasComunidad=0;comunidad.mostrar=()=>{vistasComunidad++;panel.open=true};
+  // Y con El concierto del amanecer (capítulo 1).
+  let vistasConcierto=0;concierto.mostrar=()=>{vistasConcierto++;panel.open=true};
   // Resuelve el microjuego del capítulo actual sin errores (o con los que ya se hayan hecho).
   function resolverMicro(){
+   if(fase().microjuego==='concierto'){
+    if(concierto.micro().fase==='practica')concierto.comenzar();
+    for(let i=0;i<6&&!concierto.completo();i++){const m=concierto.micro();if(!m.resuelto){const c=concierto.correcta;if(Array.isArray(c)){concierto.borrar();for(const k of c)concierto.elegir(k)}else concierto.elegir(c)}concierto.siguiente()}
+    return concierto.seguir()
+   }
    if(fase().microjuego==='bosque'){bosque.elegir('robleVeterano');for(const [k] of bosqueEscondido.plantas)bosque.hallar(k);return bosque.seguir()}
    if(fase().microjuego==='barro'){for(let i=0;i<9&&!barro.completo();i++){barro.elegir(barro.micro().huella);barro.siguiente()}if(barro.micro()?.huella)barro.siguiente();return barro.seguir()}
    if(fase().microjuego==='vigilantes'){for(let i=0;i<9&&!vigilantes.completo();i++){if(!vigilantes.micro().resuelto)vigilantes.elegir(vigilantes.correcta);vigilantes.siguiente()}return vigilantes.seguir()}
@@ -72,7 +89,7 @@ function mundo(W,H,datos={},{registro}={}){
  return {run,listeners,datos}
 }
 for(const [w,h] of [[320,568],[390,844],[844,390],[1363,936]])for(const peq of [true,false]){
- test((peq?'Peques':'Grandes')+' '+w+' × '+h+' · 7 capítulos y la ruta extra: 24 pasos, 8 decisiones, 20 láminas',()=>{
+ test((peq?'Peques':'Grandes')+' '+w+' × '+h+' · 7 capítulos y la ruta extra: 24 pasos, 5 decisiones finales, 20 láminas',()=>{
  const env=mundo(w,h);
  env.run(`datos.mando='tocar';datos.peques=${peq};datos.encuentro=true;
  assert.equal(aventura.length,7);
@@ -89,6 +106,15 @@ for(const [w,h] of [[320,568],[390,844],[844,390],[1363,936]])for(const peq of [
    if(r.id==='carretera'&&j===0){ir(X(78),Y(12),false);sim(3);assert.ok(estado.y>=62);ir(X(40),Y(45),true);sim(2);assert.ok(estado.y>=62)}
    visita(fase().pasos[j][0]);
    assert.equal(estado.paso,j+1,fase().nombre+' paso '+j);
+  }
+  // En El despertar: El concierto del amanecer, con un error en la primera ronda; cierra el capítulo sin otra pregunta.
+  if(r.microjuego==='concierto'){
+   sim(3);assert.equal(preguntas,esperadas);assert.equal(concierto.modo,'aventura');assert.equal(estado.micro.fase,'practica');
+   assert.ok(concierto.comenzar());const m=estado.micro;assert.equal(m.secuencia.length,${peq}?2:3);
+   assert.equal(concierto.elegir(conciertoAmanecer.aves.map(a=>a.id).find(k=>k!==concierto.correcta)),'pista');
+   assert.ok(resolverMicro());panel.open=false;assert.ok(datos.insignias.includes('exploradorBosque'));
+   assert.equal(preguntas,esperadas,'la decisión final no se repite');
+   assert.equal(datos.hechas.length,n+1);assert.ok(datos.album.includes('turistas'));return
   }
   // En El robledal, antes de la decisión final: El bosque escondido y El jardín del roble.
   if(r.microjuego==='bosque'){
@@ -378,10 +404,10 @@ for(const [w,h] of [[320,568],[390,844],[568,320],[844,390],[1363,936]])for(cons
      assert.equal(mando.dedo,null)
     }
     if(r.microjuego)resolverMicro();
-    // ¡Ahora conducís vos! y Una comunidad amiga de las dantas ya cierran su capítulo.
-    if(!['conducir','comunidad'].includes(r.microjuego))completar()
+    // El concierto del amanecer, ¡Ahora conducís vos! y Una comunidad amiga de las dantas ya cierran su capítulo.
+    if(!['concierto','conducir','comunidad'].includes(r.microjuego))completar()
    }
-   assert.equal(datos.hechas.length,7);assert.equal(preguntas,5)`)
+   assert.equal(datos.hechas.length,7);assert.equal(preguntas,4)`)
  })
 }
 
@@ -2553,4 +2579,231 @@ test('En El poblado los tres hallazgos también se alcanzan con el teclado, en v
    teclas.clear();sim(2.4);assert.equal(estado.paso,j+1,'Objetivo '+fase().pasos[j][0]+' '+W+'×'+H)
   }
  })()`)
+});
+
+/* Capítulo 1: El despertar y El concierto del amanecer. */
+// Audio simulado: cuenta las voces que suenan a la vez y deja terminar, fallar o bloquear cada reproducción.
+const audioSimulado=`globalThis.Path2D=class{};
+ const sonidos={creadas:[],sonando:0,max:0,modo:'ok',plays:[]};
+ Audio=class{constructor(){this.paused=true;this.currentTime=0;sonidos.creadas.push(this)}
+  play(){
+   sonidos.plays.push(this.src);
+   if(sonidos.modo==='bloqueo')return Promise.reject(Error('NotAllowedError'));
+   if(sonidos.modo==='falta'){const id=++reloj.n;reloj.tareas.set(id,{t:reloj.ahora+5,fn:()=>this.onerror?.()});return Promise.resolve()}
+   this.paused=false;sonidos.sonando++;sonidos.max=Math.max(sonidos.max,sonidos.sonando);
+   const id=++reloj.n;reloj.tareas.set(id,{t:reloj.ahora+1800,fn:()=>{if(!this.paused){this.paused=true;sonidos.sonando--;this.onended?.()}}});
+   return Promise.resolve()}
+  pause(){if(!this.paused){this.paused=true;sonidos.sonando--}}
+  removeAttribute(){this.src=''}
+  load(){}};
+ const AVES=conciertoAmanecer.aves.map(a=>a.id),otra=k=>AVES.find(x=>x!==k);
+ function alConcierto(){iniciar(R('despertar'));for(const id of ['flor','otra','casa'])visita(id);sim(3)}`;
+const tic=()=>new Promise(r=>setImmediate(r));
+test('El concierto del amanecer: práctica, una ronda por especie y la secuencia de dos o tres llamadas, sin otra pregunta',()=>{
+ for(const peques of [true,false])for(const [w,h] of [[320,568],[844,390]])mundo(w,h).run(audioSimulado+`(()=>{
+  datos.peques=${peques};datos.mando='tocar';datos.puntos=4;
+  const r=rutas[R('despertar')];assert.equal(r.microjuego,'concierto');assert.equal(r.aventura,1);assert.deepEqual(r.inicio,[49,64]);
+  assert.deepEqual(r.pasos.map(p=>p[0]),['flor','otra','casa']);assert.equal(r.final[0],'turistas');assert.equal(conciertoAmanecer.guarda,'turistas');
+  assert.equal(guardas.turistas.clave,'gp_1_visera');assert.equal(guardas.turistas.gesto,'Levantar los binoculares');
+  alConcierto();concierto.azar=semillaAzar(5);
+  assert.equal(estado.paso,3);assert.equal(concierto.modo,'aventura');assert.equal(preguntas,0);
+  const m=estado.micro;assert.equal(m.fase,'practica');assert.equal(concierto.cantos,false,'los cantos empiezan apagados');
+  // Práctica sin límite: con los cantos apagados no se crea ningún audio; se marca el trazo.
+  for(let i=0;i<4;i++)assert.ok(concierto.practicar(AVES[i%2]));
+  assert.equal(sonidos.creadas.length,0);assert.equal(concierto.sonando,0);reloj.avanzar(3000);assert.equal(concierto.sonando,-1);
+  assert.equal(concierto.elegir('jilguero'),'','en la práctica no se responde');
+  assert.ok(concierto.comenzar());assert.equal(concierto.comenzar(),false,'el sorteo es único');
+  assert.deepEqual([...m.orden].sort(),[...AVES].sort());assert.equal(m.secuencia.length,${peques}?2:3);
+  assert.deepEqual([...new Set(m.secuencia)].sort(),[...AVES].sort(),'la secuencia tiene a las dos especies');
+  assert.equal(m.lados.length,3);
+  const antes=JSON.stringify([datos.album,datos.puntos,datos.insignias]);
+  for(let ronda=0;ronda<2;ronda++){
+   assert.equal(m.ronda,ronda);const c=concierto.correcta;assert.equal(c,m.orden[ronda]);
+   assert.equal(concierto.elegir(otra(c)),'pista');assert.equal(m.intentos,1);
+   assert.equal(concierto.elegir(otra(c)),'pista');assert.equal(m.intentos,2,'se puede probar sin límite');
+   assert.equal(JSON.stringify([datos.album,datos.puntos,datos.insignias]),antes,'un error no quita nada');
+   assert.equal(concierto.elegir(c),'bien');assert.equal(concierto.elegir(c),'','un único acierto');
+   assert.equal(concierto.siguiente(),true);assert.equal(concierto.siguiente(),false,'una sola vez')
+  }
+  assert.notEqual(m.orden[0],m.orden[1],'una ronda por especie');
+  // Secuencia: una respuesta a medias sigue, un orden equivocado se borra y se intenta otra vez.
+  const sec=[...concierto.correcta],mal=[...sec].reverse().map((k,i,a)=>i===a.length-1&&a.join()===sec.join()?otra(k):k);
+  if(mal.join()===sec.join())mal[0]=otra(mal[0]);
+  assert.equal(concierto.elegir(mal[0]),'sigue');assert.equal(m.respuesta.length,1);
+  for(const k of mal.slice(1,-1))assert.equal(concierto.elegir(k),'sigue');
+  assert.equal(concierto.elegir(mal.at(-1)),'pista');assert.deepEqual(m.respuesta,[]);assert.ok(!datos.insignias.includes('exploradorBosque'));
+  concierto.elegir(sec[0]);assert.ok(concierto.borrar());assert.deepEqual(m.respuesta,[]);
+  for(const k of sec.slice(0,-1))assert.equal(concierto.elegir(k),'sigue');
+  assert.equal(concierto.elegir(sec.at(-1)),'bien');assert.deepEqual(datos.insignias,['exploradorBosque']);
+  assert.equal(insignias.exploradorBosque,'Explorador del bosque');
+  assert.ok(concierto.siguiente());assert.ok(concierto.completo());
+  assert.ok(concierto.seguir());assert.equal(preguntas,0,'la pregunta antigua no se repite');
+  assert.ok(datos.hechas.includes('despertar'));assert.ok(datos.album.includes('turistas'));
+  assert.equal(datos.partida.ruta,'senderos',"sigue la ruta de Los senderos");
+  // Otra vuelta al capítulo: se juega de nuevo, sin otra insignia ni otro capítulo contado.
+  alConcierto();assert.ok(resolverMicro());
+  assert.deepEqual(datos.insignias,['exploradorBosque']);assert.equal(datos.hechas.filter(k=>k==='despertar').length,1)
+ })()`)
+});
+test('El concierto guarda el sorteo y la ronda: escuchar otra vez, girar y reanudar no cambian la solución',()=>{
+ const datos={};
+ mundo(390,844,datos).run(audioSimulado+`(()=>{
+  datos.peques=false;alConcierto();concierto.azar=semillaAzar(8);concierto.comenzar();
+  concierto.elegir(concierto.correcta);concierto.siguiente();
+  const m=estado.micro,foto=JSON.stringify([m.orden,m.secuencia,m.lados,m.ronda]);
+  for(let i=0;i<3;i++){concierto.escuchar();reloj.avanzar(4000)}
+  concierto.reajustar();
+  assert.equal(JSON.stringify([m.orden,m.secuencia,m.lados,m.ronda]),foto);
+  concierto.elegir(otra(concierto.correcta));guardar();globalThis.guardado=foto
+ })()`);
+ const guardado=JSON.parse(datos['huellas.explora.2']).partida;
+ assert.equal(guardado.ruta,'despertar');assert.equal(guardado.paso,3);assert.equal(guardado.micro.ronda,1);assert.equal(guardado.micro.intentos,1);
+ mundo(844,390,datos).run(audioSimulado+`(()=>{
+  const m0=datos.partida.micro;
+  iniciar(0,false,true);assert.equal(fase().id,'despertar');assert.equal(concierto.modo,'aventura');
+  const m=estado.micro;assert.equal(m.ronda,1);assert.equal(m.intentos,1,'la pista sigue visible');
+  assert.deepEqual([m.orden,m.secuencia,m.lados],[m0.orden,m0.secuencia,m0.lados]);
+  assert.equal(concierto.cantos,false,'al reanudar los cantos vuelven apagados');
+  assert.equal(concierto.elegir(concierto.correcta),'bien')
+ })()`);
+ // Datos guardados que no se reconocen vuelven a la práctica sin perder la partida.
+ mundo(390,844).run(`(()=>{
+  assert.equal(microConcierto(null),null);assert.equal(microConcierto({fase:'otra'}),null);
+  assert.equal(microConcierto({fase:'rondas',ronda:1,orden:['jilguero','jilguero'],secuencia:['jilguero','quetzal'],lados:[]}).fase,'practica');
+  const v=microConcierto({fase:'rondas',ronda:9,orden:['quetzal','jilguero'],secuencia:['jilguero','quetzal','jilguero','x'],lados:[['jilguero','quetzal'],['quetzal','jilguero'],['jilguero','quetzal']]});
+  assert.equal(v.fase,'practica','una secuencia de cuatro no es válida');
+  const b=microConcierto({fase:'rondas',ronda:2,orden:['quetzal','jilguero'],secuencia:['jilguero','quetzal','quetzal'],lados:[['jilguero','quetzal'],['quetzal','jilguero'],['jilguero','quetzal']],respuesta:['jilguero','quetzal','quetzal','x'],resuelto:true,intentos:200});
+  assert.equal(b.ronda,2);assert.deepEqual(b.respuesta,[]);assert.equal(b.resuelto,true);assert.equal(b.intentos,99);
+  const c=microConcierto({fase:'rondas',ronda:2,orden:['quetzal','jilguero'],secuencia:['jilguero','quetzal','quetzal'],lados:[['jilguero','quetzal'],['quetzal','jilguero'],['jilguero','quetzal']],respuesta:['jilguero','quetzal','quetzal','x']});
+  assert.deepEqual(c.respuesta,['jilguero','quetzal'],'una respuesta a medias, sin la última llamada');assert.equal(c.resuelto,false);
+  assert.equal(microConcierto({fase:'hecho'}).ronda,3)
+ })()`);
+ // Una partida vieja en El despertar con los tres hallazgos abre la práctica; una que ya pasó el capítulo no se reinicia.
+ const viejo={'huellas.explora.2':JSON.stringify({hechas:['despertar','senderos'],partida:{ruta:'despertar',paso:3,x:50,y:60,dir:1}})};
+ mundo(390,844,viejo).run(audioSimulado+`(()=>{
+  assert.deepEqual(datos.hechas,['despertar','senderos']);iniciar(0,false,true);
+  assert.equal(concierto.modo,'aventura');assert.equal(estado.micro.fase,'practica');assert.ok(resolverMicro());
+  assert.deepEqual(datos.hechas,['despertar','senderos']);assert.equal(datos.partida.ruta,'robledal')
+ })()`);
+});
+test('Los cantos empiezan apagados, suenan solo al pedirlos, de a uno, y se cancelan al pausar, salir o perder el foco',async()=>{
+ const env=mundo(390,844);
+ env.run(audioSimulado+`(()=>{globalThis.sonidos=sonidos;
+  datos.peques=true;alConcierto();concierto.azar=semillaAzar(3);
+  assert.equal(concierto.cantos,false);concierto.practicar('quetzal');assert.equal(sonidos.plays.length,0,'sin sonido automático');
+  assert.equal(concierto.alternarCantos(),true);assert.equal(sonidos.plays.length,0,'encender no reproduce');
+  concierto.practicar('quetzal');assert.deepEqual(sonidos.plays,['sonidos/amanecer/quetzal.mp3?v=1']);assert.equal(concierto.sonando,0);
+  concierto.practicar('jilguero');assert.equal(sonidos.sonando,1,'una sola voz');assert.equal(sonidos.max,1);
+  assert.equal(sonidos.plays.at(-1),'sonidos/amanecer/jilguero.mp3?v=1');
+  reloj.avanzar(2000);assert.equal(sonidos.sonando,0);assert.equal(concierto.sonando,-1);
+  assert.equal(sonidos.creadas.length,2,'cada MP3 se pide una vez, al escucharlo');
+  concierto.comenzar();concierto.elegir(concierto.correcta);concierto.siguiente();concierto.elegir(concierto.correcta);concierto.siguiente();
+  // Secuencia: suenan las llamadas en orden, con un silencio entre ellas, nunca dos a la vez.
+  const n=sonidos.plays.length,sec=estado.micro.secuencia;
+  concierto.escuchar();assert.equal(sonidos.plays.length,n+1);assert.ok(sonidos.plays.at(-1).includes(sec[0]));
+  reloj.avanzar(1900);assert.equal(sonidos.sonando,0,'silencio entre llamadas');assert.equal(sonidos.plays.length,n+1);
+  reloj.avanzar(700);assert.equal(sonidos.plays.length,n+2);assert.ok(sonidos.plays.at(-1).includes(sec[1]));
+  reloj.avanzar(5000);assert.equal(sonidos.max,1);assert.equal(concierto.sonando,-1);
+  // Perder el foco a mitad de la secuencia cancela el canto y el silencio pendiente.
+  const m=sonidos.plays.length;concierto.escuchar();reloj.avanzar(1900);
+  oyentes.blur();reloj.avanzar(8000);assert.equal(sonidos.plays.length,m+1,'nada sigue sonando por detrás');assert.equal(sonidos.sonando,0);
+  concierto.escuchar();oyentes.pagehide();assert.equal(sonidos.sonando,0);
+  // Una respuesta tardía no cambia de ronda: se responde mientras suena y el final del audio llega después.
+  concierto.escuchar();for(const k of sec)concierto.elegir(k);
+  assert.ok(estado.micro.resuelto);assert.equal(sonidos.sonando,0,'responder detiene el canto');
+  reloj.avanzar(8000);assert.equal(estado.micro.ronda,2);assert.ok(estado.micro.resuelto);
+  // Salir a mitad de un canto lo detiene y suelta los audios.
+  concierto.siguiente();concierto.escuchar?.();concierto.practicar('jilguero');concierto.salir();
+  assert.equal(concierto.voces,0);assert.equal(sonidos.sonando,0);assert.equal(concierto.modo,'')
+ })()`);
+ await tic();
+ env.run(`assert.equal(sonidos.max,1);assert.equal(concierto.sinAudio,false)`)
+});
+test('Sin audio, con el audio bloqueado o sin el MP3, el concierto se resuelve con los trazos y su descripción',async()=>{
+ for(const modo of ['bloqueo','falta','sin']){
+  const env=mundo(390,844);
+  env.run(audioSimulado+`(()=>{globalThis.sonidos=sonidos;
+   ${modo==='sin'?'Audio=undefined;':''}sonidos.modo='${modo}';datos.peques=false;alConcierto();concierto.azar=semillaAzar(2);concierto.reiniciarAudio();
+   concierto.comenzar();assert.equal(concierto.pistasVisibles,true,'en silencio el trazo se ve');
+   concierto.alternarCantos();assert.equal(concierto.pistasVisibles,false,'con cantos, en el modo general, la pista se pide');
+   concierto.escuchar();reloj.avanzar(50)
+  })()`);
+  await tic();
+  env.run(`(()=>{
+   assert.equal(concierto.sinAudio,true,'${modo}');assert.equal(concierto.pistasVisibles,true,'vuelve a la pista visual');
+   assert.equal(concierto.escuchar(),false,'ya no intenta sonar');assert.equal(sonidos.sonando,0);
+   assert.ok(concierto.descripcionPauta(estado.micro).includes(conciertoAmanecer.aves.find(a=>a.id===concierto.correcta).pista));
+   assert.ok(resolverMicro());assert.ok(datos.hechas.includes('despertar'))
+  })()`)
+ }
+});
+test('Pistas del concierto: visibles en Peques y en silencio; en el modo general con cantos se piden y no delatan al ave',()=>{
+ mundo(390,844).run(audioSimulado+`(()=>{
+  datos.peques=true;alConcierto();concierto.azar=semillaAzar(4);concierto.comenzar();concierto.alternarCantos();
+  assert.equal(concierto.pistasVisibles,true,'Peques siempre ve el trazo');
+  const c=concierto.correcta,a=conciertoAmanecer.aves.find(x=>x.id===c);
+  assert.equal(concierto.descripcionPauta(estado.micro),a.pista);
+  concierto.salir();datos.peques=false;alConcierto();concierto.comenzar();concierto.alternarCantos();
+  assert.equal(concierto.pistasVisibles,false);assert.ok(/escondida/.test(concierto.descripcionPauta(estado.micro)));
+  assert.equal(concierto.verPista(),true);concierto.elegir(concierto.correcta);concierto.siguiente();
+  assert.equal(concierto.pistasVisibles,false,'la pista se pide en cada ronda');
+  concierto.alternarCantos();assert.equal(concierto.pistasVisibles,true,'al apagar los cantos el trazo se ve');
+  // La pauta solo dibuja trazos y casillas: nunca un retrato del ave antes de elegir.
+  const g=${grabadora()};concierto.pintarPauta(g,240,74,estado.micro);
+  assert.ok(!g.llamadas.some(l=>l[0]==='drawImage'),'sin retratos en la pauta');
+  // Las dos aves se dibujan igual sea cual sea la respuesta: el quetzal con una sola rama hasta el borde.
+  const q=[];const posar=quetzal.posar;quetzal.posar=(...v)=>{q.push(v);return posar(...v)};
+  for(const reducir of [false,true]){datos.reducir=reducir;const g2=${grabadora()};concierto.fondo(g2);concierto.aves(g2,2.1)}
+  quetzal.posar=posar;assert.equal(q.length,2);assert.deepEqual(q.map(v=>v[5]),[1000,1000]);assert.equal(q[1][4],4.8,'con Reducir el movimiento, pose fija');
+  // Los trazos de los dos cantos son distintos: cuatro silbidos el jilguero, dos el quetzal.
+  const tj=${grabadora()},tq=${grabadora()};concierto.canto(tj,'jilguero',0,0,100,40);concierto.canto(tq,'quetzal',0,0,100,40);
+  assert.equal(tj.llamadas.filter(l=>l[0]==='quadraticCurveTo').length,4);assert.equal(tq.llamadas.filter(l=>l[0]==='quadraticCurveTo').length,2)
+ })()`)
+});
+test('El concierto en Vida libre: desde la pausa del parque, con su propio avance, sin premios, y de vuelta al mismo lugar',()=>{
+ mundo(844,390).run(audioSimulado+`(()=>{
+  datos.peques=false;iniciar(R('parque'),true);estado.x=60;estado.y=40;estado.dir=-1;centrarCamara();
+  const lugar=JSON.stringify([estado.x,estado.y,estado.dir,cam.x,cam.y]),partida=JSON.stringify(datos.partida),ins=JSON.stringify(datos.insignias);
+  concierto.abrir('libre');assert.equal(concierto.modo,'libre');assert.equal(datos.cantoLibre.fase,'practica');assert.equal(estado.micro,undefined);
+  concierto.comenzar();
+  for(let i=0;i<6&&!concierto.completo();i++){const c=concierto.correcta;if(!estado.micro&&!datos.cantoLibre.resuelto){if(Array.isArray(c))for(const k of c)concierto.elegir(k);else concierto.elegir(c)}concierto.siguiente()}
+  assert.ok(concierto.completo());assert.equal(JSON.stringify(datos.insignias),ins,'Vida libre no da insignias');
+  assert.equal(JSON.stringify(datos.partida),partida);
+  estado.x=10;teclas.add('ArrowLeft');
+  assert.ok(concierto.seguir());assert.equal(panel.open,false);assert.equal(concierto.modo,'');
+  assert.equal(JSON.stringify([estado.x,estado.y,estado.dir,cam.x,cam.y]),lugar);assert.equal(teclas.size,0);assert.equal(mando.dedo,null);
+  assert.equal(datos.cantoLibre.fase,'practica','la vuelta siguiente empieza otra vez')
+ })()`);
+ const src=readFileSync(join(dir,'paneles.js'),'utf8');
+ assert.ok(/idEscena\(\)==='parque'\)boton\('El concierto del amanecer',\(\)=>concierto\.abrir\('libre'\)/.test(src))
+});
+test('Créditos completos de los dos cantos, el mensaje de campo y los recursos del concierto bajo demanda',()=>{
+ mundo(390,844,{},{registro:{jilgueroAmanecer:{src:'arte/cap1-despertar/jilguero.webp',ancho:288,alto:262,ancla:[.5,.72],anticipar:false,version:1,capitulos:[]}}}).run(audioSimulado+`(()=>{
+  const C=conciertoAmanecer;
+  assert.equal(C.campo,'En el bosque usá las pistas visuales. No reproduzcás cantos para atraer aves.');
+  assert.equal(C.cantos.jilguero.autor,'Claude Humbert');assert.equal(C.cantos.jilguero.urlLicencia,'https://creativecommons.org/licenses/by-sa/3.0/');
+  assert.ok(C.cantos.jilguero.lugar.includes('Chirripó'));
+  assert.equal(C.cantos.quetzal.autor,'Leander Khil');assert.equal(C.cantos.quetzal.urlLicencia,'https://creativecommons.org/licenses/by/4.0/');
+  assert.equal(C.cantos.quetzal.registro,'https://xeno-canto.org/872148');assert.ok(C.cantos.quetzal.lugar.includes('Guatemala'));
+  const textos=[];nodo=(t,c,x)=>{if(x)textos.push(x);return {append(s){textos.push(s)},appendChild(){}}};enlace=(p,l,u)=>{textos.push(l+' '+u);return {}};
+  concierto.creditos({});const todo=textos.join(' ');
+  for(const c of Object.values(C.cantos))for(const k of ['titulo','autor','lugar','fuente','urlLicencia','cambios','licencia'])assert.ok(todo.includes(c[k]),k+' '+c[k]);
+  assert.ok(todo.includes('xeno-canto.org/872148'));assert.ok(/no son del Parque Nacional Los Quetzales/.test(todo));
+  assert.ok(todo.includes('abril de 2007')&&todo.includes('9 de febrero de 2024'));
+  assert.equal(escenas.despertar.bajoDemanda,undefined,'la carga inicial no los cuenta: se miden aparte');
+  assert.ok(!recursos.clavesDe('despertar').has('jilgueroAmanecer'),'no se precarga');
+  alConcierto();assert.deepEqual(concierto.pedidas,['jilgueroAmanecer']);assert.ok(recursos.retenida('jilgueroAmanecer'));
+  assert.ok(resolverMicro());assert.equal(recursos.retenida('jilgueroAmanecer'),false,'se suelta al cerrar')
+ })()`);
+ // En la copia unida al PR 4, los créditos del juego coinciden con el archivo de créditos y los MP3 están junto a él.
+ let archivo=null;try{archivo=JSON.parse(readFileSync(join(dir,'sonidos/amanecer/creditos.json'),'utf8'))}catch{}
+ if(archivo){
+  const env=mundo(390,844),cantos=JSON.parse(env.run('JSON.stringify(conciertoAmanecer.cantos)'));
+  assert.equal(env.run('conciertoAmanecer.campo'),archivo.aviso.replace('Para jugar en el bosque, usá','En el bosque usá'));
+  for(const a of archivo.aves){
+   const {id,nombre,especie,pista,...resto}=a;assert.deepEqual(cantos[id],resto,id);
+   assert.equal(env.run(`conciertoAmanecer.aves.find(x=>x.id==='${id}').pista`),pista);
+   assert.ok(readFileSync(join(dir,a.src)).length>5000)
+  }
+ }
 });

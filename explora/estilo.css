@@ -276,6 +276,18 @@ button.guia:hover,button.guia:active{transform:none;filter:none}
 .vigia .adulto,.conducir .adulto,.comunidad .adulto{background:#fff0bf;border-radius:14px;padding:.45rem .7rem;font-size:.98rem}
 /* ¡Ahora conducís vos! (capítulo 6): en Peques, después de un error, la opción útil queda resaltada. */
 .conducir button.animal.util{outline:4px solid #2f8f5b;outline-offset:-4px}
+/* El concierto del amanecer: la pauta de los cantos, los controles y la ficha de la práctica. */
+.concierto .lamina canvas{cursor:pointer}
+.concierto .pauta{display:flex;justify-content:center}
+.concierto .pauta canvas,.concierto .ficha-canto canvas{display:block;max-width:100%}
+.concierto .controles{display:flex;gap:.5rem;flex-wrap:wrap}
+.concierto .controles button{flex:1 1 8rem}
+.concierto .descripcion{margin:0!important;font-weight:600}
+.concierto .ficha-canto{background:#fffbed;border:2px solid var(--ink);border-radius:16px;padding:.4rem .7rem;display:grid;gap:.2rem}
+.concierto .ficha-canto p{margin:0!important}
+.concierto .ficha-canto .nombre{font-weight:600}
+.credito.canto h4{margin:.6rem 0 .1rem}
+.credito.canto p{margin:.15rem 0}
 .lista.insignias{display:flex;gap:.6rem;flex-wrap:wrap;margin:.4rem 0 .9rem}
 .lista.insignias div{display:flex;align-items:center;gap:.5rem;background:#fff0bf;border-radius:16px;padding:.35rem .7rem;font-weight:600}
 @media(orientation:landscape) and (max-height:560px){

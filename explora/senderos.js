@@ -59,14 +59,16 @@ const lugaresParque=[
  ['fruto','bellota',8,64,62,'bellota'],['refugio','oak2',5,88,150],['matorral','arbusto',17,80,52]
 ];
 const rutas=[
- {id:'despertar',aventura:1,rasgos:['colibri'],nombre:'El despertar',arte:'dalia',luz:'mañana',inicio:[49,64],objetos:[
+ // Capítulo 1. Al volver a la cabaña: El concierto del amanecer (explora/concierto.js). La actividad reemplaza la pregunta
+ // final: al terminarla se cierra el capítulo con la lámina A distancia; final conserva la lámina y el cierre.
+ {id:'despertar',aventura:1,rasgos:['colibri'],microjuego:'concierto',nombre:'El despertar',arte:'dalia',luz:'mañana',inicio:[49,64],objetos:[
  ['casa','cabin',48,10,112,'guarda'],['flor','dalia',22,50,98,'dalia'],['otra','dalia2',81,24,87,'colibri'],
  ['pizote','coati',18,91,54,'pizote'],['roseta','arbusto',78,84,75],['mata','hojas',64,49,64],['roble','oak2',11,8,133]],
  pasos:[
  ['flor','Buscá tres flores lilas','Buscá la planta alta de tres flores','Fijate en las flores que están juntas al final de un tallo alto.','¡Dalia imperial! Mirá sus hojas divididas.'],
  ['otra','Buscá otra dalia','Encontrá una dalia con un botón cerrado','Cerca de la cabaña hay otra planta con las mismas hojas.','Un colibrí se detuvo a visitar la flor.'],
  ['casa','Volvé a la cabaña','Buscá la cabaña de las guardaparques','Buscá un techo entre los árboles.','Hay visitantes en el sendero.']],
- final:['turistas','Ahora sos visitante','Viste una danta en el claro. ¿Qué hacés para verla sin asustarla?','Observo con binoculares desde lejos.','Me acerco para tomar la foto.','Si te acercás, podés interrumpir su camino.','Le diste espacio. La danta siguió hacia los robles.']},
+ final:['turistas','Ahora sos visitante','Viste una danta en el claro. ¿Qué hacés para verla sin asustarla?','Observo con binoculares desde lejos.','Me acerco para tomar la foto.','Si te acercás, podés interrumpir su camino.','Escuchaste y miraste desde lejos. Las aves siguieron cantando y la danta siguió hacia los robles.']},
  // Capítulo 2: los senderos del parque, en el mismo terreno que Vida libre. Microjuego pendiente: El fotógrafo de la naturaleza.
  {id:'senderos',aventura:2,escena:'parque',limites:[20,97],provisional:true,rasgos:['colibri','interamericana','providencia','visitantes'],
  nombre:'Los senderos del parque',arte:'tour_cam',luz:'mañana',inicio:[73,36],objetos:lugaresParque,
@@ -342,8 +344,53 @@ const comunidadPoblado={
  fuentes:['convivamos','crsAlimentacion','stopSelfies'],
  insignia:'amigoDantas'
 };
+/* Fuentes de los capítulos 1 y 2, con lo que la rama de código leyó de cada una (ver fuentesFauna). */
+const fuentesAmanecer={
+ diagnostico:['SINAC (2018). Diagnóstico del Parque Nacional Los Quetzales. Plan general de manejo, Área de Conservación Central. El cuadro II-4, página 44, nombra al quetzal (Pharomachrus mocinno) como especie bandera del parque.','https://www.sinac.go.cr/ES/planmanejo/Plan%20Manejo%20ACC/PN%20Los%20Quetzales%20%282018%29/Diagn%C3%B3stico%20PN%20Los%20Quetzales%20%282018%29.pdf#page=142','parcial: se leyeron las páginas 1 a 51, donde está el quetzal; la página 142 y la mención del jilguero, sin abrir'],
+ turista:['MINAE · Costa Rica Silvestre (2025). Turista responsable. Página 11: «Nunca le ofrezca comida o le ponga sonidos para atraerlo» y «Tampoco use el flash, ya que lastima sus ojos y puede asustarlo». Página 15: tomar la foto desde el sendero, sin acercarse.','https://costaricasilvestre.go.cr/wp-content/uploads/2025/10/turista-responsable-2025_compressed.pdf#page=12','leída: páginas 11, 12, 15 y 23']
+};
+/* El concierto del amanecer, microjuego del capítulo 1. Al volver a la cabaña, Visera levanta los binoculares y propone
+   mirar y escuchar el bosque desde lejos. La práctica deja tocar cada ave para conocer su canto; después hay dos rondas
+   de reconocimiento, una por especie en orden sorteado, y una secuencia final con las dos especies (dos llamadas en
+   Peques y tres en el modo general). El trazo de cada canto es una pista de estas dos grabaciones, sin pretender
+   representar todas sus voces: el jilguero da silbidos que cambian de altura y alarga el final; el quetzal, dos silbidos
+   separados por una pausa. Todo se puede resolver en silencio con el trazo y su descripción.
+   aves      id, nombre, especie, pista (la descripción del trazo, también para lectores de pantalla) y dato (al acertar)
+   cantos    los créditos completos de cada grabación, copiados de explora/sonidos/amanecer/creditos.json del PR 4
+             (6d7f8eb), para mostrarlos aunque falte ese archivo o la red. La prueba de la copia unida comprueba que sean
+             iguales. Las grabaciones no son del Parque Nacional Los Quetzales: el jilguero es de Chirripó y el
+             quetzal, de Santiago Atitlán, Guatemala. Las páginas de Wikimedia Commons no respondieron desde la sesión de
+             código: autor, licencia y cambios son los del archivo de créditos del PR 4. */
+const conciertoAmanecer={
+ guarda:'turistas',
+ invitacion:'¡Hola! Soy Visera. Mirá y escuchá el bosque conmigo, desde lejos. Tocá cada ave para conocer su canto.',
+ empezar:'Cuando estés listo, empezamos: dos cantos sueltos y una secuencia.',
+ reconocer:'¿Qué ave canta así?',
+ secuencia:'¿En qué orden cantaron? Tocá las aves en el mismo orden.',
+ reintento:'Escuchá o mirá otra vez y probá de nuevo.',
+ cierre:'¡Lo lograste! Escuchamos y miramos desde lejos, sin molestar a las aves.',
+ campo:'En el bosque usá las pistas visuales. No reproduzcás cantos para atraer aves.',
+ aves:[
+  {id:'jilguero',nombre:'Jilguero',especie:'Myadestes melanops',pista:'El silbido cambia de altura y al final se alarga.',
+   dato:'¡Es el jilguero! Tiene la cara oscura y el pico y las patas anaranjados.'},
+  {id:'quetzal',nombre:'Quetzal',especie:'Pharomachrus mocinno',pista:'Dos silbidos separados por una pausa.',
+   dato:'¡Es el quetzal! Se agarra de la rama con las dos patas y deja colgar sus plumas largas.'}
+ ],
+ cantos:{
+  quetzal:{src:'sonidos/amanecer/quetzal.mp3',autor:'Leander Khil',titulo:'Resplendent Quetzal song (Pharomachrus mocinno)',
+   lugar:'Santiago Atitlán, Sololá, Guatemala',fecha:'2024-02-09',fuente:'https://commons.wikimedia.org/wiki/File:Resplendent_Quetzal_song_(Pharomachrus_mocinno).ogg',
+   registro:'https://xeno-canto.org/872148',licencia:'CC BY 4.0',urlLicencia:'https://creativecommons.org/licenses/by/4.0/',
+   cambios:'Fragmento de 0,18 a 2,10 s, fundidos breves en los extremos y conversión a MP3 mono a 22 050 Hz.'},
+  jilguero:{src:'sonidos/amanecer/jilguero.mp3',autor:'Claude Humbert',titulo:'Costa Rica Chirripo Solitaire Myadestes melanops',
+   lugar:'Chirripó, Costa Rica',fecha:'2007-04',fuente:'https://commons.wikimedia.org/wiki/File:Costa_Rica_Chirripo_Solitaire_Myadestes_melanops.ogg',
+   licencia:'CC BY-SA 3.0',urlLicencia:'https://creativecommons.org/licenses/by-sa/3.0/',
+   cambios:'Grabación completa, volumen reducido en 12 dB y conversión a MP3 mono a 22 050 Hz. Esta versión conserva CC BY-SA 3.0.'}
+ },
+ fuentes:['diagnostico','turista'],
+ insignia:'exploradorBosque'
+};
 // Insignias que se pueden ganar. Cada una se otorga una sola vez.
-const insignias={guardianRobles:'Guardián de los robles',detectiveFauna:'Detective de fauna',vigilanteParamo:'Vigilante del páramo',protectorCaminos:'Protector de los caminos',amigoDantas:'Amigo de las dantas'};
+const insignias={exploradorBosque:'Explorador del bosque',guardianRobles:'Guardián de los robles',detectiveFauna:'Detective de fauna',vigilanteParamo:'Vigilante del páramo',protectorCaminos:'Protector de los caminos',amigoDantas:'Amigo de las dantas'};
 const ensayos=[
  ['dalia','dah1.png','puy2.jpg','¿Dónde están las dalias?','Buscá flores lilas agrupadas al final de tallos altos.'],
  ['puya','puy1.jpg','blue2.jpg','¿Cuál planta forma una roseta?','En la puya las hojas largas parten de la base.'],

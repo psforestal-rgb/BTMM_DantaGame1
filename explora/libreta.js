@@ -25,6 +25,30 @@ function anilloLibreta(g,x,y,rx,ry=rx){
  g.save();g.lineWidth=4;g.strokeStyle='#143e32b0';g.beginPath();g.ellipse(x,y,rx,ry,0,0,TAU);g.stroke();
  g.setLineDash([7,6]);g.lineWidth=2.4;g.strokeStyle='#eaa449';g.stroke();g.restore()
 }
+// Vida libre: lugar, orientación y cámara de la danta antes de abrir una actividad de la libreta, y regreso a ese
+// mismo punto con los controles sueltos (sin palanca apretada, teclas retenidas, destino ni binoculares activos).
+// El reloj de Vida libre no avanza mientras el panel está abierto, así que se conserva.
+function regresoLibre(){return {x:estado.x,y:estado.y,dir:estado.dir,cx:cam.x,cy:cam.y,W,H}}
+function volverLibre(r){
+ if(r){
+  estado.x=r.x;estado.y=r.y;estado.dir=r.dir;
+  if(r.W===W&&r.H===H){cam.x=r.cx;cam.y=r.cy}else centrarCamara()
+ }
+ dejarControl();teclas.clear();destino=null;enfocar=false;
+ cerrar();guardar();pintar()
+}
+// Insignia con su WebP si está registrada (se pide solo para pintarla y se suelta enseguida) o con el respaldo.
+async function insigniaLibreta(cv,D,k,respaldo){
+ const g=lienzoLibreta(cv,D,D);
+ if(recursos.imagen(k)){g.translate(D/2,D/2);recursos.dibujar(g,k,D,0,true);return}
+ respaldo(g,D);
+ if(!recursos.entrada(k))return;
+ try{
+  const [img]=await recursos.pedir([k]);
+  if(!img||cv.isConnected===false)return;
+  const destino=lienzoLibreta(cv,D,D);destino.translate(D/2,D/2);recursos.dibujar(destino,k,D,0,true)
+ }finally{recursos.soltar([k])}
+}
 function momentosLibreta(cfg){
  const V=cfg.datos,N=V.momentos.length;
  let modo='',regreso=null,pedidas=[],vista=null,errores=new Set(),resultado='',animacion=0;
@@ -59,7 +83,7 @@ function momentosLibreta(cfg){
  function empezar(m='aventura'){
   if(m==='libre'){
    modo='libre';
-   regreso={x:estado.x,y:estado.y,dir:estado.dir,cx:cam.x,cy:cam.y,W,H};
+   regreso=regresoLibre();
    if(!datos[cfg.claveLibre]||datos[cfg.claveLibre].fase==='hecho')datos[cfg.claveLibre]=nuevo();
   }else{
    modo='aventura';
@@ -115,13 +139,7 @@ function momentosLibreta(cfg){
  }
  function cerrarLibre(){
   const r=regreso;parar();soltarTodo();modo='';vista=null;regreso=null;
-  if(r){
-   estado.x=r.x;estado.y=r.y;estado.dir=r.dir;
-   if(r.W===W&&r.H===H){cam.x=r.cx;cam.y=r.cy}else centrarCamara()
-  }
-  // Los controles vuelven sueltos: sin palanca apretada, teclas retenidas, destino ni binoculares activos.
-  dejarControl();teclas.clear();destino=null;enfocar=false;
-  cerrar();guardar();pintar()
+  volverLibre(r)
  }
  function salir(){parar();soltarTodo();modo='';vista=null;casa()}
 

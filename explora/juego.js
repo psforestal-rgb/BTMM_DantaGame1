@@ -5,7 +5,7 @@ const KEY='huellas.explora.2',KEY_ANTERIOR='huellas.explora.1';
 const RUTAS_ANTERIORES=['despertar','robledal','turbera','carretera','jardinera','paramo','senderos'];
 // Capítulos cuyos objetivos cambiaron: una partida que venía en curso empieza ese capítulo desde el inicio.
 const OBJETIVOS_NUEVOS=new Set(['carretera','senderos']);
-const nuevosDatos=()=>({peques:true,mando:'derecha',sonido:true,voz:false,reducir:!!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches,encuentro:false,ciclo:true,acc:'none',album:[],hechas:[],recuerdo:[],sellos:[],insignias:[],jardinLibre:[],barroLibre:null,vigiaLibre:null,conducirLibre:null,comunidadLibre:null,partida:null,paseo:null,libres:0,puntos:0,migrada:false});
+const nuevosDatos=()=>({peques:true,mando:'derecha',sonido:true,voz:false,reducir:!!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches,encuentro:false,ciclo:true,acc:'none',album:[],hechas:[],recuerdo:[],sellos:[],insignias:[],jardinLibre:[],cantoLibre:null,barroLibre:null,vigiaLibre:null,conducirLibre:null,comunidadLibre:null,partida:null,paseo:null,libres:0,puntos:0,migrada:false});
 let sinGuardar=false;
 const datos=nuevosDatos();
 // Una ruta jugable en Aventura o como extra (no la de Vida libre).
@@ -27,6 +27,8 @@ function leer(){
   if(Array.isArray(raw.insignias))datos.insignias=[...new Set(raw.insignias.filter(id=>typeof id==='string'&&Object.hasOwn(insignias,id)))];
   // Plantas vistas al volver al roble veterano en Vida libre. No tocan la partida de Aventura.
   datos.jardinLibre=plantasValidas(raw.jardinLibre);
+  // El concierto del amanecer en Vida libre: práctica y rondas aparte de la partida, sin premios.
+  datos.cantoLibre=microConcierto(raw.cantoLibre);
   // Ronda de Detectives del barro en Vida libre: aparte de la partida y sin premios.
   datos.barroLibre=microBarro(raw.barroLibre);
   // Vigilantes del páramo en Vida libre: también aparte de la partida y sin premios.
@@ -42,7 +44,8 @@ function leer(){
    // Avance del microjuego del capítulo: solo después de los tres hallazgos y con datos reconocibles.
    const m=p.micro,tipo=rutas[i].microjuego;
    if(!anterior&&tipo&&datos.partida.paso===3&&m){
-    if(tipo==='bosque'&&['robles','jardin','hecho'].includes(m.fase))
+    if(tipo==='concierto'){const c=microConcierto(m);if(c)datos.partida.micro=c}
+    else if(tipo==='bosque'&&['robles','jardin','hecho'].includes(m.fase))
      datos.partida.micro={fase:m.fase,intentos:Number.isSafeInteger(m.intentos)?clamp(m.intentos,0,99):0,hallados:m.fase==='robles'?[]:plantasValidas(m.hallados)};
     else if(tipo==='barro'){const b=microBarro(m);if(b)datos.partida.micro=b}
     else if(tipo==='vigilantes'){const v=microVigia(m);if(v)datos.partida.micro=v}
@@ -86,6 +89,24 @@ function microMomentos(V,m,extra){
  return extra?{...r,...extra(m)}:r
 }
 const microVigia=m=>microMomentos(vigilantesParamo,m);
+/* Avance de El concierto del amanecer con datos reconocibles, o null. fase: practica, rondas o hecho. ronda va de 0 a 3
+   (3 es el final); orden son las dos especies de las rondas de reconocimiento; secuencia, las llamadas de la última
+   ronda (dos o tres, con las dos especies); lados, el orden de las dos tarjetas en cada ronda; respuesta, las aves ya
+   tocadas en la secuencia. Si el sorteo guardado no se reconoce, la actividad vuelve a la práctica sin perder nada más. */
+function microConcierto(m){
+ const ids=conciertoAmanecer.aves.map(a=>a.id),practica={fase:'practica',ronda:0,orden:[],secuencia:[],lados:[],resuelto:false,intentos:0,respuesta:[]};
+ if(!m||typeof m!=='object'||!['practica','rondas','hecho'].includes(m.fase))return null;
+ if(m.fase==='practica')return practica;
+ const par=l=>Array.isArray(l)&&l.length===2&&new Set(l).size===2&&l.every(k=>ids.includes(k));
+ const orden=par(m.orden)?[...m.orden]:null;
+ const secuencia=Array.isArray(m.secuencia)&&m.secuencia.length>=2&&m.secuencia.length<=3&&m.secuencia.every(k=>ids.includes(k))&&new Set(m.secuencia).size===2?[...m.secuencia]:null;
+ const lados=Array.isArray(m.lados)&&m.lados.length===3&&m.lados.every(par)?m.lados.map(l=>[...l]):null;
+ if(!orden||!secuencia||!lados)return m.fase==='hecho'?{...practica,fase:'hecho',ronda:3}:practica;
+ const ronda=m.fase==='hecho'?3:Number.isSafeInteger(m.ronda)?clamp(m.ronda,0,3):0;
+ const respuesta=ronda===2&&Array.isArray(m.respuesta)?m.respuesta.filter(k=>ids.includes(k)).slice(0,secuencia.length-1):[];
+ const resuelto=ronda<3&&m.resuelto===true;
+ return {fase:m.fase,ronda,orden,secuencia,lados,resuelto,intentos:Number.isSafeInteger(m.intentos)?clamp(m.intentos,0,99):0,respuesta:resuelto?[]:respuesta}
+}
 // En El poblado también se guardan la última conducta de cada persona (trato) y qué despedidas ya se animaron.
 function microComunidad(m){
  const conductas=new Set(comunidadPoblado.momentos.flatMap(mo=>Object.values(mo.conductas))),quienes=comunidadPoblado.personas;
@@ -215,6 +236,8 @@ function iniciar(n=0,modoLibre=false,continuar=false){
 }
 // Después de los tres hallazgos: el microjuego del capítulo si lo tiene y falta, y luego la decisión final.
 function cierre(){
+ // En El despertar, El concierto del amanecer reemplaza la pregunta final: al terminarlo se cierra el capítulo.
+ if(fase().microjuego==='concierto'){if(estado.micro?.fase!=='hecho')concierto.abrir();else completar();return}
  if(fase().microjuego==='bosque'&&estado.micro?.fase!=='hecho'){bosque.abrir();return}
  if(fase().microjuego==='barro'&&estado.micro?.fase!=='hecho'){barro.abrir();return}
  if(fase().microjuego==='vigilantes'&&estado.micro?.fase!=='hecho'){vigilantes.abrir();return}
@@ -491,10 +514,11 @@ window.addEventListener('keydown',e=>{
  }
 });
 window.addEventListener('keyup',e=>teclas.delete(e.key.length===1?e.key.toLowerCase():e.key));
-window.addEventListener('blur',()=>{dejarControl();if(juega)guardar()});
-window.addEventListener('pagehide',()=>{dejarControl();guardar()});
-document.addEventListener('visibilitychange',()=>{if(document.hidden&&juega){guardar();if(!panel.open)pausar()}});
-window.addEventListener('resize',()=>{dejarControl();reajustar();bosque.reajustar();barro.reajustar();vigilantes.reajustar();conducir.reajustar();comunidad.reajustar()});
+// Al perder el foco o la visibilidad se cancela cualquier canto del concierto y su silencio pendiente.
+window.addEventListener('blur',()=>{dejarControl();concierto.detener();if(juega)guardar()});
+window.addEventListener('pagehide',()=>{dejarControl();concierto.detener();guardar()});
+document.addEventListener('visibilitychange',()=>{if(document.hidden){concierto.detener();if(juega){guardar();if(!panel.open)pausar()}}});
+window.addEventListener('resize',()=>{dejarControl();reajustar();bosque.reajustar();barro.reajustar();vigilantes.reajustar();conducir.reajustar();comunidad.reajustar();concierto.reajustar()});
 let anterior=0,autoT=0;
 function cuadro(ms){
  const dt=Math.min(.35,(ms-anterior)/1000);

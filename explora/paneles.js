@@ -43,8 +43,8 @@ function cerrar(){
 function abrir(titulo,volver=cerrar,tipo=''){
  dejarControl();if(datos.voz)window.speechSynthesis?.cancel();
  atras=volver;vista=tipo;
- // Los microjuegos de los capítulos 3 a 7 usan un panel más ancho para sus láminas.
- panel.classList.toggle('amplio',['bosque','barro','vigia','conducir','comunidad'].includes(tipo));
+ // Los microjuegos de los capítulos 1 y 3 a 7 usan un panel más ancho para sus láminas.
+ panel.classList.toggle('amplio',['bosque','barro','vigia','conducir','comunidad','concierto'].includes(tipo));
  const c=$('contenido');c.replaceChildren();
  const cab=nodo('div','cab');let t=nodo('h2','',titulo,cab);t.id='encabezado';
  if(volver){
@@ -67,6 +67,8 @@ function pausar(){
  if(mundoGrande())boton('Ver el mapa',()=>plano(pausar),'',undefined,'map');
  const f=nodo('div','fila');boton('Rutas',()=>mapa(pausar),'',f,'map');boton('Álbum',()=>mostrarAlbum(pausar),'',f,'book');boton('Mi danta',()=>vestir(pausar),'',f,'hat');
  // En el páramo, Vigilantes del páramo también se abre desde aquí, sin mover a la danta hacia la carretera.
+ // En el parque de Vida libre se practica El concierto del amanecer, sin premios ni cambios en la aventura.
+ if(libre&&idEscena()==='parque')boton('El concierto del amanecer',()=>concierto.abrir('libre'),'',undefined,'bino');
  if(libre&&idEscena()==='paramo')boton('Vigilantes del páramo',()=>vigilantes.abrir('libre'),'',undefined,'bino');
  if(libre&&idEscena()==='carretera')boton('¡Ahora conducís vos!',()=>conducir.abrir('libre'),'',undefined,'book');
  if(libre&&idEscena()==='poblado')boton('Una comunidad amiga',()=>comunidad.abrir('libre'),'',undefined,'book');
@@ -242,9 +244,13 @@ function fuentes(volver){
  ['Manual de Plantas de Costa Rica · Dalia','https://www.mobot.org/Manual.Plantas/003736/S004056.html'],
  ['Manual de Plantas de Costa Rica · Chusquea','https://www.mobot.org/Manual.Plantas/050531/S050610.html'],
  ['International Oak Society · Roble','https://mail.internationaloaksociety.org/content/species-spotlight-quercus-costaricensis-liebm'],
+ ['SINAC · Diagnóstico del Parque Nacional Los Quetzales',fuentesAmanecer.diagnostico[1]],
+ ['Costa Rica Silvestre · Turista responsable',fuentesAmanecer.turista[1]],
  ['SINAC · Visita responsable','https://www.sinac.go.cr/ES/turismo/Documents/Visita%20segura%20y%20responsable.pdf']])enlace(parrafo(''),texto,en);
  nodo('h3','','Fotografías');
  for(let f of Object.keys(creditos))credito(f);
+ nodo('h3','','Cantos del amanecer');
+ concierto.creditos();
  parrafo('Danta, personajes, elementos de paisaje y animaciones adaptados de Huellas de Danta v9. Guardaparques animadas a partir de la hoja de personajes de Huellas de Danta v9. Tipografía Fredoka. Edición alternativa del proyecto BTMM_DantaGame1.','meta');
  enlace(parrafo('','meta'),'Licencia de la tipografía Fredoka','fredoka-OFL.txt');boton('Volver',volver,'principal')
 }
@@ -272,7 +278,7 @@ function mostrarAlbum(volver=cerrar){
  if(datos.insignias.length){
   nodo('h3','titulo-guardas','Insignias');
   const l=nodo('div','lista insignias');
-  for(const id of datos.insignias){const d=nodo('div','','',l),c=nodo('canvas','','',d);c.setAttribute('aria-hidden','true');({[detectivesBarro.insignia]:barro,[vigilantesParamo.insignia]:vigilantes,[conducirCarretera.insignia]:conducir,[comunidadPoblado.insignia]:comunidad}[id]||bosque).pintarInsignia(c,id,44);nodo('span','',insignias[id],d)}
+  for(const id of datos.insignias){const d=nodo('div','','',l),c=nodo('canvas','','',d);c.setAttribute('aria-hidden','true');({[conciertoAmanecer.insignia]:concierto,[detectivesBarro.insignia]:barro,[vigilantesParamo.insignia]:vigilantes,[conducirCarretera.insignia]:conducir,[comunidadPoblado.insignia]:comunidad}[id]||bosque).pintarInsignia(c,id,44);nodo('span','',insignias[id],d)}
  }
  boton('Jugar con fotos reales',()=>retoFoto(0,retornar),'principal');
  const l=nodo('div','lista');

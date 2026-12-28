@@ -129,6 +129,9 @@ const escenas={
   {id:'motas',z:210,tipo:'pantalla',provisional:'motas',dinamica:true},
   {id:'primerPlano',z:220,tipo:'pantalla',provisional:'primerPlano'}]},
  despertar:{horizonte:.245,semilla:97,paleta:['#8acfdc','#fff6c7','#b4d983','#7ab875','#438766','#42866b'],
+  // El concierto del amanecer pide el jilguero al abrir la libreta y la insignia solo al pintarla. No van en bajoDemanda
+  // porque El despertar es la escena de la carga inicial: se miden aparte (docs/contrato-arte.md, sección 24). Los cantos
+  // no son arte: son dos MP3 locales que se piden al escuchar (explora/concierto.js).
   capas:escenaProvisional({camino:{fase:0}})},
  robledal:{horizonte:.245,semilla:98,paleta:['#79bebb','#f9f1be','#a0c779','#5d9e75','#2a6c59','#306855'],
   capas:escenaProvisional({marco:'robles',camino:{fase:1}}),
