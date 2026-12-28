@@ -41,6 +41,7 @@ function mundo(W,H,datos={},{registro}={}){
  run(`
   function silenciar(){}
   let preguntas=0,detalles=0;const abrirReal=abrir;
+  const pintarConLuz=pintar;
   escenario=pintar=abrir=galeria=parrafo=boton=nodo=menuInicio=silenciar;
   cercaDe=()=>detalles++;
   pregunta=()=>{preguntas++;panel.open=true};cerrar=()=>panel.open=false;
@@ -3470,5 +3471,78 @@ test('El mapa del Cerro muestra los siete ambientes y la posición real, y abrir
   parrafo=parrafoReal;boton=botonReal;
   // El croquis cabe en un lienzo pequeño: a lo sumo 680 × 245 píxeles CSS con densidad 2.
   assert.ok(Math.min(680,390-32)*Math.max(150,Math.min(680,390-32)*.36)*4*4<2.7*1048576)
+ })()`)
+});
+
+test('La luz de Vida libre enlaza el alba, la mañana, la tarde y la noche sin un salto de color',()=>{
+ mundo(390,844).run(`(()=>{
+  const fases=[0,19,38,60].map(luzDelCerro);
+  assert.equal(fases[0].alba,1);assert.equal(fases[0].sol,1);
+  assert.equal(fases[1].alba+fases[1].tarde+fases[1].noche,0);
+  assert.equal(fases[2].tarde,1);assert.equal(fases[3].noche,1);assert.equal(fases[3].sol,0);
+  for(let n=0;n<=CICLO_LIBRE*10;n++){
+   const t=n/10,a=luzDelCerro(t),b=luzDelCerro(t-.1),c=luzDelCerro(t+CICLO_LIBRE);
+   for(const k of ['alba','tarde','noche','sol']){
+    assert.ok(a[k]>=0&&a[k]<=1,k+' dentro del intervalo');
+    assert.ok(Math.abs(a[k]-b[k])<.03,k+' fundido suave');
+    assert.ok(Math.abs(a[k]-c[k])<1e-10,k+' un solo reloj')
+   }
+  }
+  iniciar(R('parque'),true);tiempoLibre=83.75;panel.open=true;avanzar(.5);
+  assert.equal(tiempoLibre,83.75);panel.open=false;avanzar(.5);guardar();
+  assert.equal(datos.paseo.reloj,.25);
+  const luz=luzDelCerro(tiempoLibre);iniciar(R('parque'),true);
+  assert.deepEqual(luzDelCerro(tiempoLibre),luz)
+ })()`)
+});
+test('El cielo queda detrás del terreno, la bruma detrás de la danta y el cambio de hora reutiliza la franja',()=>{
+ for(const [w,h] of [[390,844],[844,390]])mundo(w,h).run(`(()=>{
+  iniciar(R('parque'),true);listo=true;datos.ciclo=true;
+  const g=${grabadora()},ll=g.llamadas;
+  for(const k of ['save','restore','translate','setTransform','fillRect','beginPath','ellipse','fill','drawImage','createLinearGradient','createRadialGradient'])ctx[k]=g[k];
+  const crear=document.createElement;let lienzos=0;
+  document.createElement=k=>{const c=crear(k);if(k==='canvas'){lienzos++;c.getContext=()=>${grabadora()}}return c};
+  mosaico.grupos=[{}];dibujarMosaico=()=>ll.push(['teselas']);capasDinamicas=()=>{};partida=()=>ll.push(['personajes']);
+  const pintarHora=t=>{ll.length=0;tiempoLibre=t;pintarConLuz();return ll.slice()};
+  const bruma=q=>q[0]==='drawImage'&&q[1]?.width===512&&q[1]?.height===80;
+  let a=pintarHora(60);
+  const suelo=a.findIndex(p=>p[0]==='teselas'),danta=a.findIndex(p=>p[0]==='personajes');
+  assert.ok(suelo>0&&danta>suelo);
+  assert.ok(a.some((q,i)=>q[0]==='ellipse'&&q[3]>10&&i<suelo),'luna antes del terreno');
+  assert.ok(a.some(bruma)&&a.every((q,i)=>!bruma(q)||(i>suelo&&i<danta)));
+  assert.equal(lienzos,2);assert.equal(pintarHora(38).filter(q=>q[0].startsWith('create')).length,0);
+  const posicion=t=>pintarHora(t).findLast(q=>q[0]==='translate'&&q[1]>0).slice(1);
+  assert.deepEqual(posicion(CICLO_LIBRE-.001),posicion(0),'el sol reaparece por el mismo lado');
+  const brumas=t=>pintarHora(t).filter(bruma).map(q=>q.slice(2));
+  assert.notDeepEqual(brumas(1),brumas(7));
+  datos.reducir=true;assert.deepEqual(brumas(1),brumas(7));assert.deepEqual(posicion(1),posicion(19));
+  a=pintarHora(60);assert.ok(!a.slice(a.findIndex(q=>q[0]==='personajes')).some(q=>q[0]==='ellipse'),'sin luciérnagas');
+  datos.ciclo=false;assert.deepEqual(pintarHora(1),pintarHora(65));assert.ok(!pintarHora(0).some(bruma));
+  datos.ciclo=true;iniciar(R('senderos'));assert.ok(!pintarHora(60).some(bruma),'sin cambios en Aventura');
+  assert.equal(lienzos,2)
+ })()`)
+});
+test('El recorte del fondo del Cerro usa píxeles enteros del lienzo y se omite con la cámara al fondo del mundo',()=>{
+ for(const [w,h] of [[1363,936],[390,844]])mundo(w,h).run(`(()=>{
+  iniciar(R('parque'),true);listo=true;datos.ciclo=true;
+  // Una densidad no entera deja la última columna a medio cubrir: el recorte tiene que abarcarla entera.
+  dpr=1.6798;canvas.width=Math.round(W*dpr);canvas.height=Math.round(H*dpr);
+  const g=${grabadora()},ll=g.llamadas;
+  for(const k of ['save','restore','translate','setTransform','fillRect','beginPath','rect','clip','ellipse','fill','drawImage','createLinearGradient','createRadialGradient'])ctx[k]=g[k];
+  const crear=document.createElement;document.createElement=k=>{const c=crear(k);if(k==='canvas')c.getContext=()=>${grabadora()};return c};
+  dibujarMosaico=()=>ll.push(['teselas']);capasDinamicas=()=>{};partida=()=>ll.push(['personajes']);
+  mosaico.base={inicio:H*.4,y:H*.35};
+  const pintarCon=(alto,y)=>{cam.y=y;mosaico.grupos=[{f:.3},{f:1,alto}];ll.length=0;tiempoLibre=19;pintarConLuz();return ll.slice(0,ll.findIndex(q=>q[0]==='teselas'))};
+  const fondoEntero=q=>q[0]==='drawImage'&&q[1]===fondo&&q.length===6&&q[4]===W&&q[5]===H;
+  let a=pintarCon(H*3,0);
+  const visible=clamp(inicioSuelo(mosaico.base)+4,0,H),r=a.find(q=>q[0]==='rect');
+  assert.deepEqual(r,['rect',0,0,canvas.width,Math.ceil(visible*dpr)],'recorte en píxeles enteros y a todo el ancho del lienzo');
+  assert.ok(a.findIndex(q=>q[0]==='clip')<a.findIndex(fondoEntero),'el fondo se dibuja entero dentro del recorte');
+  assert.ok(!a.some(q=>q[0]==='drawImage'&&q[1]===fondo&&q.length>6),'sin rectángulo de origen');
+  // Con la cámara al fondo, la última fila del terreno queda a medio cubrir y el fondo va entero, sin recorte.
+  a=pintarCon(H+600+2,600);
+  assert.ok(a.some(fondoEntero)&&!a.some(q=>q[0]==='clip'));
+  // Fuera de Vida libre no hay recorte.
+  iniciar(R('senderos'));a=pintarCon(H*3,0);assert.ok(a.some(fondoEntero)&&!a.some(q=>q[0]==='clip'))
  })()`)
 });

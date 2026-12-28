@@ -545,7 +545,7 @@ const capasProvisionales={
  primerPlano(g){frente(g)},
  // Relleno del suelo para mundos más altos que la pantalla: cubre lo que deja ver la cámara al bajar.
  suelo(g,e){
-  const y=e.inicio*1.1-e.y*.1;g.fillStyle=degradado(g,y,H,e.tema[3],e.tema[4],e.tema[5]);g.fillRect(0,y,W,H-y);
+  const y=inicioSuelo(e);g.fillStyle=degradado(g,y,H,e.tema[3],e.tema[4],e.tema[5]);g.fillRect(0,y,W,H-y);
   // Textura en coordenadas del terreno. Conserva el degradado y recibe la penumbra.
   const pasto=g!==lienzoNulo&&patron(g,'pastoParque');
   if(pasto){
@@ -678,7 +678,7 @@ function escenario(){
    const Wp=W,Hp=H,cx=cam.x,cy=cam.y;cam.x=cam.y=0;
    try{
     for(const c of capasOrdenadas(id)){
-     if(c.dinamica)continue;
+     if(c.dinamica||c.id==='astro'&&libre&&enCerro())continue;
      const fc=c.z>=200?0:grupoDe(c),gr=fc?mosaico.grupos[GRUPOS.indexOf(fc)-1]:null;
      W=gr?gr.ancho:Wp;H=fc===1?gr.alto:Hp;
      pintarCapa(c.z>=200?capa:fc===0?g:lienzoNulo,c,e,0)
@@ -818,10 +818,13 @@ function liberarFuera(){
  if(!peor)return false;
  peor[0].teselas.delete(peor[1]);soltarTesela(peor[2]);return true
 }
-function dibujarMosaico(g){
+function inicioSuelo(e){return e.inicio*1.1-e.y*.1}
+function dibujarMosaico(g,visible=H){
  mosaico.cuadro++;
  g.save();g.setTransform(1,0,0,1,0,0);
  for(const gr of mosaico.grupos){
+  // No copiar las franjas de fondo que quedarán debajo del terreno opaco.
+  const tope=gr.f===1?Infinity:Math.ceil(visible*dpr);
   const [i0,i1,j0,j1]=rangoVisible(gr),ox=cam.x*gr.f,oy=cam.y*gr.f,a=TESELA/gr.d;
   // Las teselas visibles que faltan se componen en el momento, juntas: nunca queda un hueco.
   let faltan=null;
@@ -829,12 +832,16 @@ function dibujarMosaico(g){
    if(!faltan)faltan=[i,i,j,j];else{faltan[0]=Math.min(faltan[0],i);faltan[1]=Math.max(faltan[1],i);faltan[2]=Math.min(faltan[2],j);faltan[3]=Math.max(faltan[3],j)}
   }
   if(faltan)componerBloque(gr,...faltan);
+  const recorte=tope>0&&tope<canvas.height;
+  if(recorte){g.save();g.beginPath();g.rect(0,0,canvas.width,tope);g.clip()}
   for(let j=j0;j<=j1;j++)for(let i=i0;i<=i1;i++){
    const t=gr.teselas.get(i+','+j);t.uso=mosaico.cuadro;
    // Bordes redondeados al píxel de la pantalla: dos teselas vecinas comparten el mismo borde exacto.
    const x0=Math.round((i*a-ox)*dpr),x1=Math.round(((i+1)*a-ox)*dpr),y0=Math.round((j*a-oy)*dpr),y1=Math.round(((j+1)*a-oy)*dpr);
+   if(y0>=tope)continue;
    g.drawImage(t.lienzo,MARGEN,MARGEN,TESELA,TESELA,x0,y0,x1-x0,y1-y0)
   }
+  if(recorte)g.restore()
  }
  g.restore();
  liberarLejanas();
@@ -1353,7 +1360,7 @@ function partida(){
  }
  if(tapir)tapir();
  capasDinamicas(100,210);
- if(esNoche()){
+ if(esNoche()&&!enCerro()){
   nocturno(t)
  }
  if(premioT>0){
@@ -1363,9 +1370,9 @@ function partida(){
   ctx.restore()
  }
 }
-function esNoche(){return libre&&datos.ciclo&&tiempoLibre%84>42}
+function esNoche(){return libre&&datos.ciclo&&tiempoLibre%CICLO_LIBRE>CICLO_LIBRE/2}
 function nocturno(t){
- const avance=tiempoLibre%84,suave=smoothstep(42,50,avance)*(1-smoothstep(76,84,avance));
+ const avance=tiempoLibre%CICLO_LIBRE,suave=smoothstep(42,50,avance)*(1-smoothstep(76,84,avance));
  const rng=semillaAzar(37);ctx.save();ctx.globalAlpha=suave;
  ctx.fillStyle=degradado(ctx,0,H,'#181f4fe6','#32326c7d','#0d2d4645');
  ctx.fillRect(0,0,W,H);
@@ -1377,15 +1384,211 @@ function nocturno(t){
  }
  ctx.restore()
 }
+// El Cerro comparte el reloj de la partida. Los fundidos se cierran a ambos lados de cero.
+function luzDelCerro(segundos){
+ const t=((segundos%CICLO_LIBRE)+CICLO_LIBRE)%CICLO_LIBRE;
+ const alba=1-smoothstep(1,15,t)+smoothstep(73,84,t);
+ const tarde=smoothstep(24,38,t)*(1-smoothstep(38,49,t));
+ const noche=smoothstep(39,51,t)*(1-smoothstep(71,84,t));
+ const sol=1-smoothstep(37,43,t)+smoothstep(78,84,t);
+ return {t,alba,tarde,noche,sol}
+}
+// Los astros quedan detrás de las montañas. La neblina va entre el paisaje y los
+// personajes. Ningún cambio de hora exige volver a componer el terreno o las poses.
+const luzCerro=(()=>{
+ let colores,banco;
+ // Mezclar los tonos del terreno en una miniatura evita dos o tres degradados
+ // superpuestos del tamaño de la pantalla durante el crepúsculo.
+ let luzSuelo;
+ function suelo(c,l){
+  if(!l.alba&&!l.tarde&&!l.noche)return;
+  if(!luzSuelo){
+   luzSuelo=document.createElement('canvas');luzSuelo.width=48;luzSuelo.height=64
+  }
+  const g=luzSuelo.getContext('2d'),k=64/H;
+  g.setTransform(48/W,0,0,k,0,0);g.clearRect(0,0,W,H);
+  if(l.alba){g.globalAlpha=l.alba;g.fillStyle=c.este;g.fillRect(0,0,W,H)}
+  if(l.tarde){g.globalAlpha=l.tarde;g.fillStyle=c.oeste;g.fillRect(0,0,W,H)}
+  if(l.noche){
+   const giro=Math.min(H*.4,cam.y*.68);
+   g.globalAlpha=l.noche;g.fillStyle=c.sombra;g.translate(0,-giro);g.fillRect(0,0,W,H+giro)
+  }
+  ctx.drawImage(luzSuelo,0,0,W,H)
+ }
+ const azar=semillaAzar(37);
+ const estrellas=Array.from({length:45},()=>[azar(),azar()*.195,.6+azar()*.98]);
+ const bichitos=Array.from({length:9},()=>[azar(),.35+azar()*.51]);
+ function preparar(){
+  if(colores&&colores.w===W&&colores.h===H&&colores.d===dpr)return colores;
+  const alto=H*.285,r=Math.min(W,H)*.075;
+  const cielo=(...c)=>degradado(ctx,0,alto,...c);
+  const halo=(a,b)=>{
+   const g=ctx.createRadialGradient(0,0,r*.4,0,0,r*3.1);
+   g.addColorStop(0,a);g.addColorStop(1,b);return g
+  };
+  const rasante=(derecha,a,b,c)=>{
+   const g=ctx.createLinearGradient(derecha?W:0,H*.02,derecha?0:W,H*.82);
+   g.addColorStop(0,a);g.addColorStop(.43,b);g.addColorStop(1,c);return g
+  };
+  colores={w:W,h:H,d:dpr,r,alto,
+   amanecer:cielo('#8a7ba8','#ffb081','#ffefa0'),
+   atardecer:cielo('#574475','#fe8064','#ffce72'),
+   azul:cielo('#112140','#234766','#83a9b4'),
+   claro:halo('#fbe2aada','#eaa44900'),luna:halo('#c1e8f674','#86d6ff00'),
+   este:rasante(true,'#ffdb7661','#ffbe713d','#59568247'),
+   oeste:rasante(false,'#ff995e68','#f06e3b56','#4f316c86'),
+   sombra:degradado(ctx,0,H*.84,'#10234600','#10234618','#18366098','#203b5e90','#10305681','#0f254b9c'),
+   horizonte:degradado(ctx,0,H*.11,'#132e5200','#132e52'),
+   penumbra:degradado(ctx,H*.83,H,'#162e5300','#0f234a70')
+  };
+  return colores
+ }
+ // Una sola franja de vapor de 512 × 80. Los bordes se funden al superponer
+ // la franja en el valle y también en los extremos de la charca. Las pinceladas se calculan una única vez.
+ function niebla(){
+  if(banco)return banco;
+  const cv=document.createElement('canvas');cv.width=512;cv.height=80;
+  const g=cv.getContext('2d'),rng=semillaAzar(848);
+  const nube=g.createRadialGradient(0,0,0,0,0,1);
+  nube.addColorStop(0,'#fffcf4b0');nube.addColorStop(.57,'#e1f4fc60');nube.addColorStop(1,'#d8eef900');
+  g.fillStyle=nube;
+  for(let i=0;i<34;i++){
+   const x=rng()*512,y=26+24*rng(),u=29+rng()*102,v=4+21*rng();
+   g.globalAlpha=.25+rng()*.46;
+   for(let j=-1;j<=1;j++){
+    const px=x+512*j;if(px+u<0||px-u>512)continue;
+    g.setTransform(u,0,0,v,px,y);g.fillRect(-1,-1,2,2)
+   }
+  }
+  g.setTransform(1,0,0,1,0,0);g.globalAlpha=1;
+  const borde=g.createLinearGradient(0,0,512,0);
+  borde.addColorStop(0,'#fff0');borde.addColorStop(.14,'#fff');
+  borde.addColorStop(.86,'#fff');borde.addColorStop(1,'#fff0');
+  g.globalCompositeOperation='destination-in';g.fillStyle=borde;g.fillRect(0,0,512,80);
+  return banco=cv
+ }
+ function velo(color,opacidad,h=H){
+  if(opacidad<=0)return;
+  ctx.globalAlpha=opacidad;ctx.fillStyle=color;ctx.fillRect(0,0,W,h)
+ }
+ function astro(x,y,r,halo,luna){
+  ctx.save();ctx.translate(x,y);ctx.fillStyle=halo;
+  const a=Math.min(W,H)*.234;
+  ctx.fillRect(-a,-a,2*a,2*a);
+  oval(ctx,0,0,r,r,luna?'#fff7d7':'#fff6bd');
+  if(luna){
+   oval(ctx,r*.37,-r*.33,r*.19,r*.18,'#ebdfa6');
+   oval(ctx,r*.51,r*.1,r*.09,r*.09,'#ebdfa6');
+   oval(ctx,-r*.32,r*.49,r*.14,r*.12,'#f3e9bf')
+  }
+  ctx.restore()
+ }
+ function cielo(l,visible){
+  const c=preparar();
+  if(!visible)return;
+  if(!l){astro(W*.74,H*.19,c.r,c.claro,false);return}
+  ctx.save();
+  velo(c.amanecer,l.alba*.79,Math.min(c.alto,visible));
+  velo(c.atardecer,l.tarde*.91,Math.min(c.alto,visible));
+  velo(c.azul,l.noche*.98,Math.min(c.alto,visible));
+  const quieto=datos.reducir;
+  if(l.noche>0){
+   ctx.globalAlpha=l.noche;
+   for(const [x,y,r] of estrellas)oval(ctx,x*W,H*y,r,r,'#fff8d4');
+   const u=quieto?.25:smoothstep(42,82,l.t);
+   astro(W*(.78-.56*u),H*(.142-.068*Math.sin(Math.PI*u))-cam.y*.12,c.r*.72,c.luna,true)
+  }
+  if(l.sol>0){
+   ctx.globalAlpha=l.sol;
+   const u=quieto?.12:l.t>=78?0:smoothstep(0,42,l.t);
+   astro(W*(.76-.54*u),H*(.152-.079*Math.sin(Math.PI*u))-cam.y*.14,c.r,c.claro,false)
+  }
+  ctx.restore()
+ }
+ function aire(l){
+  const c=colores;
+  ctx.save();
+  suelo(c,l);
+  // Más humedad junto al robledal y en la turbera, sin saltos en sus límites.
+  const x=estado.x,bosque=1-smoothstep(20,48,x);
+  const turbera=smoothstep(94,110,x)*(1-smoothstep(132,148,x));
+  const humedad=.32+.35*bosque+.68*turbera;
+  const viento=datos.reducir?0:Math.sin(TAU*l.t/CICLO_LIBRE)*H*.062;
+  const fuerza=(l.alba*.84+l.tarde*.35+l.noche*.17+.048)*humedad;
+  if(fuerza>.01){
+   const f=niebla(),w=Math.max(W*.94,H*.91),h=Math.min(.18*H,w*.18);
+   for(let i=0;i<2;i++){
+    const y=i?H*.41-cam.y*.21:H*.222-cam.y*.48;
+    if(y+h/2<0)continue;
+    const dx=i?cam.x*.57+viento*.52+w*.46:cam.x*.36+viento;
+    ctx.globalAlpha=fuerza*(i?.48:1);
+    const paso=w*.86;
+    for(let b=-((dx%paso+paso)%paso)-paso;b<W;b+=paso)if(b+w>0)ctx.drawImage(f,b,y-h/2,w,h)
+   }
+   if(turbera>0){
+    const a=zonaCharcaCerro();
+    if(a.cy-a.b<H+a.h&&a.cy>0&&a.cx>-a.w&&a.cx<W+a.w){
+     ctx.globalAlpha=fuerza*.56*turbera;
+     ctx.drawImage(f,a.cx-a.w*.64+viento*.28,a.cy-a.b-a.h*.16,a.w*1.25,a.h*.45)
+    }
+   }
+  }
+  ctx.restore()
+ }
+ function noche(l){
+  // Segundo plano más oscuro, una luz suave sobre las figuras del primer plano.
+  ctx.save();
+  const y=Math.round((H*.145-cam.y*.68)*dpr)/dpr,h=Math.ceil(H*.11*dpr)/dpr;
+  ctx.globalAlpha=l.noche*.245;
+  if(y+h>0){
+   ctx.save();ctx.translate(0,y);ctx.fillStyle=colores.horizonte;
+   ctx.fillRect(0,0,W,h);ctx.restore()
+  }
+  ctx.fillStyle='#132e52';ctx.fillRect(0,y+h,W,H-y-h);
+  ctx.globalAlpha=l.noche;ctx.fillStyle=colores.penumbra;ctx.fillRect(0,H*.83,W,H*.17);
+  if(!datos.reducir){
+   const t=l.t;
+   for(let i=0;i<bichitos.length;i++){
+    const [u,v]=bichitos[i],x=u*W+S*4*Math.sin(t+i),y=v*H+S*8*Math.cos(t*.8+i);
+    if(y<Y(12)||Math.abs(x-X(estado.x))<42*S&&Math.abs(y-Y(estado.y)+28*S)<42*S)continue;
+    ctx.globalAlpha=l.noche*(.55+.33*Math.sin(i+1.35*t));
+    oval(ctx,x,y,5*S,5*S,'#edff8933');oval(ctx,x,y,1.65*S,1.65*S,'#fff5a7')
+   }
+  }
+  ctx.restore()
+ }
+ return {cielo,aire,noche}
+})();
+
 function pintar(){
  if(!listo)return;
  ctx.setTransform(dpr,0,0,dpr,0,0);
- ctx.drawImage(fondo,0,0,W,H);
- if(mundoGrande()&&mosaico.grupos.length)dibujarMosaico(ctx);
+ const cerro=juega&&libre&&enCerro();
+ // El suelo del Cerro cubre desde la primera fila de la pradera. Se dejan
+ // cuatro píxeles de margen para el filtrado de las teselas en sus bordes.
+ // La última fila del terreno queda a medio cubrir en su tesela: con la cámara al fondo del mundo el fondo sigue
+ // entero debajo, como antes, para no dejar ver por esa fila lo que quedó del cuadro anterior.
+ const suelo=mosaico.grupos.find(gr=>gr.f===1);
+ const base=cerro&&suelo&&suelo.alto-cam.y>=H+4&&mosaico.base;
+ const visible=base?clamp(inicioSuelo(base)-cam.y+4,0,H):H;
+ if(visible===H)ctx.drawImage(fondo,0,0,W,H);
+ // Un recorte en píxeles enteros del lienzo, no un rectángulo de origen: el fondo se muestrea y se funde en su borde
+ // derecho igual que entero, también con densidades no enteras.
+ else if(visible>0){
+  ctx.save();ctx.setTransform(1,0,0,1,0,0);ctx.beginPath();ctx.rect(0,0,canvas.width,Math.ceil(visible*dpr));ctx.clip();
+  ctx.setTransform(dpr,0,0,dpr,0,0);ctx.drawImage(fondo,0,0,W,H);ctx.restore()
+ }
+ const luz=cerro&&datos.ciclo?luzDelCerro(tiempoLibre):null;
+ if(cerro)luzCerro.cielo(luz,visible);
+ if(mundoGrande()&&mosaico.grupos.length)dibujarMosaico(ctx,visible);
+ if(luz)luzCerro.aire(luz);
  capasDinamicas(0,100);
  if(juega)partida();else{portada();capasDinamicas(100,210)}
  capasDinamicas(210,220);
- ctx.drawImage(borde,0,0,W,H);
- capasDinamicas(220,Infinity)
+ // El marco de helechos ocupa solo el extremo inferior de esta escena.
+ if(cerro)ctx.drawImage(borde,0,borde.height*.80,borde.width,borde.height*.20,0,H*.80,W,H*.20);
+ else ctx.drawImage(borde,0,0,W,H);
+ capasDinamicas(220,Infinity);
+ if(luz&&luz.noche>0)luzCerro.noche(luz)
 }
 
