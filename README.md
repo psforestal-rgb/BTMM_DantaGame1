@@ -10,7 +10,7 @@ Juego educativo en HTML sobre la danta centroamericana (*Tapirus bairdii*) y el 
 2. Arrastrá la palanca de la esquina inferior derecha para caminar. Alejala del centro para acelerar y soltala para parar.
 3. Entrá en **Ajustes y ayuda** desde la portada o la pausa. En **Control de movimiento**, elegí **Izquierda**, **Derecha** o **Tocar**. También funcionan las flechas y WASD.
 4. Acercate a los objetivos del bosque. El hocico da pistas. Activá los binoculares y tocá una especie para observarla.
-5. Abrí el álbum para jugar con las guardaparques o reconocer plantas en fotos. Hay seis capítulos, 21 láminas y cuatro retos opcionales.
+5. Abrí el álbum para jugar con las guardaparques o reconocer plantas en fotos. Hay siete capítulos de Aventura (en la rama de integración, cuatro todavía provisionales), una ruta extra, 20 láminas y cuatro retos opcionales. En Vida libre el puesto, los senderos y el robledal forman un solo paisaje.
 
 El navegador guarda el lado elegido y el avance de Explora. La partida de GitHub Pages es independiente de la que se haya jugado en otros dominios.
 
@@ -54,6 +54,8 @@ build/mods/                módulos v9 (mundo, interfaz, sonido, bucle)
 tools/                     pruebas de lógica, caché y navegador
 versions/                  juegos anteriores con caché propia para la PWA de julio
 docs/revision-v9.md         revisión técnica de diciembre de 2026
+docs/contrato-arte.md       contrato técnico del arte para el rediseño de Explora
+docs/arquitectura-capitulos.md  orden de Aventura, Vida libre continua, partidas por id y escenas por capas
 docs/evaluacion-kawaii7/   informe de Z.ai sobre Kawaii 7
 docs/arquitectura-v1/      notas de la PWA de julio 2026
 sw.js                      limpia el service worker antiguo de la PWA

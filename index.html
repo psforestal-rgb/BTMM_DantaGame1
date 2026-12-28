@@ -10,18 +10,30 @@
 <link rel="icon" href="icono.svg" type="image/svg+xml">
 <link rel="preload" as="image" href="bosque.webp">
 <link rel="preload" as="font" type="font/woff2" href="fredoka-600.woff2" crossorigin>
-<link rel="stylesheet" href="estilo.css">
+<link rel="stylesheet" href="estilo.css?v=album-2">
 <script defer src="atlas.js"></script>
-<script defer src="paso.js?v=gestos-3"></script>
-<script defer src="plantas.js"></script>
-<script defer src="senderos.js"></script>
-<script defer src="quetzal.js"></script>
-<script defer src="paisaje.js?v=gestos-2"></script>
+<script defer src="paso.js?v=vida-libre-1"></script>
+<script defer src="plantas.js?v=turbera-2"></script>
+<script defer src="senderos.js?v=fotografo-1"></script>
+<script defer src="escenas.js?v=cerro-1"></script>
+<script defer src="recursos.js?v=paseo-1"></script>
+<script defer src="quetzal.js?v=aves-1"></script>
+<script defer src="paisaje.js?v=paseo-1"></script>
 <script defer src="equipo.js"></script>
 <script defer src="guardaparques.js"></script>
-<script defer src="juego.js?v=gestos-2"></script>
-<script defer src="palanca.js"></script>
-<script defer src="paneles.js?v=1.3.1"></script>
+<script defer src="sector.js?v=cerro-1"></script>
+<script defer src="corredor.js?v=paseo-1"></script>
+<script defer src="juego.js?v=paseo-1"></script>
+<script defer src="palanca.js?v=vida-libre-1"></script>
+<script defer src="paneles.js?v=paseo-1"></script>
+<script defer src="bosque.js?v=visitas-1"></script>
+<script defer src="barro.js?v=turbera-3"></script>
+<script defer src="libreta.js?v=fotografo-1"></script>
+<script defer src="vigilantes.js?v=carretera-1"></script>
+<script defer src="conducir.js?v=carretera-1"></script>
+<script defer src="comunidad.js?v=poblado-1"></script>
+<script defer src="concierto.js?v=movil-1"></script>
+<script defer src="fotografo.js?v=fotografo-1"></script>
 </head>
 <body>
 <div id="app">
@@ -29,11 +41,18 @@
 <section id="inicio" aria-label="Inicio">
   <div class="atajos"><button id="ajustes" class="circulo" aria-label="Ajustes y ayuda" data-ico="settings"></button><button class="circulo" id="sonido" aria-label="Sonidos del bosque" data-ico="sound"></button></div>
   <div id="titulo"><h1>Huellas <span>de Danta</span></h1>
-  <div class="cinta">Explora el Cerro</div></div>
+  <div class="cinta"><svg aria-hidden="true" viewBox="0 0 28 24" fill="currentColor"><path d="M26 12C17 13 10 8 10 1Q23 1 26 12M25 15C16 19 6 17 1 10Q16 6 25 15M25 17Q22 24 12 23Q15 17 25 17Z"/></svg>Explora el Cerro<svg aria-hidden="true" viewBox="0 0 28 24" fill="currentColor"><path d="M26 12C17 13 10 8 10 1Q23 1 26 12M25 15C16 19 6 17 1 10Q16 6 25 15M25 17Q22 24 12 23Q15 17 25 17Z"/></svg></div></div>
   <div class="portada">
     <div class="modos" role="group" aria-label="Dificultad"><button id="peques" aria-pressed="true">Peques <small>5–7</small></button><button id="grandes" aria-pressed="false">Grandes <small>8+</small></button></div>
-    <button class="principal" id="jugar" disabled>Preparando el bosque…</button>
-    <div class="fila"><button class="suave" id="rutas" data-ico="map">Rutas</button><button class="suave" id="album" data-ico="book">Álbum</button></div>
+    <div class="entradas">
+      <button class="principal" id="jugar" disabled>Preparando…</button>
+      <button id="libreInicio" disabled data-ico="hoja"><strong>Vida libre<small id="estadoPaseo">Explorar</small></strong></button>
+    </div>
+    <div class="atajos-campo">
+      <button id="rutas" data-ico="map">Rutas</button>
+      <button id="album" data-ico="book">Álbum</button>
+      <button id="ropaInicio" data-ico="hat">Mi danta</button>
+    </div>
   </div>
 </section>
 <section id="hud" hidden aria-label="Partida">
@@ -42,6 +61,7 @@
    <div id="meta" aria-live="polite" aria-atomic="true"><div id="lugar"></div><strong id="tarea"></strong><div id="avance"></div></div>
    <button class="circulo" id="pista" aria-label="Olfatear y pedir una pista" data-ico="sniff"></button>
   </div>
+  <button id="detener" class="suave" hidden data-ico="pause">Detener el paseo</button>
   <div class="abajo">
     <div class="acciones">
       <button class="circulo" id="cuaderno" aria-label="Abrir el álbum" data-ico="book"></button>
