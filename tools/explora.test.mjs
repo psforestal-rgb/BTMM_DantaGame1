@@ -3855,3 +3855,86 @@ test('Vuelo · un solo árbol o una sola horqueta, y las dos alas del colibrí c
   colibriCerro.pintar(g,0,0,108,v);assert.equal(simple,1)
  })()`)
 });
+
+test('Móvil · resize conserva la ruta guiada y la caminata del mapa, incluso en pausa',()=>{
+ for(const guiado of [true,false])mundo(390,844).run(`(()=>{
+  iniciar(R('parque'),true);datos.reducir=false;esperaCamino=1e9;
+  assert.ok(${guiado}?paseoGuiado():irA('paramo'));sim(.4);
+  const v=viaje,d=destino,estadoAntes=()=>JSON.stringify([viaje,destino,estado.x,estado.y,tiempoLibre]);
+  assert.ok(v&&d);
+  for(const [w,h,pausa] of [[844,390,false],[390,844,true],[390,777,true]]){
+   const previo=estadoAntes();panel.open=pausa;
+   canvas.clientWidth=w;canvas.clientHeight=h;oyentes.resize();
+   assert.equal(estadoAntes(),previo);assert.equal(viaje,v);assert.equal(destino,d);
+   assert.equal($('detener').hidden,false);assert.equal(panel.open,pausa)
+  }
+  panel.open=false;const x=estado.x;sim(.5);assert.notEqual(estado.x,x);
+  detenerViaje();oyentes.resize();assert.equal(viaje,null);assert.equal(destino,null);assert.equal($('detener').hidden,true)
+ })()`)
+});
+test('Móvil · el giro suelta el dedo y las teclas sin inventar otro destino',()=>{
+ mundo(390,844).run(`(()=>{
+  iniciar(R('parque'),true);datos.mando='derecha';apuntar('pointerdown',32,0);
+  teclas.add('d');sim(.1);assert.notEqual(mando.dedo,null);assert.notEqual(player.vx,0);
+  oyentes.resize();assert.equal(mando.dedo,null);assert.equal(teclas.size,0);assert.equal(player.vx,0);
+  datos.mando='tocar';ir(X(59),Y(70),false);assert.ok(destino);
+  oyentes.resize();assert.equal(destino,null);assert.equal(viaje,null)
+ })()`)
+});
+test('Móvil · un toque breve al quetzal se confirma al levantar el dedo aunque ya haya salido de ese punto',()=>{
+ for(const [w,h] of [[320,568],[390,844],[844,390],[1024,768]])mundo(w,h).run(`(()=>{
+  iniciar(R('parque'),true);datos.reducir=false;estado.x=W<H?21.3:23.8;estado.y=W<H?20:25;centrarCamara();
+  const o=objetos().find(a=>a.id==='ave');let resueltos=0;
+  for(const modo of ['tocar','derecha','izquierda'])for(const conLupa of [true,false]){
+   datos.mando=modo;enfocar=conLupa;libreId='otra';let oido;
+   inspeccion=z=>{oido=z?.id};
+   for(let i=260;i<=476;i+=2){
+    tiempoLibre=i/100;const q=aveDelCerro(o),x=o.x+q.x*o.h/172,y=o.y-.475*o.h+(q.y-35)*o.h/172;
+    const e={isPrimary:true,pointerId:6,clientX:x,clientY:y,preventDefault(){}};
+    if(encontrar(x,y)?.id!=='ave')continue;
+    oido=null;canvas.events.pointerdown(e);assert.equal(oido,null);
+    tiempoLibre+=.18;if(encontrar(x,y)?.id!=='ave')resueltos++;
+    canvas.events.pointerup({...e,clientX:x+2});
+    assert.equal(oido,'ave');assert.equal(destino,null)
+   }
+  }
+  assert.ok(resueltos>0)
+ })()`)
+});
+test('Móvil · la dalia sigue en su lugar y un arrastre o la cancelación del toque no capturan al ave',()=>{
+ mundo(390,844).run(`(()=>{
+  iniciar(R('parque'),true);datos.reducir=false;estado.x=75;estado.y=63;centrarCamara();
+  datos.mando='tocar';tiempoLibre=1.6;
+  const o=objetos().find(a=>a.id==='otra'),v=aveDelCerro(o);
+  const e={isPrimary:true,pointerId:9,clientX:o.x+o.h/108*v.x,clientY:o.y+o.h/108*(v.y-11),preventDefault(){}};
+  for(const evento of ['pointercancel','lostpointercapture','resize']){
+   canvas.events.pointerdown(e);assert.equal(arrastre.ave,'otra');
+   canvas.events.pointerup({...e,pointerId:10});assert.equal(arrastre.id,9);
+   if(evento==='resize')oyentes.resize();else canvas.events[evento](e);
+   canvas.events.pointerup(e);assert.equal(arrastre,null);assert.equal(destino,null)
+  }
+  const lejos={...e,clientX:e.clientX+54};
+  canvas.events.pointerdown(e);canvas.events.pointermove(lejos);canvas.events.pointerup(lejos);
+  assert.equal(destino?.id,null);dejarControl();
+  canvas.events.pointerdown(e);tiempoLibre+=.2;canvas.events.pointerup(e);
+  assert.deepEqual([destino.id,destino.x,destino.y],['otra',74,60]);
+  canvas.events.lostpointercapture(e);assert.equal(destino.id,'otra')
+ })()`)
+});
+test('Móvil · si un canto no responde se pausa y aparecen las pistas sin encimar otra voz',async()=>{
+ const env=mundo(390,844);
+ env.run(audioSimulado+`(()=>{
+  datos.peques=false;alConcierto();concierto.alternarCantos();concierto.comenzar();
+  for(let i=0;i<2;i++){concierto.elegir(concierto.correcta);concierto.siguiente()}
+  Audio.prototype.play=function(){this.paused=false;sonidos.sonando++;sonidos.plays.push(this.src);return new Promise(()=>{})};
+  const sec=JSON.stringify(concierto.correcta);
+  concierto.escuchar();assert.equal(sonidos.sonando,1);assert.equal(concierto.pistasVisibles,false);
+  const tarde=sonidos.creadas[0].onended;reloj.avanzar(8999);assert.equal(concierto.sinAudio,false);
+  reloj.avanzar(1);assert.equal(sonidos.sonando,0);assert.equal(concierto.sonando,-1);
+  assert.equal(concierto.sinAudio,true);assert.equal(concierto.pistasVisibles,true);
+  tarde();reloj.avanzar(20000);assert.equal(sonidos.plays.length,1);assert.equal(JSON.stringify(concierto.correcta),sec);
+  for(const ave of concierto.correcta)concierto.elegir(ave);
+  assert.equal(estado.micro.resuelto,true);concierto.salir();assert.equal(concierto.voces,0)
+ })()`);
+ await tic()
+});

@@ -97,7 +97,9 @@ const concierto=(()=>{
     espera=setTimeout(paso,650)
    };
    a.onended=listo;a.onerror=()=>{if(mio===turno)fallar()};
-   vigia=setTimeout(listo,9000);
+   // Sin el evento de fin, el audio podría seguir activo o empezar tarde.
+   // Detenerlo y mostrar las pistas, sin arrancar otra voz sobre la anterior.
+   vigia=setTimeout(()=>{if(mio===turno&&suena===a)fallar()},9000);
    try{a.currentTime=0}catch{}
    let p;
    try{p=a.play()}catch{fallar();return}

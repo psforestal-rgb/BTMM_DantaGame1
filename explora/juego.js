@@ -243,7 +243,8 @@ function actualizarMeta(hablar=false){
  $('avance').setAttribute('aria-label',libre?'Exploración libre':Math.min(estado.paso,3)+' de 3 hallazgos');
  if(hablar)voz(texto)
 }
-function pararPaso(){arrastre=null;teclas.clear();destino=null;viaje=null;player.vx=player.vy=0;botonDetener()}
+function soltarEntrada(){arrastre=null;teclas.clear();player.vx=player.vy=0}
+function pararPaso(){soltarEntrada();destino=null;viaje=null;botonDetener()}
 function dejarControl(){centrarPalanca();pararPaso()}
 function restablecer(){
  dejarControl();huellas=[];enfocar=false;$('observar').classList.remove('activo');
@@ -359,9 +360,9 @@ function bahiaCerro(px,py){
  const u=(px-X(0))/uX(),v=(py-Y(0))/uY();
  return planoCerro.bahias.some(([a,b,m,n])=>u>=a-.8&&u<=b+.8&&v>=m-3&&v<=n+.8)
 }
-function ir(px,py,tocar){
+function ir(px,py,tocar,objetivo=null){
  if(!juega||panel.open||espera>0)return;
- let o=tocar?encontrar(px,py):null;
+ const o=tocar?(objetivo??encontrar(px,py)):null;
  if(!o&&idEscena()==='paramo'&&py<rect.y){dejarControl();if(tocar)bahiaTocada(px,py);return}
  if(!o&&tocar&&libre&&enCerro()&&bahiaCerro(px,py)){dejarControl();vigilantes.abrir('libre');return}
  if(viaje){viaje=null;botonDetener()}
@@ -581,7 +582,10 @@ function avanzarPartida(dt){
 canvas.addEventListener('pointerdown',e=>{
  if(!juega||panel.open||espera>0||!e.isPrimary||mando.dedo!==null)return;
  e.preventDefault();prepararSonido();canvas.setPointerCapture?.(e.pointerId);
- arrastre={x:e.clientX,y:e.clientY,id:e.pointerId,drag:false}
+ // Al levantar el dedo el ave ya puede estar lejos. Guardar solo su id,
+ // sin dar premios ni iniciar la caminata antes de confirmar el toque.
+ const ave=libre&&enCerro()?objetos().find(o=>(o.id==='ave'||o.id==='otra')&&tocaAve(o,e.clientX,e.clientY))?.id:null;
+ arrastre={x:e.clientX,y:e.clientY,id:e.pointerId,drag:false,ave}
 });
 canvas.addEventListener('pointermove',e=>{
  if(!arrastre||e.pointerId!==arrastre.id||enfocar)return;
@@ -590,19 +594,24 @@ canvas.addEventListener('pointermove',e=>{
 });
 canvas.addEventListener('pointerup',e=>{
  if(!arrastre||e.pointerId!==arrastre.id)return;
- const tap=!arrastre.drag;arrastre=null;
- if(datos.mando==='tocar'||enfocar){ir(e.clientX,e.clientY,tap);return}
+ const tap=!arrastre.drag;
+ const ave=tap&&arrastre.ave&&Math.hypot(e.clientX-arrastre.x,e.clientY-arrastre.y)<8?
+  objetos().find(o=>o.id===arrastre.ave):null;
+ arrastre=null;
+ if(datos.mando==='tocar'||enfocar){ir(e.clientX,e.clientY,tap,ave);return}
  // Con palanca, un toque en el campo nunca deja una caminata pendiente.
  if(!tap)return;
- const o=encontrar(e.clientX,e.clientY);
+ const o=ave??encontrar(e.clientX,e.clientY);
  if(!o)return;
  if(['pizote','animal','ave','avecita','par'].includes(o.id)||sinAcercarse(o)){
-  ir(e.clientX,e.clientY,true)
+  ir(e.clientX,e.clientY,true,o)
  }else if(cerca(o))llegada(o);
  else aviso('Acercate con la palanca o usá los binoculares.',2.8)
 
 });
-canvas.addEventListener('pointercancel',e=>{if(e.pointerId===arrastre?.id)dejarControl()});
+for(const evento of ['pointercancel','lostpointercapture'])canvas.addEventListener(evento,e=>{
+ if(e.pointerId===arrastre?.id){arrastre=null;if(!viaje)dejarControl()}
+});
 const dirs=['ArrowRight','ArrowLeft','ArrowUp','ArrowDown','w','a','s','d'];
 window.addEventListener('keydown',e=>{
  if(!juega||panel.open||e.metaKey||e.ctrlKey||e.altKey)return;
@@ -622,7 +631,12 @@ window.addEventListener('keyup',e=>teclas.delete(e.key.length===1?e.key.toLowerC
 window.addEventListener('blur',()=>{dejarControl();concierto.detener();if(juega)guardar()});
 window.addEventListener('pagehide',()=>{dejarControl();concierto.detener();guardar()});
 document.addEventListener('visibilitychange',()=>{if(document.hidden){concierto.detener();if(juega){guardar();if(!panel.open)pausar()}}});
-window.addEventListener('resize',()=>{dejarControl();reajustar();bosque.reajustar();barro.reajustar();vigilantes.reajustar();conducir.reajustar();comunidad.reajustar();concierto.reajustar();fotografo.reajustar()});
+window.addEventListener('resize',()=>{
+ // La entrada manual pertenece a la pantalla anterior. Las etapas del mapa
+ // y del paseo guiado están en coordenadas de mundo y siguen vigentes.
+ centrarPalanca();soltarEntrada();if(!viaje)destino=null;
+ reajustar();bosque.reajustar();barro.reajustar();vigilantes.reajustar();conducir.reajustar();comunidad.reajustar();concierto.reajustar();fotografo.reajustar()
+});
 let anterior=0,autoT=0;
 function cuadro(ms){
  const dt=Math.min(.35,(ms-anterior)/1000);
