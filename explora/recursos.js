@@ -96,6 +96,12 @@ const recursos=(()=>{
   enUso=usar;liberar();
   return Promise.all([...usar].map(cargar))
  }
+ // Vida libre: el conjunto exacto de claves del tramo a la vista y del siguiente en el sentido de la marcha. Se
+ // conserva lo que una vista retiene; lo demás se libera.
+ function usar(claves){
+  enUso=new Set([...claves].filter(k=>entrada(k)));liberar();
+  return Promise.all([...enUso].map(cargar))
+ }
  // Bajo demanda: una vista pide sus claves al abrirse y las suelta al cerrarse. Mientras tanto quedan en memoria
  // aunque se recomponga la escena. Una clave sin registrar o que no carga se resuelve con null.
  function pedir(claves){
@@ -137,7 +143,7 @@ const recursos=(()=>{
   g.drawImage(img,sx,sy,sw,sh,-w*ax,-h*ay,w,h);return true
  }
  return {
-  entrada,imagen,cargar,preparar,pedir,soltar,retenida:k=>retenidas.has(k),clavesDe,celda,proporcion,dibujar,protegida:k=>PROTEGIDAS.has(k),
+  entrada,imagen,cargar,preparar,usar,enUso:()=>new Set(enUso),pedir,soltar,retenida:k=>retenidas.has(k),clavesDe,celda,proporcion,dibujar,protegida:k=>PROTEGIDAS.has(k),
   alCambiar(fn){alCambiar=fn}
  }
 })();

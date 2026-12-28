@@ -313,3 +313,10 @@ canvas.postal{display:block;margin:.4rem auto;border-radius:16px;border:2.5px so
  .barro .animal canvas{width:92px;height:66px}
  .barro .animal{min-height:48px}
 }
+
+/* Vida libre: detener la caminata hacia un lugar o el paseo guiado. Centrado bajo la meta, con 46 px de alto. */
+#detener{position:absolute;left:50%;transform:translateX(-50%);top:calc(var(--top) + 72px);z-index:4;font-size:1rem;padding-inline:18px}
+#detener:active{transform:translateX(-50%) translateY(2px) scale(.976)}
+@media(hover:hover){#detener:hover{transform:translateX(-50%) translateY(-2px)}}
+.destinos .suave{justify-content:flex-start;text-align:left;min-height:46px}
+.destinos .actual{background:#d9efcf}

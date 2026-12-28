@@ -39,16 +39,22 @@ function muestra(k){
  arte(g,k,160,115+h*.5,h);return c
 }
 // Mundo y cámara. Un capítulo con mundo.ancho mayor que 1 es más ancho que la pantalla y la cámara sigue a la danta.
+// Las abscisas van de 0 a 100 sobre todo el mundo, salvo en el de Vida libre, que va de 0 a 260 (mundo.escala, ver
+// corredor.js): en el parque y en Vida libre una unidad mide lo mismo, la vigésima parte del ancho de la zona de juego.
 const cam={x:0,y:0};
-const mundoActual=()=>juega?escenas[idEscena()]?.mundo:null;
+const mundoActual=()=>juega?terreno().mundo:null;
 function anchoMundo(){return mundoActual()?.ancho||1}
 function altoMundo(){return mundoActual()?.alto||1}
+function escalaX(){return mundoActual()?.escala||100}
 const mundoGrande=()=>anchoMundo()>1||altoMundo()>1;
 function mundoW(){return rect.w*anchoMundo()}
 function mundoH(){return rect.h*altoMundo()}
+// Píxeles por unidad del terreno en cada eje.
+function uX(){return mundoW()/escalaX()}
+function uY(){return mundoH()/100}
 function camMax(){return mundoW()-rect.w}
 function camMaxY(){return mundoH()-rect.h}
-function X(u){return rect.x+mundoW()*u/100-cam.x}
+function X(u){return rect.x+uX()*u-cam.x}
 function Y(v){return rect.y+mundoH()*v/100-cam.y}
 function reajustar(){
  W=canvas.clientWidth||innerWidth;H=canvas.clientHeight||innerHeight;
@@ -476,10 +482,12 @@ const capasProvisionales={
  },
  camino(g,e,c){camino(g,e.home,c.fase??e.i)},
  pradera(g,e){
-  const pc=Math.min(430,Math.floor(W*H/(S*S*900))),rng=e.rng,inicio=e.inicio;
+  // En Vida libre la pradera cubre solo el parque, con el mismo ancho y el mismo azar que en el capítulo 2.
+  const Wp=enCerro()?W-(anchoMundo()-5)*rect.w:W;
+  const pc=Math.min(430,Math.floor(Wp*H/(S*S*900))),rng=e.rng,inicio=e.inicio;
   for(let j=0;j<pc;j++){
    // Se consume el mismo azar aunque la mata quede fuera de la tesela que se compone.
-   const x=rng()*W,t=rng(),yy=lerp(inicio+3,H,t),big=S*(.45+t*.83),largo=(2+rng()*12)*big,dibuja=!fueraDeZona(x,yy,30*big);
+   const x=rng()*Wp,t=rng(),yy=lerp(inicio+3,H,t),big=S*(.45+t*.83),largo=(2+rng()*12)*big,dibuja=!fueraDeZona(x,yy,30*big);
    if(dibuja)oval(g,x,yy,largo,1.7*big,j%3===0?(e.colores?'#dde4a659':'#fff5bc59'):(e.colores?e.colores.sombra+'25':'#39714c25'));
    if(j%7===0){const h=(5+rng()*8)*big;if(dibuja)arte(g,'grass'+(1+j%2),x,yy,h)}
    if(j%13===0){
@@ -510,7 +518,7 @@ const capasProvisionales={
  marco(g,e,c){
   const rng=e.rng;
   for(let j=0;j<13;j++){
-   const x=rng()<.5?X(-4+rng()*4):X(100+rng()*4),v=rng();
+   const x=rng()<.5?X(-4+rng()*4):X(escalaX()+rng()*4),v=rng();
    if(c.omitir&&v>c.omitir[0]&&v<c.omitir[1])continue;
    if(c.especie==='robles'){const h=(64+73*rng())*S;if(!fueraDeZona(x,Y(v*98),h))arbol(g,j%2?'oak1':'oak2',x,Y(v*98),h,false,e.colores?.sombra)}
    else{const h=(37+rng()*28)*S;if(!fueraDeZona(x,Y(v*100),h))arte(g,c.especie==='bambu'?'bambu':j%2?'fern2':'shrub1',x,Y(v*100),h)}
@@ -551,6 +559,8 @@ const capasProvisionales={
    v.addColorStop(0,s+'00');v.addColorStop(1,s+Math.round(p.alfa*255).toString(16).padStart(2,'0'));
    g.fillStyle=v;g.fillRect(0,y,W,H-y)
   }
+  // Vida libre: el suelo de la turbera, el páramo, la carretera y el poblado entra con un fundido (corredor.js).
+  sueloCerro(g,y)
  }
 };
 // La franja queda fija al terreno. Una repetición por ancho de la zona de juego
@@ -572,6 +582,8 @@ function arteDeCapa(c){
  return !!c.claves?.some(k=>recursos.imagen(k))
 }
 function pintarCapa(g,c,e,t){
+ // Vida libre: la arboleda del horizonte cambia de banda con el ambiente (corredor.js).
+ if(c.id==='arboleda'&&!e.cerro&&enCerro()&&mundoGrande())return arboledaCerro(g,c,e,t,()=>pintarCapa(g,c,{...e,cerro:true,rng:e.rng},t));
  const provisional=capasProvisionales[c.provisional];
  if(arteDeCapa(c)){
   if(provisional&&!c.dinamica)provisional(lienzoNulo,e,c,t);
@@ -648,9 +660,13 @@ function escenario(){
  const g=fondo.getContext('2d');g.setTransform(dpr,0,0,dpr,0,0);
  const capa=borde.getContext('2d');capa.setTransform(dpr,0,0,dpr,0,0);capa.clearRect(0,0,W,H);
  const id=idEscena(),esc=escenas[id],home=!juega;
- // En memoria: el arte de esta escena y el de la siguiente de Aventura.
- const sig=home?aventura[0]:aventura[aventura.indexOf(rutas[estado.ruta])+1];
- recursos.preparar(id,escenaDe(sig));
+ // En memoria: el arte de esta escena y el de la siguiente de Aventura. En Vida libre, el del tramo a la vista y el
+ // de la pantalla siguiente en el sentido de la marcha (corredor.js).
+ if(!home&&enCerro())prepararCerro(true);
+ else{
+  const sig=home?aventura[0]:aventura[aventura.indexOf(rutas[estado.ruta])+1];
+  soltarCerro();recursos.preparar(id,escenaDe(sig))
+ }
  const e={home,i:home?0:estado.ruta,tema:esc.paleta,colores:esc.colores,rng:semillaAzar(esc.semilla),horizonte:esc.horizonte};
  e.y=H*e.horizonte;e.inicio=e.y+.049*H;
  componiendo=true;
@@ -880,7 +896,7 @@ function seguirEje(eje,pos,centro,lado,max,dt){
  }
 }
 function centrarCamara(dt){
- seguirEje('x',rect.x+mundoW()*estado.x/100,W/2,W,camMax(),dt);
+ seguirEje('x',rect.x+uX()*estado.x,W/2,W,camMax(),dt);
  seguirEje('y',rect.y+mundoH()*estado.y/100,rect.y+rect.h*.55,rect.h,camMaxY(),dt)
 }
 recursos.alCambiar(()=>{if(listo){escenario();pintar()}});
@@ -1011,6 +1027,11 @@ function aguaCharca(o){
 // El nivel depende de dónde pisa la danta dentro del agua visible, nunca del tiempo. Al parar se fija también la sombra.
 // Solo la charca de baño moja: la laguna y los espejos del humedal no tienen nivel.
 function nivelCharca(){
+ if(enCerro()){
+  // Vida libre: solo la charca del este moja. La laguna y los espejos del humedal no tienen nivel.
+  const a=zonaCharcaCerro(),d=Math.hypot((X(estado.x)-a.cx)/a.a,(Y(estado.y)-a.cy)/a.b);
+  return smoothstep(0,.6,1-d)
+ }
  if(!rasgo('charca'))return 0;
  const base=rutas[estado.ruta].objetos.find(o=>o[1]==='agua');
  if(!base)return 0;
@@ -1109,6 +1130,18 @@ function objetoVisible(o){
 }
 function lienzoObjeto(o){
  let [id,k,u,v,tam]=o,x=X(u),y=Y(v),h=S*tam;
+ // Objetos del este en Vida libre (corredor.js): la charca y el barro son zonas del suelo; los demás usan su arte si
+ // ya llegó. Se conserva k para el cuaderno y las reglas.
+ const extra=o[6];
+ if(extra){
+  if(extra.zona==='charca'){const z=zonaCharcaCerro();return {id,k,x,y,cx:z.cx,cy:z.cy,w:z.w,h:z.h,base:o}}
+  if(extra.zona==='barro'){const z=zonaBarroCerro();return {id,k,x:z.cx,y:z.cy,...z,base:o}}
+  const [imagen,alto]=extra;
+  if(Array.isArray(extra)&&recursos.imagen(imagen)){
+   const [ax,ay]=recursos.entrada(imagen).ancla||[.5,1];h=S*alto;const w=h*recursos.proporcion(imagen);
+   return {id,k,x,y,cx:x+(.5-ax)*w,cy:y+(.5-ay)*h,w,h,imagen,base:o}
+  }
+ }
  if(idEscena()==='poblado'){
   const p=dibujosPoblado[id],imagen=p&&recursos.imagen(p[0])?p[0]:null;
   if(imagen||id==='casa'||id==='roble'||id==='casa2'){
@@ -1223,7 +1256,7 @@ function pintarObjeto(o,t){
   }
   if(o.imagen==='visitanteCamara')arte(ctx,o.imagen,x,y,h,false,0,'reposo');
   else arte(ctx,o.imagen||k,x,y,h,k==='coati'||k==='danto',o.imagen?0:rot);
-  if(idEscena()==='poblado'&&id==='casa'&&recursos.imagen('casaPoblado')&&recursos.imagen('mascotasPoblado')){
+  if((idEscena()==='poblado'&&id==='casa'||id==='casaCerro')&&recursos.imagen('casaPoblado')&&recursos.imagen('mascotasPoblado')){
    // La ventana se coloca con relación a la fachada, también al girar.
    arte(ctx,'mascotasPoblado',x-w*.253,y-h*.262,w*.227/recursos.proporcion('mascotasPoblado'))
   }

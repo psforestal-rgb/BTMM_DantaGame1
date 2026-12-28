@@ -58,9 +58,8 @@ function leer(){
    }
    if(rasgo('carretera',i))datos.partida.y=Math.max(62,datos.partida.y)
   }
-  // Último lugar de la danta en el parque de Vida libre.
-  const q=raw.paseo;
-  if(q&&Number.isFinite(q.x)&&Number.isFinite(q.y))datos.paseo={x:clamp(q.x,2,98),y:clamp(q.y,escenas.parque.limiteDanta,98),dir:q.dir===-1?-1:1};
+  // Último lugar de la danta en Vida libre, con su versión (ver restaurarPaseo en corredor.js).
+  datos.paseo=restaurarPaseo(raw.paseo);
   if(anterior&&Object.keys(raw).length)datos.migrada=true
  }catch{sinGuardar=true}
 }
@@ -149,16 +148,20 @@ function plantasValidas(lista){
  return Array.isArray(lista)?[...new Set(lista.filter(k=>typeof k==='string'&&ids.includes(k)))]:[]
 }
 leer();
-let estado={},juega=false,libre=false,destino=null,pistaT=0,premioT=0,florecer=0,bocado=0,lugarActual='',bordeAvisado=false;
+let estado={},juega=false,libre=false,destino=null,pistaT=0,premioT=0,florecer=0,bocado=0,lugarActual='';
 let tiempoLibre=0,pendiente=0,espera=0,inactivo=0,avisado=false,libreId=null,finLibre=0,ultimoObjeto=null;
 let huellas=[],distPie=0,pie=1,enfocar=false,arrastre=null,pausaAuto=false;
+// Vida libre: caminata hacia un lugar del mapa o paseo guiado, pistas ya vistas y cuándo se anunció cada lugar.
+let viaje=null;
+const pistasVistas=new Set(),anunciados=new Map();
 const teclas=new Set(),panel=$('panel');
 const fase=()=>rutas[estado.ruta];
 const enRiesgo=()=>juega&&!libre&&rasgo('cazador')&&estado.paso===2&&datos.encuentro&&!datos.peques;
 function guardar(){
- // Aventura guarda su partida por id. Vida libre guarda solo el lugar de la danta en el parque y nunca toca la partida.
+ // Aventura guarda su partida por id. Vida libre guarda solo el lugar de la danta en el Cerro, su sentido y su reloj,
+ // y nunca toca la partida.
  if(juega&&!libre)datos.partida={ruta:rutas[estado.ruta].id,paso:estado.paso,x:estado.x,y:estado.y,dir:estado.dir,...(estado.micro?{micro:estado.micro}:{})};
- if(juega&&libre&&rutas[estado.ruta].id==='parque')datos.paseo={x:estado.x,y:estado.y,dir:estado.dir};
+ if(juega&&libre&&rutas[estado.ruta].id==='parque')datos.paseo={v:PASEO_VERSION,x:estado.x,y:estado.y,dir:estado.dir,reloj:tiempoLibre%CICLO_LIBRE};
  try{localStorage.setItem(KEY,JSON.stringify(datos));sinGuardar=false}catch{sinGuardar=true}
 }
 function ganar(id){
@@ -166,8 +169,10 @@ function ganar(id){
  datos.album.push(id);guardar();premioT=1.2;return true
 }
 function opcionesLibres(excluir){
- // Nada que buscar del otro lado de una carretera: cruzarla nunca es una meta.
- return objetos().filter(o=>o.id!==excluir&&o.base[5]&&o.id!=='par'&&(!rasgo('providencia')||o.base[2]<orillaCamino()[0]))
+ // Nada que buscar del otro lado de una carretera: cruzarla nunca es una meta. En el Cerro la búsqueda queda del mismo
+ // lado del camino a Providencia en que está la danta.
+ const [a,b]=orillaCamino(),este=estado.x>=b;
+ return objetos().filter(o=>o.id!==excluir&&o.base[5]&&o.id!=='par'&&(!rasgo('providencia')||(este?o.base[2]>b:o.base[2]<a)))
 }
 function retoLibre(){
  const lista=opcionesLibres(libreId);
@@ -178,7 +183,7 @@ function actual(){
  if(!libre)return fase().pasos[estado.paso]||null;
  let o=fase().objetos.find(o=>o[0]===libreId);
  if(!o)return null;
- let ficha=fichas[o[5]],nombre=({casa:'la cabaña',flor:'la dalia',otra:o[1]==='puya'?'la puya':'la flor del colibrí',ave:'el quetzal',avecita:'el quetzal',pizote:'el pizote',hoja:'la hoja del roble',fruto:'la bellota',arbol:'el roble',cojin:'el musgo',poza:'la charca',puya:'la puya',canas:'la chusquea',par:'la otra danta',macolla:'la chusquea',baya:'el arbusto con frutos',jardin:'la dalia del jardín',cerco:'el arbusto del cerco',animal:'el perezoso',viaje:'las semillas',retoño:'el brote',fruta:'los frutos',mirador:'el mirador'})[o[0]]||ficha?.[0]||'el paisaje';
+ let ficha=fichas[o[5]],nombre=({puyaParamo:'la puya del páramo',chusqueaParamo:'la chusquea del páramo',casa:'la cabaña',flor:'la dalia',otra:o[1]==='puya'?'la puya':'la flor del colibrí',ave:'el quetzal',avecita:'el quetzal',pizote:'el pizote',hoja:'la hoja del roble',fruto:'la bellota',arbol:'el roble',cojin:'el musgo',poza:'la charca',puya:'la puya',canas:'la chusquea',par:'la otra danta',macolla:'la chusquea',baya:'el arbusto con frutos',jardin:'la dalia del jardín',cerco:'el arbusto del cerco',animal:'el perezoso',viaje:'las semillas',retoño:'el brote',fruta:'los frutos',mirador:'el mirador'})[o[0]]||ficha?.[0]||'el paisaje';
  return [o[0],'Buscá '+nombre.toLowerCase(),'Encontrá '+nombre.toLowerCase(),ficha?.[2]||'Observá el paisaje.',ficha?.[2]||'¡Bien!']
 }
 let audio=null,enAguaAntes=false;
@@ -216,11 +221,12 @@ function aviso(texto='',t=3.3,leer=false){
  $('aviso').textContent=texto;$('aviso').hidden=!texto;pendiente=texto?t:0;
  if(leer&&texto)voz(texto)
 }
-// Nombre del lugar donde está la danta: en el parque cambia por ambiente sin pausa ni menú.
-function nombreLugar(){
+// Nombre del lugar donde está la danta: en el parque y en el Cerro cambia por ambiente sin pausa ni menú.
+function ambienteActual(){
  const amb=terreno().ambientes;
- return amb?amb.find(a=>estado.x<a.hasta).nombre:fase().nombre
+ return amb?amb.find(a=>estado.x<a.hasta)||amb.at(-1):null
 }
+function nombreLugar(){return ambienteActual()?.nombre||fase().nombre}
 function actualizarMeta(hablar=false){
  const r=fase(),prefijo=libre?'Vida libre':r.aventura?String(r.aventura):'Ruta extra';
  let p=actual(),titulo=prefijo+' · '+(libre?nombreLugar():r.nombre)+(rasgo('visitantes')?' · '+datos.puntos+' puntos':'');
@@ -231,23 +237,25 @@ function actualizarMeta(hablar=false){
  $('avance').setAttribute('aria-label',libre?'Exploración libre':Math.min(estado.paso,3)+' de 3 hallazgos');
  if(hablar)voz(texto)
 }
-function pararPaso(){arrastre=null;teclas.clear();destino=null;player.vx=player.vy=0}
+function pararPaso(){arrastre=null;teclas.clear();destino=null;viaje=null;player.vx=player.vy=0;botonDetener()}
 function dejarControl(){centrarPalanca();pararPaso()}
 function restablecer(){
  dejarControl();huellas=[];enfocar=false;$('observar').classList.remove('activo');
- pistaT=premioT=bocado=espera=florecer=inactivo=finLibre=tiempoLibre=0;bordeAvisado=false;
+ pistaT=premioT=bocado=espera=florecer=inactivo=finLibre=tiempoLibre=0;pistasVistas.clear();anunciados.clear();
  ultimoObjeto=null;avisado=false;libreId=null;enAguaAntes=false;aviso();resetDantaExpressions();gestureMode=datos.reducir?'off':'auto'
 }
 const esTutorial=()=>rutas[estado.ruta].id==='despertar'&&!estado.paso;
 const limites=()=>rutas[estado.ruta].limites||[2,98];
+// Un toque no lleva a la danta hasta el borde mismo del mundo.
+const limitesToque=()=>rutas[estado.ruta].toque||[3,97];
 function iniciar(n=0,modoLibre=false,continuar=false){
  prepararSonido();cerrar();if(juega&&!libre)guardar();
- // Vida libre conserva su reloj al cambiar de lugar desde el mapa.
- const reloj=juega&&libre&&modoLibre?tiempoLibre:0;
+ // Vida libre conserva su reloj al cambiar de lugar y al volver a una partida guardada.
+ let reloj=juega&&libre&&modoLibre?tiempoLibre:0;
  libre=modoLibre;juega=true;
  const p=rutas[n].inicio;
  if(continuar&&datos.partida)estado={...datos.partida,ruta:rutaDePartida(datos.partida.ruta)};
- else if(libre&&rutas[n].id==='parque'&&datos.paseo)estado={ruta:n,paso:0,...datos.paseo};
+ else if(libre&&rutas[n].id==='parque'&&datos.paseo){const {x,y,dir}=datos.paseo;estado={ruta:n,paso:0,x,y,dir};reloj=datos.paseo.reloj}
  else estado={ruta:n,x:p[0],y:p[1],paso:0,dir:1};
  restablecer();tiempoLibre=reloj;if(libre)retoLibre();lugarActual=nombreLugar();
  $('inicio').hidden=true;$('hud').hidden=false;
@@ -277,12 +285,13 @@ function cierre(){
  pregunta()
 }
 // El barro limpio de la turbera: en Vida libre abre Detectives del barro; en Aventura espera a los tres hallazgos.
-const esBarro=o=>!!o&&o.k==='barro'&&rutas[estado.ruta].id==='turbera';
+const esBarro=o=>!!o&&o.k==='barro'&&(rutas[estado.ruta].id==='turbera'||libre&&enCerro());
 // En Vida libre el roble veterano del parque abre El jardín del roble. El capítulo 2 conserva sus límites.
 const esVeterano=o=>libre&&!!o&&o.k==='robleVeterano'&&rutas[estado.ruta].id==='parque';
 // En Vida libre la libreta de un lugar se abre desde su árbol: el roble del refugio de La carretera, al sur del asfalto,
 // abre ¡Ahora conducís vos!, y el roble de la salida de El poblado, Una comunidad amiga de las dantas.
-const libretaDe=o=>libre&&!!o?({carretera:{espera:conducir},poblado:{roble:comunidad}}[rutas[estado.ruta].id]?.[o.id]||null):null;
+// En el Cerro el refugio de La carretera es refugioVia y el roble de la salida del poblado, robleSalida.
+const libretaDe=o=>libre&&!!o?({carretera:{espera:conducir},poblado:{roble:comunidad},parque:{refugioVia:conducir,robleSalida:comunidad}}[rutas[estado.ruta].id]?.[o.id]||null):null;
 function casa(){
  guardar();cerrar();juega=false;libre=false;restablecer();
  $('inicio').hidden=false;$('hud').hidden=true;menuInicio();escenario();pintar()
@@ -330,15 +339,24 @@ function inspeccion(o){
 }
 // En El poblado las personas, la casa y la soda se miran desde el sendero: tocarlas no lleva a la danta hasta ellas.
 function sinAcercarse(o){
- if(idEscena()!=='poblado')return '';
+ const poblado=idEscena()==='poblado',cerro=libre&&enCerro();
+ if(!poblado&&!cerro)return '';
  return {vecina:'La vecina trabaja en su huerta. La danta le da espacio y sigue por el sendero.',
   turista:'La visita mira desde la soda. La danta sigue por el sendero.',
-  casa:'El perro y el gato están en casa. La danta pasa por fuera.',casa2:'La soda es de la gente. La danta sigue por el sendero.'}[o.id]||''
+  ...(poblado?{casa:'El perro y el gato están en casa. La danta pasa por fuera.',casa2:'La soda es de la gente. La danta sigue por el sendero.'}:
+   {casaCerro:'El perro y el gato están en casa. La danta pasa por fuera.',soda:'La soda es de la gente. La danta sigue por el sendero.'})}[o.id]||''
+}
+// Un toque sobre una bahía del páramo, en el Cerro, abre Vigilantes del páramo. Las abscisas y ordenadas son del terreno.
+function bahiaCerro(px,py){
+ const u=(px-X(0))/uX(),v=(py-Y(0))/uY();
+ return planoCerro.bahias.some(([a,b,m,n])=>u>=a-.8&&u<=b+.8&&v>=m-3&&v<=n+.8)
 }
 function ir(px,py,tocar){
  if(!juega||panel.open||espera>0)return;
  let o=tocar?encontrar(px,py):null;
  if(!o&&idEscena()==='paramo'&&py<rect.y){dejarControl();if(tocar)bahiaTocada(px,py);return}
+ if(!o&&tocar&&libre&&enCerro()&&bahiaCerro(px,py)){dejarControl();vigilantes.abrir('libre');return}
+ if(viaje){viaje=null;botonDetener()}
  if(o&&sinAcercarse(o)){dejarControl();enfocar=false;$('observar').classList.remove('activo');aviso(sinAcercarse(o),3.8);return}
  if(enfocar){inspeccion(o);return}
  if(o&&['pizote','animal','ave','avecita','par'].includes(o.id)){
@@ -346,8 +364,8 @@ function ir(px,py,tocar){
   if(libre&&actual()?.[0]===o.id){llegada(o);return}
   inspeccion(o);return
  }
- const [x0,x1]=limites();
- let x=clamp((px-rect.x+cam.x)/mundoW()*100,Math.max(3,x0),Math.min(97,x1)),y=clamp((py-rect.y+cam.y)/mundoH()*100,1,98);
+ const [x0,x1]=limites(),[t0,t1]=limitesToque();
+ let x=clamp((px-rect.x+cam.x)/uX(),Math.max(t0,x0),Math.min(t1,x1)),y=clamp((py-rect.y+cam.y)/uY(),1,98);
  if(o){x=o.base[2];y=o.base[3]}
  if(rasgo('carretera')&&y<61){
   if(tocar)aviso('La carretera es peligrosa. Quedate del lado del bosque.',4.2);
@@ -423,21 +441,65 @@ function acertar(o){
  }
  guardar()
 }
-// Al pasar de un ambiente a otro del parque cambia el nombre del lugar; la danta sigue caminando.
+// Al pasar de un ambiente a otro cambia el nombre del lugar; la danta sigue caminando. No se reinicia nada: la misma
+// partida, el mismo reloj, la misma cámara y las mismas visitas. El nombre se anuncia al cambiar, nunca dos veces
+// seguidas si la danta va y vuelve sobre el límite.
 function cambioDeLugar(){
  const nombre=nombreLugar();
- if(nombre!==lugarActual){lugarActual=nombre;actualizarMeta();if(libre&&pendiente<=0)aviso(nombre,2.2)}
- // En el borde este del parque empieza el camino a la turbera, que por ahora se visita desde el mapa.
- if(libre&&rutas[estado.ruta].id==='parque'){
-  if(estado.x>96&&!bordeAvisado){bordeAvisado=true;aviso('La turbera queda más allá. Por ahora la visitás desde el mapa de Vida libre.',4.5)}
-  else if(estado.x<92)bordeAvisado=false
+ if(nombre===lugarActual)return;
+ lugarActual=nombre;
+ // Al cruzar el camino a Providencia, una búsqueda que quedó del otro lado se cambia por una de este lado.
+ if(libre&&enCerro()){
+  const o=fase().objetos.find(o=>o[0]===libreId),[a,b]=orillaCamino();
+  if(o&&(estado.x>=b?o[2]<a:o[2]>b))retoLibre()
  }
+ actualizarMeta();
+ const antes=anunciados.get(nombre);
+ if(libre&&pendiente<=0&&!(antes>=tiempoLibre-20)){aviso(nombre,2.2);anunciados.set(nombre,tiempoLibre)}
+}
+/* Caminar hasta un lugar elegido en el mapa o recorrer el paseo guiado. La danta camina: nunca salta. Si viene un carro por
+   el lastre, espera en la orilla y sigue. La palanca, un toque, el teclado o Detener devuelven el control al instante. */
+function irA(id){
+ const a=ambientesCerro.find(h=>h.id===id);
+ if(!a||!libre||!enCerro())return false;
+ dejarControl();viaje={etapas:[a],i:0,guiado:false,parada:0};botonDetener();
+ aviso('Vamos hacia '+a.nombre.replace(/^El /,'el ').replace(/^La /,'la ').replace(/^Los /,'los ')+'.',2.6);
+ return true
+}
+function paseoGuiado(){
+ if(!libre||!enCerro())return false;
+ dejarControl();viaje={etapas:etapasPaseo(estado.x),i:0,guiado:true,parada:0};botonDetener();
+ aviso('Paseo guiado. Podés tomar el control cuando quieras.',3.4);
+ return true
+}
+function detenerViaje(){
+ if(!viaje)return;
+ viaje=null;destino=null;botonDetener();aviso('El paseo se detuvo. La danta espera tu señal.',2.8)
+}
+function botonDetener(){const b=$('detener');if(b)b.hidden=!viaje}
+function avanzarViaje(dt){
+ if(!viaje)return;
+ const e=viaje.etapas[viaje.i];
+ if(!e){viaje=null;botonDetener();return}
+ if(viaje.parada>0){viaje.parada-=dt;return}
+ const lejos=Math.hypot((e.x-estado.x)*uX(),(e.y-estado.y)*uY());
+ if(lejos<Math.max(6,6*S)){
+  // Llegó: una sola pista por lugar en este paseo y una breve parada si el paseo sigue.
+  destino=null;
+  if(!pistasVistas.has(e.id)){pistasVistas.add(e.id);aviso(e.nombre+' · '+e.pista,4.2)}
+  else aviso(e.nombre,2.2);
+  viaje.i++;viaje.parada=viaje.i<viaje.etapas.length?2:0;
+  if(viaje.i>=viaje.etapas.length){viaje=null;botonDetener()}
+  return
+ }
+ if(!destino)destino={x:e.x,y:e.y,id:null}
 }
 function caminar(dt){
  let dx=0,dy=0,paso=Math.min(540,Math.max(165,239*S))*dt,objetivo=null;
  let x=X(estado.x),y=Y(estado.y),llego=false;
  let vx=Number(teclas.has('ArrowRight')||teclas.has('d'))-Number(teclas.has('ArrowLeft')||teclas.has('a'));
  let vy=Number(teclas.has('ArrowDown')||teclas.has('s'))-Number(teclas.has('ArrowUp')||teclas.has('w'));
+ if((mando.dedo!==null||vx||vy)&&viaje){viaje=null;botonDetener()}
  if(mando.dedo!==null){
   destino=null;dx=mando.x*paso;dy=mando.y*paso;
  }else if(vx||vy){destino=null;const d=Math.hypot(vx,vy);dx=vx/d*paso;dy=vy/d*paso}
@@ -450,7 +512,7 @@ function caminar(dt){
   if(d<=freno+paso+.1){destino=null;llego=true}
  }
  const ax=estado.x,ay=estado.y,[x0,x1]=limites();
- estado.x=clamp(ax+dx*100/mundoW(),x0,x1);estado.y=evitarVía(ay+dy*100/mundoH());
+ estado.x=clamp(ax+dx/uX(),x0,x1);estado.y=evitarVía(ay+dy/uY());
  frenarEnCamino(ax);cambioDeLugar();
  dx=X(estado.x)-x;dy=Y(estado.y)-y;
  if(Math.abs(dx)>.1)estado.dir=Math.sign(dx);
@@ -496,8 +558,10 @@ function avanzarPartida(dt){
   return
  }
  if(!libre&&estado.paso===3){cierre();return}
- if(!enfocar)caminar(dt);
+ if(!enfocar){avanzarViaje(dt);caminar(dt)}
  centrarCamara(dt);avanzarSector(dt);
+ // El arte del tramo siguiente se pide antes de llegar (corredor.js).
+ if(libre)prepararCerro();
  inactivo+=dt;
  if(datos.peques&&!avisado&&inactivo>9&&!pendiente&&!enfocar&&!libre){olfato()}
  if(finLibre>0)finLibre-=dt

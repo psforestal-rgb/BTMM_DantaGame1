@@ -14,8 +14,9 @@ const SECTOR=Object.freeze({
  pasoVisitante:26,           // unidades S por segundo al caminar
  acercarse:45,retroceso:70   // unidades S por segundo al acercarse o al retroceder, siempre sobre el trazado
 });
-// Terreno de la escena actual. Solo el parque tiene carreteras y visitantes.
-const terreno=()=>escenas[idEscena()]||{};
+// Terreno de la escena actual. Solo el parque tiene carreteras y visitantes. Vida libre usa el terreno completo del
+// Cerro (corredor.js): el del parque más los cuatro ambientes del este.
+const terreno=()=>(juega&&rutas[estado.ruta]?.terreno)||escenas[idEscena()]||{};
 const orillaCamino=()=>{const [a,b]=terreno().providencia||[0,0];return [a-.5,b+.5]};
 const enCamino=x=>{const [a,b]=orillaCamino();return x>a&&x<b};
 let vehiculoCamino=null,esperaCamino=12,avisoCaminoT=0;
@@ -23,7 +24,7 @@ let visitantes=[];
 const caminoOcupado=()=>!!vehiculoCamino;
 const azarEntre=(a,b)=>a+(b-a)*Math.random();
 // Longitud de un tramo de sendero en píxeles, con las proporciones actuales del mundo.
-function largoTramo(a,b){return Math.hypot((b[0]-a[0])*mundoW()/100,(b[1]-a[1])*mundoH()/100)}
+function largoTramo(a,b){return Math.hypot((b[0]-a[0])*uX(),(b[1]-a[1])*uY())}
 // Punto del trazado a una distancia s del inicio: abscisa, ordenada, sentido, tramo y fracción del tramo.
 function puntoSendero(linea,s){
  for(let i=0;i<linea.length-1;i++){
@@ -173,6 +174,22 @@ function patron(g,k){
 }
 function interamericana(g){
  const [a,b]=terreno().interamericana.map(Y),m=(a+b)/2;
+ // En Vida libre la calzada se curva hacia el norte después del parque: se dibuja por franjas angostas desplazadas.
+ const curva=terreno().curva;
+ if(curva){
+  const u0=Math.max(0,(-rect.x)/uX()-2),u1=(W-rect.x)/uX()+2,paso=.5;
+  // Hasta el final del parque, recta como en el capítulo 2.
+  g.save();g.beginPath();g.rect(0,a-20*S,Math.max(0,X(100)),b-a+40*S);g.clip();viaRecta(g,a,b,m);g.restore();
+  for(let u=Math.max(100,Math.floor(u0/paso)*paso);u<u1;u+=paso){
+   const x0=X(u),x1=X(u+paso),dy=curva(u+paso/2)*uY();
+   if(zonaTesela&&(x1<zonaTesela[0]||x0>zonaTesela[2]))continue;
+   g.save();g.beginPath();g.rect(x0,a+dy-20*S,x1-x0+.6,b-a+40*S);g.clip();g.translate(0,dy);viaRecta(g,a,b,m);g.restore()
+  }
+  return
+ }
+ viaRecta(g,a,b,m)
+}
+function viaRecta(g,a,b,m){
  // Con arte: un tramo horizontal que se repite, escalado al alto de la vía (sección 14 del contrato).
  const tramo=recursos.imagen('interamericanaTramo');
  if(tramo){
@@ -260,7 +277,7 @@ const orillasParque=[
 // a lo largo del sendero se conservan y las teselas comparten el mismo cálculo.
 let ultimoPlanOrillas;
 function planOrillas(e){
- const red=terreno().trazados.senderos,w=mundoW(),h=mundoH(),p=ultimoPlanOrillas;
+ const red=terreno().trazados.senderos,w=uX()*100,h=mundoH(),p=ultimoPlanOrillas;
  if(p&&p.red===red&&p.entrada===e&&p.w===w&&p.h===h&&p.escala===S)return p.lista;
  const lista=[],cw=e.ancho/e.columnas,ch=e.alto/e.filas;
  red.forEach((linea,n)=>{
@@ -306,7 +323,7 @@ function redSenderos(g){
 // Marco de referencia de un teléfono (mismas proporciones que reajustar en paisaje.js), en píxeles CSS.
 function marcoReferencia(w,h,m){
  const an=w/h>=1.2,s=an?Math.min(h/477,w/740):Math.min(w/421,h/730),rw=Math.min(.954*w,h*1.76),rh=h*(an?.461:.516);
- return {S:s,X:u=>rw*m.ancho*u/100,Y:v=>rh*m.alto*v/100}
+ return {S:s,X:u=>rw*m.ancho*u/(m.escala||100),Y:v=>rh*m.alto*v/100}
 }
 function tramoEn(f,px,py,a,b){
  const ax=f.X(a[0]),ay=f.Y(a[1]),dx=f.X(b[0])-ax,dy=f.Y(b[1])-ay,l=dx*dx+dy*dy;
@@ -380,14 +397,20 @@ function arbolesBosque(g){
  for(const p of planBosque())if(p.grande)pintarArbolBosque(g,p,X(p.u),Y(p.v),p.hS*S)
 }
 Object.assign(capasProvisionales,{interamericana,providencia:caminoProvidencia,claro:claroPuesto,senderos:redSenderos,bosque:bosqueSenderos});
-// Tránsito de la Interamericana de lado a lado del mundo, por los dos carriles.
+// Tránsito de la Interamericana de lado a lado del mundo, por los dos carriles. En Vida libre hay cuatro vehículos cada
+// cinco pantallas, con la misma velocidad, y cada uno sigue la curva de la calzada sin salir de su carril.
 function traficoSector(t){
  const v=datos.reducir?5:t,ancho=mundoW()+200*S,[a,b]=terreno().interamericana,h=Math.min(36*S,rect.h*.15,(Y(b)-Y(a))*1.6);
- for(let k=0;k<4;k++){
-  const ida=k%2,x=((v*(ida?110:90)*S+k*ancho/4)%ancho)-100*S;
-  const name=['veh_car_blue','veh_car_yellow','veh_suv','veh_car_red'][k];
+ const curva=terreno().curva,n=curva?4*Math.ceil(anchoMundo()/5):4;
+ for(let k=0;k<n;k++){
+  const ida=k%2,x=((v*(ida?110:90)*S+k*ancho/n)%ancho)-100*S;
+  const name=['veh_car_blue','veh_car_yellow','veh_suv','veh_car_red'][k%4];
   // Las ruedas sobre cada carril: el de ida en la mitad cercana y el de vuelta en la lejana.
-  arte(ctx,name,ida?X(0)+x:X(100)-x,Y(lerp(a,b,ida?.92:.5)),h,!ida)
+  const px=ida?X(0)+x:X(escalaX())-x;
+  if(px<-120*S||px>W+120*S)continue;
+  let y=Y(lerp(a,b,ida?.92:.5)),giro=0;
+  if(curva){const u=(px-X(0))/uX();y+=curva(u)*uY();giro=Math.atan((curva(u+.5)-curva(u-.5))*uY()/uX())*(ida?1:-1)}
+  arte(ctx,name,px,y,h,!ida,giro)
  }
 }
 function pintarVisitante(v){
@@ -436,6 +459,7 @@ function dibujablesSector(){
   }
  }
  if(rasgo('visitantes'))for(const v of visitantes)lista.push({y:Y(v.y),x:X(v.x),w:40*S,h:90*S,pintar:()=>pintarVisitante(v)});
+ if(terreno().cerro)lista.push(...dibujablesCerro());
  if(rasgo('providencia')&&vehiculoCamino)lista.push({y:Y(vehiculoCamino.y),x:X((terreno().providencia[0]+terreno().providencia[1])/2),w:50*S,h:40*S,pintar:pintarVehiculoCamino});
  return lista
 }

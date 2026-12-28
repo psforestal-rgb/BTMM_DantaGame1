@@ -276,6 +276,8 @@ const escenas={
   {id:'interamericana',z:84,tipo:'zona',provisional:'interamericana'},
   {id:'providencia',z:85,tipo:'zona',provisional:'providencia'},
   {id:'claro',z:86,tipo:'zona',provisional:'claro'},
+  // Vida libre: la turbera, el páramo, la carretera y el poblado al este del parque (corredor.js). En el capítulo 2 no dibuja nada.
+  {id:'este',z:87,tipo:'zona',provisional:'ambientesCerro'},
   {id:'bosque',z:88,tipo:'dispersos',provisional:'bosque'},
   {id:'marco',z:95,tipo:'dispersos',provisional:'marco',especie:'robles',omitir:[0,.1]},
   {id:'motas',z:210,tipo:'pantalla',provisional:'motas',dinamica:true},
