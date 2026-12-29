@@ -74,7 +74,7 @@ async function recorrer(guardar=[]){
 
  // Visitantes.
  const v=visitantes.find(v=>v.trazado==='senderos')||visitantes[0];
- fijar(Math.min(250,v.x+7),v.y,0);await arte();
+ fijar(Math.min(250,v.x+3.5),v.y,0);await arte();
  for(let i=0;i<3;i++){pasos(10);pintar();foto('visitantes-'+i)}
  v.estado='foto';v.t=1;pintar();foto('visitante-foto');
  vehiculoCamino={dir:1,y:40,tipo:1};fijar(84,45,0);await arte();pintar();foto('vehiculo');vehiculoCamino=null;
