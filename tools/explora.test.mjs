@@ -4212,3 +4212,22 @@ test('Recursos · tras un error compartido solo la solicitud vigente prueba la v
  assert.equal(cuenta.descargas.length,2);assert.equal(cuenta.decodificaciones.length,1);
  assert.equal(r.imagen('sol').u,'arte/comun/sol.webp?v=1')
 });
+
+test('Mosaico · solo recompone si llega arte que consultó o si cambió el bloque visible',()=>{
+ const env=mundo(390,844),fuente=readFileSync(join(dir,'paisaje.js'),'utf8');
+ const escena=fuente.slice(fuente.indexOf('function escenario(){'),fuente.indexOf('\n// Profundidad de cada capa'));
+ const conservar=fuente.slice(fuente.indexOf('function conservarMosaico(){'),fuente.indexOf('recursos.alCambiar('));
+ const aviso=fuente.match(/recursos\.alCambiar\([\s\S]*?\n\}\);/)[0];
+ env.run(`globalThis.Path2D=class{};dibujo=()=>({});for(const c of [fondo,borde])c.getContext=()=>${grabadora()};
+  document.createElement=()=>{const g=${grabadora()};return {width:0,height:0,getContext:()=>g}};
+  escenario=${escena.trim()};let compuestos=0,cuadros=0;const real=escenario;escenario=()=>{compuestos++;real()};pintar=()=>cuadros++;
+  ${conservar}
+  let avisar;recursos.alCambiar=f=>{avisar=f};${aviso}
+  listo=true;iniciar(R('parque'),true);real();dibujarMosaico(${grabadora()});compuestos=cuadros=0;
+  assert.ok(mosaico.usadas.has('pastoParque')&&mosaico.usadas.has('cieloParque'));
+  avisar(['robleAdulto']);assert.equal(compuestos,0);assert.equal(cuadros,1);
+  avisar(['pastoParque']);assert.equal(compuestos,1);
+  avisar(undefined);assert.equal(compuestos,2);
+  dibujarMosaico(${grabadora()});cam.x+=mosaico.grupos[2].lado;dibujarMosaico(${grabadora()});
+  avisar(['robleAdulto']);assert.equal(compuestos,3)`)
+});

@@ -675,6 +675,7 @@ function escenario(){
  consultadas=mundoGrande()?null:new Set();recursos.observar(consultadas);
  try{
   reiniciarMosaico(id,{...e,semilla:esc.semilla});
+  if(mundoGrande()){recursos.observar(mosaico.usadas=new Set());mosaico.listas=new Set()}
   if(!mundoGrande())for(const c of capasOrdenadas(id)){if(!c.dinamica)pintarCapa(c.z>=200?capa:g,c,e,0)}
   else{
    // Lo fijo (cielo y astro) va al fondo y lo de adelante al borde; el resto se compone por teselas.
@@ -727,7 +728,7 @@ function soltarTesela(t){
 }
 function reiniciarMosaico(id,base){
  for(const gr of mosaico.grupos)for(const t of gr.teselas.values())soltarTesela(t);
- mosaico.grupos=[];mosaico.id=id;mosaico.base=base;
+ mosaico.grupos=[];mosaico.id=id;mosaico.base=base;if(mosaico.usadas)consultadas=null;mosaico.usadas=null;
  if(!mundoGrande()){for(const c of mosaico.reserva)c.width=c.height=0;mosaico.reserva.length=0;mosaico.bytes=0;return}
  const d=densidadMosaico();
  mosaico.grupos=GRUPOS.slice(1).map(f=>{
@@ -740,6 +741,8 @@ function reiniciarMosaico(id,base){
 function pintarGrupo(g,f){
  const Wp=W,Hp=H,cx=cam.x,cy=cam.y,e={...mosaico.base,rng:semillaAzar(mosaico.base.semilla)};
  cam.x=cam.y=0;componiendo=true;
+ // Cada tesela, también las vecinas, suma el arte que consulta. Sin ninguna tesela compuesta se recompone todo.
+ if(mosaico.usadas){consultadas=mosaico.usadas;recursos.observar(consultadas)}
  try{
   for(const c of capasOrdenadas(mosaico.id)){
    if(c.dinamica)continue;
@@ -747,7 +750,8 @@ function pintarGrupo(g,f){
    W=gr?gr.ancho:Wp;H=fc===1?gr.alto:Hp;
    pintarCapa(fc===f&&c.z<200?g:lienzoNulo,c,e,0)
   }
- }finally{W=Wp;H=Hp;cam.x=cx;cam.y=cy;componiendo=false}
+ }finally{W=Wp;H=Hp;cam.x=cx;cam.y=cy;componiendo=false;recursos.observar(null)}
+ if(mosaico.usadas)for(const k of mosaico.usadas)if(recursos.imagen(k))mosaico.listas.add(k);
 }
 function componerTesela(gr,i,j){
  const t0=typeof performance!=='undefined'?performance.now():0;
@@ -836,7 +840,7 @@ function dibujarMosaico(g,visible=H){
   for(let j=j0;j<=j1;j++)for(let i=i0;i<=i1;i++)if(!gr.teselas.has(i+','+j)){
    if(!faltan)faltan=[i,i,j,j];else{faltan[0]=Math.min(faltan[0],i);faltan[1]=Math.max(faltan[1],i);faltan[2]=Math.min(faltan[2],j);faltan[3]=Math.max(faltan[3],j)}
   }
-  if(faltan)componerBloque(gr,...faltan);
+  if(faltan){const nuevo=!gr.teselas.size;componerBloque(gr,...faltan);if(nuevo){gr.bloque=faltan.join();for(const t of gr.teselas.values())t.inicial=true}}
   const recorte=tope>0&&tope<canvas.height;
   if(recorte){g.save();g.beginPath();g.rect(0,0,canvas.width,tope);g.clip()}
   for(let j=j0;j<=j1;j++)for(let i=i0;i<=i1;i++){
@@ -913,10 +917,34 @@ function centrarCamara(dt,deslizar){
  seguirEje('x',rect.x+uX()*estado.x,W/2,W,camMax(),dt,deslizar);
  seguirEje('y',rect.y+mundoH()*estado.y/100,rect.y+rect.h*.55,rect.h,camMaxY(),dt,deslizar)
 }
+// Una tesela puede variar levemente según el bloque en que se compuso. Solo se conserva el mosaico si lo visible
+// salió del mismo bloque que compondría uno nuevo. Las vecinas se sueltan y vuelven a anticiparse igual.
+function conservarMosaico(){
+ if(mosaico.id!==idEscena()||!mosaico.grupos.length)return false;
+ const suelo=mosaico.grupos.find(gr=>gr.f===1),cerro=juega&&libre&&enCerro();
+ const base=cerro&&suelo&&suelo.alto-cam.y>=H+4&&mosaico.base,visible=base?clamp(inicioSuelo(base)-cam.y+4,0,H):H;
+ for(const gr of mosaico.grupos){
+  const oculto=gr.f!==1&&Math.ceil(visible*dpr)<=0;
+  if(oculto){if(gr.teselas.size)return false;continue}
+  const r=rangoVisible(gr);
+  if(gr.bloque!==r.join())return false;
+  for(let j=r[2];j<=r[3];j++)for(let i=r[0];i<=r[1];i++)if(!gr.teselas.get(i+','+j)?.inicial)return false
+ }
+ for(const gr of mosaico.grupos){
+  const [i0,i1,j0,j1]=rangoVisible(gr);
+  for(const [k,t] of gr.teselas){const [i,j]=k.split(',').map(Number);if(i<i0||i>i1||j<j0||j>j1){gr.teselas.delete(k);soltarTesela(t)}}
+ }
+ return true
+}
 recursos.alCambiar(claves=>{
  if(!listo)return;
  // Lo que solo se dibuja en cada cuadro no obliga a recomponer las capas fijas.
  if(!consultadas||!claves||claves.some(k=>consultadas.has(k)))escenario();
+ else if(mundoGrande()){
+  // Mismo pedido de arte que haría escenario. Si falta algo que el mosaico usó, se recompone.
+  if(juega&&enCerro())prepararCerro(true);
+  if([...mosaico.listas].some(k=>!recursos.imagen(k))||!conservarMosaico())escenario();
+ }
  pintar()
 });
 function floraPortada(g){
