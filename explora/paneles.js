@@ -523,4 +523,6 @@ bitmap.onload=()=>{
 };
 bitmap.onerror=()=>{$('jugar').textContent='Volver a cargar';$('jugar').disabled=false;$('jugar').onclick=()=>location.reload()};
 bitmap.src='bosque.webp';
+// Mientras llega el atlas se dibujan las plantas de la portada, que no dependen de él.
+if(bitmap.complete===false)setTimeout(()=>{if(!listo)for(const k of ['dalia','dalia2','bambu','puya'])if(!atlas[k]&&!recursos.entrada(k))dibujo(k)},0);
 
