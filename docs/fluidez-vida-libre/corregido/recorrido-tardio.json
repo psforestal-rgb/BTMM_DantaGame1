@@ -1,0 +1,80 @@
+{
+ "control": false,
+ "informe": [
+  {
+   "tamano": "320x568",
+   "ok": true,
+   "fallas": [],
+   "diferencias": [],
+   "total": 135,
+   "reinicios": [
+    191,
+    116
+   ],
+   "compuestas": [
+    6300,
+    4091
+   ]
+  },
+  {
+   "tamano": "568x320",
+   "ok": true,
+   "fallas": [],
+   "diferencias": [],
+   "total": 132,
+   "reinicios": [
+    181,
+    112
+   ],
+   "compuestas": [
+    6683,
+    4410
+   ]
+  },
+  {
+   "tamano": "390x844",
+   "ok": true,
+   "fallas": [],
+   "diferencias": [],
+   "total": 138,
+   "reinicios": [
+    191,
+    115
+   ],
+   "compuestas": [
+    6420,
+    4162
+   ]
+  },
+  {
+   "tamano": "844x390",
+   "ok": true,
+   "fallas": [],
+   "diferencias": [],
+   "total": 135,
+   "reinicios": [
+    181,
+    109
+   ],
+   "compuestas": [
+    6884,
+    4380
+   ]
+  },
+  {
+   "tamano": "1024x768",
+   "ok": true,
+   "fallas": [],
+   "diferencias": [],
+   "total": 139,
+   "reinicios": [
+    181,
+    110
+   ],
+   "compuestas": [
+    7564,
+    4879
+   ]
+  }
+ ]
+}

@@ -1,0 +1,95 @@
+{
+ "chromium": "131.0.6778.33",
+ "perfil": {
+  "viewport": {
+   "width": 390,
+   "height": 844
+  },
+  "deviceScaleFactor": 2,
+  "isMobile": true,
+  "hasTouch": true,
+  "userAgent": "Mozilla/5.0 (Linux; Android 13; Pixel 5) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0 Mobile Safari/537.36"
+ },
+ "res": {
+  "normal": {
+   "espera": 100.70000000111759,
+   "envio": 104.99067800000012,
+   "esperas": [
+    74.70000000111759,
+    55.59999999962747,
+    76.80000000074506,
+    122.5,
+    115.29999999888241,
+    101.40000000037253,
+    95.20000000111759,
+    85.09999999962747,
+    120.09999999962747,
+    122.90000000037253,
+    113.29999999888241,
+    100.70000000111759,
+    89.29999999888241,
+    89.09999999962747,
+    114.70000000111759
+   ]
+  },
+  "sinDibujo": {
+   "espera": 9.699999999254942,
+   "envio": 11.173778000000311,
+   "esperas": [
+    3.5,
+    10.5,
+    4.100000001490116,
+    13.199999999254942,
+    7,
+    17.700000001117587,
+    9.699999999254942,
+    1.599999999627471,
+    11.099999999627471,
+    4.399999998509884,
+    14.400000000372529,
+    8.400000000372529,
+    16.800000000745058,
+    9.699999999254942,
+    2.800000000745058
+   ]
+  },
+  "detenido": {
+   "espera": 1.300000000745058,
+   "envio": 2.696313000000373,
+   "esperas": [
+    1.200000001117587,
+    1.400000000372529,
+    1.199999999254942,
+    1.300000000745058,
+    1.400000000372529,
+    1.199999999254942,
+    1.300000000745058,
+    1.3999999985098839,
+    1.299999998882413,
+    1.400000000372529,
+    1.299999998882413,
+    1.300000000745058,
+    1.199999999254942,
+    1.300000000745058,
+    1.199999999254942
+   ]
+  }
+ },
+ "traza1s": {
+  "RunTask": 1038.9,
+  "ProxyMain::BeginMainFrame": 943.1,
+  "WebFrameWidgetImpl::UpdateLifecycle": 855.5,
+  "LocalFrameView::RunPaintLifecyclePhase": 852.4,
+  "Blink.Paint.UpdateTime": 849.4,
+  "Paint": 848.1,
+  "RasterizerTaskImpl::RunOnWorkerThread": 234.2,
+  "RasterTask": 232.2,
+  "BitmapRasterBuffer::Playback": 230.7,
+  "DisplayItemList::Raster": 222.4,
+  "WebFrameWidgetImpl::BeginMainFrame": 90.2,
+  "Blink.Animate.UpdateTime": 90,
+  "PageAnimator::serviceScriptedAnimations": 89.9,
+  "AsyncTask Run": 89.6,
+  "FrameRequestCallbackCollection::ExecuteFrameCallbacks": 89.2
+ }
+}

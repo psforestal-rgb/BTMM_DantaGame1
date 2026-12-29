@@ -1,0 +1,170 @@
+[
+ {
+  "base": {
+   "destino": "paramo",
+   "clave": "puyaParamo",
+   "composiciones": 2,
+   "alSoltar": 0,
+   "pintadas": 1,
+   "huellas": [
+    "3263740039:709904539",
+    "3077459143:3600742854",
+    "3073147600:3929058267"
+   ]
+  },
+  "candidata": {
+   "destino": "paramo",
+   "clave": "puyaParamo",
+   "composiciones": 2,
+   "alSoltar": 0,
+   "pintadas": 1,
+   "huellas": [
+    "3263740039:709904539",
+    "3077459143:3600742854",
+    "3073147600:3929058267"
+   ]
+  },
+  "iguales": true,
+  "bien": true
+ },
+ {
+  "base": {
+   "destino": "paramo",
+   "clave": "cieloParamo",
+   "composiciones": 3,
+   "alSoltar": 1,
+   "pintadas": 1,
+   "huellas": [
+    "3263740039:709904539",
+    "3299135886:303061216",
+    "3073147600:3929058267"
+   ]
+  },
+  "candidata": {
+   "destino": "paramo",
+   "clave": "cieloParamo",
+   "composiciones": 3,
+   "alSoltar": 1,
+   "pintadas": 1,
+   "huellas": [
+    "3263740039:709904539",
+    "3299135886:303061216",
+    "3073147600:3929058267"
+   ]
+  },
+  "iguales": true,
+  "bien": true
+ },
+ {
+  "base": {
+   "destino": "poblado",
+   "clave": "sodaPoblado",
+   "composiciones": 2,
+   "alSoltar": 0,
+   "pintadas": 1,
+   "huellas": [
+    "3186860755:1709399075",
+    "3253284876:1469052744",
+    "3736625087:3216560"
+   ]
+  },
+  "candidata": {
+   "destino": "poblado",
+   "clave": "sodaPoblado",
+   "composiciones": 2,
+   "alSoltar": 0,
+   "pintadas": 1,
+   "huellas": [
+    "3186860755:1709399075",
+    "3253284876:1469052744",
+    "3736625087:3216560"
+   ]
+  },
+  "iguales": true,
+  "bien": true
+ },
+ {
+  "base": {
+   "destino": "poblado",
+   "clave": "cieloPoblado",
+   "composiciones": 3,
+   "alSoltar": 1,
+   "pintadas": 1,
+   "huellas": [
+    "3186860755:1709399075",
+    "2890283142:544154203",
+    "3736625087:3216560"
+   ]
+  },
+  "candidata": {
+   "destino": "poblado",
+   "clave": "cieloPoblado",
+   "composiciones": 3,
+   "alSoltar": 1,
+   "pintadas": 1,
+   "huellas": [
+    "3186860755:1709399075",
+    "2890283142:544154203",
+    "3736625087:3216560"
+   ]
+  },
+  "iguales": true,
+  "bien": true
+ },
+ {
+  "base": {
+   "destino": "carretera",
+   "clave": "frutosCarretera",
+   "composiciones": 2,
+   "alSoltar": 0,
+   "pintadas": 1,
+   "huellas": [
+    "1592627229:1102631968",
+    "2300499109:2325546549",
+    "510969752:3787242612"
+   ]
+  },
+  "candidata": {
+   "destino": "carretera",
+   "clave": "frutosCarretera",
+   "composiciones": 2,
+   "alSoltar": 0,
+   "pintadas": 1,
+   "huellas": [
+    "1592627229:1102631968",
+    "2300499109:2325546549",
+    "510969752:3787242612"
+   ]
+  },
+  "iguales": true,
+  "bien": true
+ },
+ {
+  "base": {
+   "destino": "carretera",
+   "clave": "cieloCarretera",
+   "composiciones": 3,
+   "alSoltar": 1,
+   "pintadas": 1,
+   "huellas": [
+    "1592627229:1102631968",
+    "3519753872:2340520394",
+    "510969752:3787242612"
+   ]
+  },
+  "candidata": {
+   "destino": "carretera",
+   "clave": "cieloCarretera",
+   "composiciones": 3,
+   "alSoltar": 1,
+   "pintadas": 1,
+   "huellas": [
+    "1592627229:1102631968",
+    "3519753872:2340520394",
+    "510969752:3787242612"
+   ]
+  },
+  "iguales": true,
+  "bien": true
+ }
+]

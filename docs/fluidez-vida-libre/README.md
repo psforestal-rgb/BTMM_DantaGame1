@@ -1,5 +1,7 @@
 # Fluidez de Vida libre
 
+> Tanda original, conservada como referencia. Su medición principal ejecutó siempre la base primero. La tanda corregida está en [corregido/README.md](corregido/README.md).
+
 Punto de partida: `1a858ce106c9fadb0f3a27c7f3df5317e246b4d2`. Código probado: `4aab9cf27a1f6d3325882d801944038cd164dc6c`.
 
 ## Diagnóstico
