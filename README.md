@@ -136,3 +136,5 @@ node tools/rendimiento-explora.mjs ../base . --corridas=5 --salida=/tmp/rendimie
 node tools/visual-explora.mjs ../base . --salida=/tmp/visual
 node tools/navegador-explora.test.mjs . --base=../base
 ```
+
+`rendimiento-explora.mjs` acepta varias versiones con `nombre=carpeta` y alterna su orden. Mide por separado cuándo se habilita Jugar, el primer cuadro y la escena completa de Vida libre, la respuesta a un gesto táctil sobre la palanca, el teclado, el primer reto y la primera actividad. `observar-explora.mjs` revisa el arte visible y las guardaparques dibujadas sin pedir recursos, y marca aparte las escenas con respaldo.
