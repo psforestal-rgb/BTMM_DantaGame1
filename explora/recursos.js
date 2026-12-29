@@ -8,7 +8,7 @@ const recursos=(()=>{
  // Claves pedidas por una vista abierta (un microjuego). preparar no las libera hasta que la vista las suelta.
  const retenidas=new Map();
  const cambios=new Set();
- let alCambiar=null,enUso=new Set(),actuales=enUso;
+ let alCambiar=null,enUso=new Set(),actuales=enUso,vistas=null;
  function entrada(k){
   if(PROTEGIDAS.has(k)||!Object.hasOwn(recursosArte,k))return null;
   return recursosArte[k]
@@ -16,6 +16,7 @@ const recursos=(()=>{
  const direccion=e=>e.src+(e.version?'?v='+e.version:'');
  // Imagen lista para dibujar o null mientras carga, si falló o si la clave no está registrada.
  function imagen(k){
+  if(vistas)vistas.add(k);
   const c=cargas.get(k);
   return c&&c.estado==='lista'&&entrada(k)?c.img:null
  }
@@ -26,23 +27,35 @@ const recursos=(()=>{
   cambios.add(k);
   if(pendiente)return;
   const fn=()=>{
-   const vigente=[...cambios].some(k=>actuales.has(k)&&imagen(k));
-   cambios.clear();if(vigente)alCambiar?.()
+   const vigente=[...cambios].filter(k=>actuales.has(k)&&imagen(k));
+   cambios.clear();if(vigente.length)alCambiar?.(vigente)
   };
   if(typeof requestAnimationFrame==='function')requestAnimationFrame(fn);else Promise.resolve().then(fn)
+ }
+ // Si se vuelve a pedir un archivo cuya descarga anterior sigue en curso, se comparte esa descarga.
+ const descargas=new Map();
+ function descargar(url){
+  let d=descargas.get(url);
+  if(!d){
+   d=(async()=>{
+    const cache=await caches.open(CACHE);
+    let r=await cache.match(url);
+    if(!r){
+     r=await fetch(url);
+     if(!r.ok)throw Error(url+' '+r.status);
+     // La versión forma parte de la dirección: una versión nueva nunca reutiliza la copia vieja.
+     try{await cache.put(url,r.clone())}catch{}
+    }
+    return r.blob()
+   })().finally(()=>descargas.delete(url));
+   descargas.set(url,d)
+  }
+  return d
  }
  async function desdeCache(url){
   if(typeof caches==='undefined'||typeof fetch!=='function')return null;
   try{
-   const cache=await caches.open(CACHE);
-   let r=await cache.match(url);
-   if(!r){
-    r=await fetch(url);
-    if(!r.ok)throw Error(url+' '+r.status);
-    // La versión forma parte de la dirección: una versión nueva nunca reutiliza la copia vieja.
-    try{await cache.put(url,r.clone())}catch{}
-   }
-   const blob=await r.blob();
+   const blob=await descargar(url);
    if(typeof createImageBitmap==='function')return await createImageBitmap(blob);
    return await new Promise((ok,mal)=>{
     const im=new Image(),u=URL.createObjectURL(blob);
@@ -155,6 +168,7 @@ const recursos=(()=>{
  }
  return {
   entrada,imagen,cargar,preparar,usar,reintentar,enUso:()=>new Set(enUso),pedir,soltar,retenida:k=>retenidas.has(k),clavesDe,celda,proporcion,dibujar,protegida:k=>PROTEGIDAS.has(k),
-  alCambiar(fn){alCambiar=fn}
+  alCambiar(fn){alCambiar=fn},
+  observar(set){vistas=set}
  }
 })();

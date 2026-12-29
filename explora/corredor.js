@@ -448,18 +448,31 @@ function bandaCerro(g,k,ref,e,x0,x1){
 }
 // Suelo del este sobre el del parque. Cada ambiente pinta el degradado de su capítulo y su textura, con la misma
 // opacidad que en Aventura, y entra con un fundido de doce unidades; el siguiente lo cubre del mismo modo.
+const sueloDe=id=>escenas[id]?.capas?.find(x=>x.id==='suelo');
+// Desde dónde el suelo opaco del ambiente siguiente tapa al del ambiente n.
+function tapaSuelo(n){
+ for(const a of ambientesCerro.slice(n+1)){
+  const c=sueloDe(a.id);
+  if(c)return !c.degradado||c.degradado.every(v=>/^#[\da-f]{6}$/i.test(v))?X(a.desde+CERRO.mezcla)+4:Infinity
+ }
+ return Infinity
+}
 function sueloCerro(g,y){
  if(g===lienzoNulo||!enCerro())return;
- for(const a of ambientesCerro.slice(3)){
-  const c=escenas[a.id]?.capas?.find(x=>x.id==='suelo');
+ for(let n=3;n<ambientesCerro.length;n++){
+  const a=ambientesCerro[n],c=sueloDe(a.id);
   if(!c)continue;
   const img=c.src&&recursos.imagen(c.src),r=img&&recursos.entrada(c.src),lado=r?r.ancho/2:0;
   const fondo=c.degradado?degradado(g,y,H,...c.degradado):a.id==='poblado'?'#b5aa52':'#9cae5e';
+  // En las teselas no se pinta lo que queda tapado, salvo las filas del borde, cuyo suavizado se mezcla.
+  const z=zonaTesela,lim=z?tapaSuelo(n):Infinity,m=4;
+  if(z&&lim<=z[0]&&z[1]>y+m&&z[3]<H-m)continue;
   for(let u=a.desde-CERRO.mezcla;u<CERRO.ancho+40;){
    const borde=u<a.desde+CERRO.mezcla,paso=borde?.5:CERRO.ancho+60-u;
    const x0=X(u),x1=X(u+paso);
    if(!zonaTesela||!(x1<zonaTesela[0]||x0>zonaTesela[2])){
     g.save();g.beginPath();g.rect(x0,y,x1-x0+.5,H-y);g.clip();
+    if(z&&lim<z[2]){g.beginPath();g.rect(x0-1,y-1,x1-x0+3,H-y+2);g.rect(lim,y+m,x1-lim+3,H-y-2*m);g.clip('evenodd')}
     g.globalAlpha*=borde?pesoAmbiente(u+.25,a.desde):1;
     g.fillStyle=fondo;g.fillRect(x0,y,x1-x0+.5,H-y);
     if(img){

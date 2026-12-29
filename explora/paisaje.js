@@ -56,7 +56,7 @@ function camMax(){return mundoW()-rect.w}
 function camMaxY(){return mundoH()-rect.h}
 function X(u){return rect.x+uX()*u-cam.x}
 function Y(v){return rect.y+mundoH()*v/100-cam.y}
-function reajustar(){
+function reajustar(sinPintar){
  W=canvas.clientWidth||innerWidth;H=canvas.clientHeight||innerHeight;
  dpr=Math.min(devicePixelRatio||1,2,Math.sqrt(3600000/(W*H)));
  ancho=W/H>=1.2;S=ancho?Math.min(H/477,W/740):Math.min(W/421,H/730);
@@ -79,7 +79,7 @@ function reajustar(){
  for(let c of [canvas,fondo,borde]){c.width=Math.round(W*dpr);c.height=Math.round(H*dpr)}
  ctx.setTransform(dpr,0,0,dpr,0,0);
  if(juega){centrarCamara();reubicarVisitantes()}
- if(listo){escenario();pintar()}
+ if(listo){escenario();if(!sinPintar)pintar()}
 }
 function degradado(g,y1,y2,...colores){
  let a=g.createLinearGradient(0,y1,0,y2);colores.forEach((c,i)=>a.addColorStop(i/(colores.length-1),c));return a
@@ -656,6 +656,8 @@ function capasDinamicas(desde,hasta){
  const e={home:!juega,i:juega?estado.ruta:0,tema:esc.paleta,colores:esc.colores,horizonte:esc.horizonte,y:H*esc.horizonte,inicio:H*esc.horizonte+.049*H};
  for(const c of capasOrdenadas(id))if(c.dinamica&&c.z>=desde&&c.z<hasta)pintarCapa(ctx,c,e,t)
 }
+// Arte que consultó la última composición de una escena de una pantalla.
+let consultadas=null;
 function escenario(){
  const g=fondo.getContext('2d');g.setTransform(dpr,0,0,dpr,0,0);
  const capa=borde.getContext('2d');capa.setTransform(dpr,0,0,dpr,0,0);capa.clearRect(0,0,W,H);
@@ -670,6 +672,7 @@ function escenario(){
  const e={home,i:home?0:estado.ruta,tema:esc.paleta,colores:esc.colores,rng:semillaAzar(esc.semilla),horizonte:esc.horizonte};
  e.y=H*e.horizonte;e.inicio=e.y+.049*H;
  componiendo=true;
+ consultadas=mundoGrande()?null:new Set();recursos.observar(consultadas);
  try{
   reiniciarMosaico(id,{...e,semilla:esc.semilla});
   if(!mundoGrande())for(const c of capasOrdenadas(id)){if(!c.dinamica)pintarCapa(c.z>=200?capa:g,c,e,0)}
@@ -685,7 +688,7 @@ function escenario(){
     }
    }finally{W=Wp;H=Hp;cam.x=cx;cam.y=cy}
   }
- }finally{componiendo=false}
+ }finally{componiendo=false;recursos.observar(null)}
 }
 // Profundidad de cada capa: 0 queda fija, 1 se mueve con el suelo. Ver docs/contrato-arte.md, sección 13.
 const PROFUNDIDAD={cielo:0,astro:0,nubes:.3,lejania:.3,cerros:.3,arboleda:.6,bruma:.6};
@@ -910,7 +913,12 @@ function centrarCamara(dt,deslizar){
  seguirEje('x',rect.x+uX()*estado.x,W/2,W,camMax(),dt,deslizar);
  seguirEje('y',rect.y+mundoH()*estado.y/100,rect.y+rect.h*.55,rect.h,camMaxY(),dt,deslizar)
 }
-recursos.alCambiar(()=>{if(listo){escenario();pintar()}});
+recursos.alCambiar(claves=>{
+ if(!listo)return;
+ // Lo que solo se dibuja en cada cuadro no obliga a recomponer las capas fijas.
+ if(!consultadas||!claves||claves.some(k=>consultadas.has(k)))escenario();
+ pintar()
+});
 function floraPortada(g){
  let tallo=ancho?H*.302:Math.min(H*.23,W*.42);
  arte(g,'dalia',W*(ancho?.501:.146),H*(ancho?.76:.67),tallo);
