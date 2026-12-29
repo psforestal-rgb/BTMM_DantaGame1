@@ -4065,3 +4065,78 @@ test('El terreno reutiliza la pose y respeta Reducir el movimiento y la escala d
    assert.ok(Math.abs(h*380/452-90*S)<.001)
   }`)
 });
+
+test('Rendimiento · iniciar pinta un solo cuadro salvo cuando abre directamente la actividad',()=>{
+ mundo(390,844).run(`listo=true;let n=0;pintar=()=>n++;
+  iniciar(R('despertar'));assert.equal(n,1);
+  n=0;iniciar(R('parque'),true);assert.equal(n,1);
+  casa();datos.partida={ruta:'robledal',paso:3,x:50,y:80,dir:1};n=0;
+  iniciar(0,false,true);assert.equal(n,1,'el cuadro queda pintado detrás de la actividad');
+  n=0;reajustar();assert.equal(n,1)`)
+});
+test('Rendimiento · el aviso del arte nombra lo que llegó y registra lo consultado',async()=>{
+ const {r,terminar,pintar}=bancoRecursos(),vistas=[];
+ r.alCambiar(k=>vistas.push([...k].sort()));
+ const p=r.preparar('a','b');await terminar('sol');await terminar('lago');await terminar('nube');await p;pintar();
+ assert.deepEqual(vistas,[['lago','sol']]);
+ const set=new Set();r.observar(set);r.imagen('sol');r.dibujar({drawImage(){}},'lago',10,0,true);r.observar(null);r.imagen('nube');
+ assert.deepEqual([...set],['sol','lago'])
+});
+test('Rendimiento · una descarga de arte en curso se comparte aunque la pieza se suelte y se vuelva a pedir',async()=>{
+ const pedidos=[],abridores=[];
+ const registro={sol:{src:'arte/comun/sol.webp',ancho:4,alto:4,capitulos:[]}};
+ const r=vm.runInNewContext(readFileSync(join(dir,'recursos.js'),'utf8')+';recursos',{
+  recursosArte:registro,escenas:{},console,caches:{open:async()=>({match:async()=>undefined,put:async()=>{}})},
+  fetch:u=>{pedidos.push(u);return new Promise(ok=>abridores.push(()=>ok({ok:true,clone(){return this},blob:async()=>({u})})))},
+  createImageBitmap:async b=>({u:b.u,close(){}})
+ });
+ const turno=()=>new Promise(ok=>setImmediate(ok));
+ r.usar(['sol']);await turno();r.usar([]);const q=r.usar(['sol']);await turno();
+ assert.equal(pedidos.length,1);abridores[0]();
+ assert.equal((await q)[0],r.imagen('sol'));
+ // Terminada la descarga, un pedido nuevo vuelve a consultar la caché.
+ r.usar([]);r.usar(['sol']);await turno();assert.equal(pedidos.length,2)
+});
+test('Rendimiento · las teselas omiten el suelo del este que otro ambiente tapa por completo',()=>{
+ mundo(390,844).run(`(()=>{
+  iniciar(R('parque'),true);cam.x=cam.y=0;
+  const franjas=z=>{zonaTesela=z;const g=${grabadora()};try{sueloCerro(g,100)}finally{zonaTesela=null}
+   return g.llamadas.filter(l=>l[0]==='fillRect').map(l=>l[1])};
+  const x=X(200),dentro=franjas([x,200,x+50,400]),borde=franjas([x,90,x+50,400]);
+  assert.deepEqual(dentro,[X(186)],'en medio de La carretera solo se pinta su suelo');
+  assert.deepEqual(borde,[X(106),X(146),X(186)],'en el borde superior se conservan todos los suelos');
+  const abajo=franjas([x,200,x+50,H]);assert.equal(abajo.length,3,'también en el borde inferior');
+  // Sin tesela se conserva la composición completa.
+  const g=${grabadora()};sueloCerro(g,100);assert.ok(!g.llamadas.some(l=>l[0]==='clip'&&l[1]==='evenodd'));
+  const capa=escenas.carretera.capas.find(c=>c.id==='suelo'),antes=capa.degradado;capa.degradado=['#00000080','#000'];
+  try{assert.ok(franjas([x,200,x+50,400]).includes(X(146)),'un suelo translúcido no oculta al anterior')}finally{capa.degradado=antes}
+ })()`)
+});
+test('Rendimiento · el recorte de las poses de la danta encuentra cada píxel distinto',()=>{
+ mundo(390,844).run(`(()=>{
+  const w=7,h=5,a=new Uint8ClampedArray(w*h*4),b=new Uint8ClampedArray(w*h*4);
+  assert.equal(zonaDistinta(a,b,w,h,0),null);
+  for(let c=0;c<4;c++){const q=b.slice(),i=(2*w+3)*4+c;q[i]=9;assert.deepEqual(zonaDistinta(a,q,w,h,10),{x:3,y:12,w:1,h:1})}
+  // Una vista que empieza más adelante en el mismo búfer.
+  const grande=new Uint8ClampedArray(8+w*h*4),v=grande.subarray(8);v[(4*w+6)*4]=1;a[0]=1;grande[8]=1;
+  assert.deepEqual(zonaDistinta(a,v,w,h,0),{x:6,y:4,w:1,h:1})
+ })()`)
+});
+
+test('Rendimiento · el arte que no usa las capas fijas no vuelve a componer la escena',()=>{
+ const env=mundo(390,844);
+ // escenario se reemplaza en el mundo simulado: se recupera del guion dentro del mismo contexto.
+ const fuente=readFileSync(join(dir,'paisaje.js'),'utf8');
+ const escena=fuente.slice(fuente.indexOf('function escenario(){'),fuente.indexOf('\n// Profundidad de cada capa'));
+ const aviso=fuente.match(/recursos\.alCambiar\([\s\S]*?\n\}\);/)[0];
+ env.run(`globalThis.Path2D=class{};dibujo=()=>({});for(const c of [fondo,borde])c.getContext=()=>${grabadora()};
+  escenario=${escena.trim()};let compuestos=0,cuadros=0;const real=escenario;escenario=()=>{compuestos++;real()};pintar=()=>cuadros++;
+  let avisar;recursos.alCambiar=f=>{avisar=f};${aviso}
+  listo=true;recursos.preparar=()=>{};
+  escenas.portada.capas.push({id:'pruebaFija',z:92,tipo:'pantalla',src:'fijaPrueba',x:.5,y:.5,alto:.1});capasOrden.clear();
+  recursosArte.fijaPrueba={src:'a.webp',ancho:2,alto:2};
+  real();cuadros=0;
+  avisar(['cabin']);assert.equal(compuestos,0);assert.equal(cuadros,1);
+  avisar(['fijaPrueba']);assert.equal(compuestos,1);
+  iniciar(R('parque'),true);compuestos=0;avisar(['cabin']);assert.equal(compuestos,1,'el parque siempre recompone sus teselas')`)
+});

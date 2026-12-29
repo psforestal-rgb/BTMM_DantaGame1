@@ -126,3 +126,13 @@ https://psforestal-rgb.github.io/BTMM_DantaGame1/
 ```
 
 El archivo `.nojekyll` evita el procesamiento de Jekyll. El `sw.js` de la raíz desregistra el service worker de la PWA de julio 2026 para que el navegador cargue el `index.html` actual.
+
+## Medir y probar Explora en el navegador
+
+Estas herramientas usan Chromium de Playwright y un servidor local que imita a GitHub Pages. Necesitan `npm install` y OpenSSL. `../base` es una copia de la versión anterior.
+
+```bash
+node tools/rendimiento-explora.mjs ../base . --corridas=5 --salida=/tmp/rendimiento.json
+node tools/visual-explora.mjs ../base . --salida=/tmp/visual
+node tools/navegador-explora.test.mjs . --base=../base
+```
