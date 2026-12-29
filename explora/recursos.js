@@ -52,10 +52,12 @@ const recursos=(()=>{
   }
   return d
  }
- async function desdeCache(url){
+ async function desdeCache(url,vigente){
   if(typeof caches==='undefined'||typeof fetch!=='function')return null;
   try{
    const blob=await descargar(url);
+   // Una solicitud que ya se soltó o cambió de versión no se decodifica.
+   if(!vigente())return null;
    if(typeof createImageBitmap==='function')return await createImageBitmap(blob);
    return await new Promise((ok,mal)=>{
     const im=new Image(),u=URL.createObjectURL(blob);
@@ -75,9 +77,10 @@ const recursos=(()=>{
   if(!e)return Promise.resolve(null);
   const url=direccion(e),previa=cargas.get(k);
   if(previa&&previa.url===url)return previa.promesa;
-  const c={url,estado:'cargando',img:null};
-  c.promesa=desdeCache(url).then(img=>img||directa(url)).then(img=>{
-   if(cargas.get(k)!==c){img?.close?.();return null}
+  const c={url,estado:'cargando',img:null},vigente=()=>cargas.get(k)===c;
+  const conCache=typeof caches!=='undefined'&&typeof fetch==='function';
+  c.promesa=desdeCache(url,vigente).then(img=>img||(conCache&&!vigente()?null:directa(url))).then(img=>{
+   if(!vigente()){img?.close?.();return null}
    c.img=img;c.estado='lista';avisar(k);return img
   },()=>{
    c.estado='error';

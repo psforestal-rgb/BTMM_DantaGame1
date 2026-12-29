@@ -4140,3 +4140,75 @@ test('Rendimiento · el arte que no usa las capas fijas no vuelve a componer la 
   avisar(['fijaPrueba']);assert.equal(compuestos,1);
   iniciar(R('parque'),true);compuestos=0;avisar(['cabin']);assert.equal(compuestos,1,'el parque siempre recompone sus teselas')`)
 });
+
+// Cuenta descargas, decodificaciones y cierres de recursos.js con Cache Storage simulada o sin ella.
+function bancoDecodificacion({cache=true}={}){
+ const cuenta={descargas:[],decodificaciones:[],cierres:[],directas:[]},pendientes=[],imagenes=[];
+ const registro={sol:{src:'arte/comun/sol.webp',ancho:4,alto:4,version:1,capitulos:[]}};
+ const guardado=new Map();let fallar=false;
+ class Imagen{
+  set src(u){this.u=u;cuenta.directas.push(u);imagenes.push(this)}
+  decode(){cuenta.decodificaciones.push(this.u);return Promise.resolve()}
+  close(){cuenta.cierres.push(this.u)}
+ }
+ const ctx={recursosArte:registro,escenas:{},console:{warn(){}},Image:Imagen};
+ if(cache)Object.assign(ctx,{
+  caches:{open:async()=>({match:async u=>guardado.get(u),put:async(u,r)=>{guardado.set(u,r)}})},
+  fetch:u=>{cuenta.descargas.push(u);return new Promise(ok=>pendientes.push(()=>ok(fallar?{ok:false,status:500}:{ok:true,clone(){return this},blob:async()=>({u})})))},
+  createImageBitmap:async b=>{cuenta.decodificaciones.push(b.u);return {u:b.u,close(){cuenta.cierres.push(b.u)}}}
+ });
+ const r=vm.runInNewContext(readFileSync(join(dir,'recursos.js'),'utf8')+';recursos',ctx);
+ const turno=async()=>{for(let i=0;i<4;i++)await new Promise(ok=>setImmediate(ok))};
+ const soltarRed=async()=>{for(const f of pendientes.splice(0))f();await turno()};
+ return {r,registro,cuenta,turno,soltarRed,imagenes,fallar:v=>fallar=v}
+}
+test('Recursos · pedir, soltar y volver a pedir cinco veces descarga y decodifica una sola vez',async()=>{
+ const {r,cuenta,turno,soltarRed}=bancoDecodificacion(),promesas=[];
+ for(let i=0;i<5;i++){promesas.push(r.usar(['sol']));await turno();if(i<4)r.usar([])}
+ await soltarRed();
+ const res=await Promise.all(promesas);
+ assert.equal(cuenta.descargas.length,1);assert.equal(cuenta.decodificaciones.length,1);
+ assert.equal(cuenta.directas.length,0,'las obsoletas no se piden de nuevo por la vía directa');
+ assert.deepEqual(res.slice(0,4).map(x=>x[0]),[null,null,null,null]);assert.equal(res[4][0],r.imagen('sol'));
+ assert.equal(cuenta.cierres.length,0);
+ // Otra vista retiene la misma imagen: soltar la escena no la cierra.
+ await r.pedir(['sol']);r.usar([]);assert.equal(cuenta.cierres.length,0);assert.equal(r.imagen("sol"),res[4][0]);
+ r.soltar(['sol']);assert.equal(cuenta.cierres.length,1);assert.equal(r.imagen('sol'),null)
+});
+test('Recursos · una pieza soltada antes de terminar su descarga no se decodifica',async()=>{
+ const {r,cuenta,turno,soltarRed}=bancoDecodificacion();
+ const p=r.pedir(['sol']);await turno();r.soltar(['sol']);await soltarRed();
+ assert.deepEqual([...await p],[null]);assert.equal(cuenta.descargas.length,1);
+ assert.equal(cuenta.decodificaciones.length,0);assert.equal(cuenta.directas.length,0);assert.equal(cuenta.cierres.length,0)
+});
+test('Recursos · un cambio de versión durante la descarga solo decodifica la versión nueva',async()=>{
+ const {r,registro,cuenta,turno,soltarRed}=bancoDecodificacion();
+ const vieja=r.usar(['sol']);await turno();
+ registro.sol.version=2;const nueva=r.usar(['sol']);await turno();
+ await soltarRed();
+ assert.equal((await vieja)[0],null);assert.equal((await nueva)[0].u,'arte/comun/sol.webp?v=2');
+ assert.deepEqual(cuenta.descargas,['arte/comun/sol.webp?v=1','arte/comun/sol.webp?v=2']);
+ assert.deepEqual(cuenta.decodificaciones,['arte/comun/sol.webp?v=2']);assert.deepEqual(cuenta.cierres,[]);
+ r.usar([]);assert.deepEqual(cuenta.cierres,['arte/comun/sol.webp?v=2'])
+});
+test('Recursos · sin Cache Storage cada solicitud vigente se decodifica y las obsoletas se cierran',async()=>{
+ const {r,cuenta,turno,imagenes}=bancoDecodificacion({cache:false}),promesas=[];
+ for(let i=0;i<5;i++){promesas.push(r.usar(['sol']));await turno();if(i<4)r.usar([])}
+ for(const im of imagenes)im.onload();
+ const res=await Promise.all(promesas);
+ assert.equal(cuenta.directas.length,5);assert.equal(cuenta.decodificaciones.length,5);
+ assert.equal(cuenta.cierres.length,4);assert.deepEqual(res.slice(0,4).map(x=>x[0]),[null,null,null,null]);
+ assert.equal(res[4][0],r.imagen("sol"));r.usar([]);assert.equal(cuenta.cierres.length,5)
+});
+test('Recursos · tras un error compartido solo la solicitud vigente prueba la vía directa y luego se recupera',async()=>{
+ const {r,cuenta,turno,soltarRed,imagenes,fallar}=bancoDecodificacion();
+ fallar(true);
+ const a=r.usar(['sol']);await turno();r.usar([]);const b=r.usar(['sol']);await turno();
+ await soltarRed();
+ assert.equal(cuenta.descargas.length,1);assert.equal(cuenta.directas.length,1);
+ imagenes[0].onerror();
+ assert.deepEqual([(await a)[0],(await b)[0]],[null,null]);
+ fallar(false);r.reintentar();await turno();await soltarRed();
+ assert.equal(cuenta.descargas.length,2);assert.equal(cuenta.decodificaciones.length,1);
+ assert.equal(r.imagen('sol').u,'arte/comun/sol.webp?v=1')
+});
