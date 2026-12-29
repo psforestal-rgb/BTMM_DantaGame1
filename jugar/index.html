@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="es-CR">
+<head>
+<meta charset="utf-8">
+<base href="../explora/">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#164f4c">
+<meta name="description" content="Recorré el bosque, la turbera y el páramo del Cerro de la Muerte con una danta. Una aventura de observación para toda la familia.">
+<title>Huellas de Danta · Explora el Cerro</title>
+<link rel="icon" href="icono.svg" type="image/svg+xml">
+<link rel="preload" as="image" href="bosque.webp">
+<link rel="preload" as="font" type="font/woff2" href="fredoka-600.woff2" crossorigin>
+<link rel="stylesheet" href="estilo.css?v=c8b3ee21bd5c">
+<script defer src="atlas.js?v=bc15f9ec7cfb"></script>
+<script defer src="paso.js?v=d9237089d652"></script>
+<script defer src="plantas.js?v=5c4a3c9e6994"></script>
+<script defer src="senderos.js?v=d76fa0e174e7"></script>
+<script defer src="escenas.js?v=5ca28667d30d"></script>
+<script defer src="recursos.js?v=9a9b64177da1"></script>
+<script defer src="quetzal.js?v=14edce9c07c5"></script>
+<script defer src="paisaje.js?v=ae3e5d4e6b99"></script>
+<script defer src="equipo.js?v=f493959265f4"></script>
+<script defer src="guardaparques.js?v=93b000c2aaea"></script>
+<script defer src="sector.js?v=122929d3a80c"></script>
+<script defer src="corredor.js?v=e1979e2767a4"></script>
+<script defer src="juego.js?v=3fbad936184b"></script>
+<script defer src="palanca.js?v=9444de0c9d14"></script>
+<script defer src="paneles.js?v=a4ed54d35924"></script>
+<script defer src="bosque.js?v=d0cd456d2ee3"></script>
+<script defer src="barro.js?v=e20d39508ea5"></script>
+<script defer src="libreta.js?v=14b65772a88a"></script>
+<script defer src="vigilantes.js?v=33cd542f15bc"></script>
+<script defer src="conducir.js?v=e99acf8023e8"></script>
+<script defer src="comunidad.js?v=796845578eb7"></script>
+<script defer src="concierto.js?v=aabb46610a27"></script>
+<script defer src="fotografo.js?v=40996224ba44"></script>
+</head>
+<body>
+<div id="app">
+<canvas id="mundo" aria-label="Bosque del Cerro de la Muerte. Usá la palanca o las flechas para caminar. Espacio para observar." tabindex="0"></canvas>
+<section id="inicio" aria-label="Inicio">
+  <div class="atajos"><button id="ajustes" class="circulo" aria-label="Ajustes y ayuda" data-ico="settings"></button><button class="circulo" id="sonido" aria-label="Sonidos del bosque" data-ico="sound"></button></div>
+  <div id="titulo"><h1>Huellas <span>de Danta</span></h1>
+  <div class="cinta"><svg aria-hidden="true" viewBox="0 0 28 24" fill="currentColor"><path d="M26 12C17 13 10 8 10 1Q23 1 26 12M25 15C16 19 6 17 1 10Q16 6 25 15M25 17Q22 24 12 23Q15 17 25 17Z"/></svg>Explora el Cerro<svg aria-hidden="true" viewBox="0 0 28 24" fill="currentColor"><path d="M26 12C17 13 10 8 10 1Q23 1 26 12M25 15C16 19 6 17 1 10Q16 6 25 15M25 17Q22 24 12 23Q15 17 25 17Z"/></svg></div></div>
+  <div class="portada">
+    <div class="modos" role="group" aria-label="Dificultad"><button id="peques" aria-pressed="true">Peques <small>5–7</small></button><button id="grandes" aria-pressed="false">Grandes <small>8+</small></button></div>
+    <div class="entradas">
+      <button class="principal" id="jugar" disabled>Preparando…</button>
+      <button id="libreInicio" disabled data-ico="hoja"><strong>Vida libre<small id="estadoPaseo">Explorar</small></strong></button>
+    </div>
+    <div class="atajos-campo">
+      <button id="rutas" data-ico="map">Rutas</button>
+      <button id="album" data-ico="book">Álbum</button>
+      <button id="ropaInicio" data-ico="hat">Mi danta</button>
+    </div>
+  </div>
+</section>
+<section id="hud" hidden aria-label="Partida">
+  <div class="arriba">
+   <button id="pausa" class="circulo" aria-label="Pausar y abrir el menú" data-ico="pause"></button>
+   <div id="meta" aria-live="polite" aria-atomic="true"><div id="lugar"></div><strong id="tarea"></strong><div id="avance"></div></div>
+   <button class="circulo" id="pista" aria-label="Olfatear y pedir una pista" data-ico="sniff"></button>
+  </div>
+  <button id="detener" class="suave" hidden data-ico="pause">Detener el paseo</button>
+  <div class="abajo">
+    <div class="acciones">
+      <button class="circulo" id="cuaderno" aria-label="Abrir el álbum" data-ico="book"></button>
+      <button class="circulo" id="observar" aria-label="Observar con los binoculares" data-ico="bino"></button>
+    </div>
+    <div id="aviso" aria-live="polite" hidden></div>
+    <div id="palanca" role="group" aria-label="Palanca virtual">
+      <svg class="rumbos" aria-hidden="true" viewBox="0 0 100 100" fill="none" stroke="currentColor" stroke-width="3.6" stroke-linejoin="round" stroke-linecap="round">
+        <path d="M44 14L50 9L56 14M44 86L50 91L56 86M14 44L9 50L14 56M86 44L91 50L86 56"/>
+      </svg>
+      <span id="perilla">
+        <svg aria-hidden="true" viewBox="0 0 40 40" fill="currentColor">
+          <ellipse cx="20" cy="26.5" rx="10.5" ry="7.8"/>
+          <ellipse cx="20" cy="9" rx="4.2" ry="6.5"/>
+          <ellipse cx="8" cy="15" rx="4" ry="6" transform="rotate(-29 8 15)"/>
+          <ellipse cx="32" cy="15" rx="4" ry="6" transform="rotate(29 32 15)"/>
+        </svg>
+      </span>
+    </div>
+  </div>
+</section>
+<dialog id="panel" aria-labelledby="encabezado"><div id="contenido"></div></dialog>
+<noscript>Activá JavaScript para explorar el Cerro.</noscript>
+</div>
+</body>
+</html>

@@ -350,3 +350,30 @@ test('Continuidad · un paseo completo con una recarga en cada tramo termina en 
  assert.equal(j.run('viaje'),null);assert.equal(j.run('datos.paseo.tramo'),undefined);
  assert.equal(j.run('nombreLugar()'),'El puesto');assert.equal(j.ids.detener.hidden,true)
 });
+
+test('Publicación · las tres entradas sirven el mismo juego y resuelven todos los recursos en Explora',()=>{
+ const base=new URL('https://example.org/BTMM_DantaGame1/');
+ const ruta=new URL('explora/',base);
+ const enlaces=src=>Array.from(src.matchAll(/\b(?:src|href)="([^"]+)"/g),m=>m[1]);
+ const esperados=enlaces(html).map(path=>new URL(path,ruta).href);
+ assert.ok(esperados.length>0);
+ for(const path of ['index.html','jugar/index.html','explora/index.html']){
+  const doc=leer('../'+path);
+  const url=new URL(path,base);
+  const directorio=new URL(doc.match(/<base href="([^"]+)">/)?.[1]||'./',url);
+  assert.equal(directorio.href,ruta.href);
+  assert.equal(doc.replace(/<base href="[^"]+">\n/,''),html);
+  assert.deepEqual(enlaces(doc.replace(/<base href="[^"]+">/,'')).map(x=>new URL(x,directorio).href),esperados);
+  assert.equal(new URL('../versions/',directorio).href,new URL('versions/',base).href);
+ }
+});
+test('Publicación · la versión de cada guion y estilo corresponde al archivo publicado',async()=>{
+ const {createHash}=await import('node:crypto');
+ const urls=[...html.matchAll(/\b(?:src|href)="([^"]+\.(?:js|css))(?:\?([^"]*))?"/g)];
+ assert.ok(urls.some(m=>m[1]==='estilo.css')&&urls.some(m=>m[1]==='juego.js'));
+ for(const [,archivo,query] of urls){
+  const bytes=readFileSync(new URL('../explora/'+archivo,import.meta.url));
+  const version=createHash('sha256').update(bytes).digest('hex').slice(0,12);
+  assert.equal(query,'v='+version,archivo+' cambió. Ejecutá npm run build.');
+ }
+});

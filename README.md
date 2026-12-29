@@ -2,25 +2,31 @@
 
 Juego educativo en HTML sobre la danta centroamericana (*Tapirus bairdii*) y el cruce seguro en el Cerro de la Muerte, Costa Rica.
 
-[**Jugar en GitHub Pages**](https://psforestal-rgb.github.io/BTMM_DantaGame1/) · [Guardaparques](https://psforestal-rgb.github.io/BTMM_DantaGame1/#guardaparques) · [Guía de Explora](./explora/README.md)
+[**Jugar a Huellas de Danta · Explora el Cerro**](https://psforestal-rgb.github.io/BTMM_DantaGame1/jugar/) · [Página principal](https://psforestal-rgb.github.io/BTMM_DantaGame1/) · [Guardaparques](https://psforestal-rgb.github.io/BTMM_DantaGame1/#guardaparques) · [Guía de Explora](./explora/README.md)
 
 ## Cómo jugar a Explora el Cerro
 
-1. Elegí **Peques** o **Grandes** y tocá **Jugar**. **Continuar** recupera la partida de este navegador.
+1. Elegí **Peques** o **Grandes**. Entrá en **Aventura** para avanzar por capítulos o en **Vida libre** para recorrer el Cerro a tu ritmo.
 2. Arrastrá la palanca de la esquina inferior derecha para caminar. Alejala del centro para acelerar y soltala para parar.
 3. Entrá en **Ajustes y ayuda** desde la portada o la pausa. En **Control de movimiento**, elegí **Izquierda**, **Derecha** o **Tocar**. También funcionan las flechas y WASD.
 4. Acercate a los objetivos del bosque. El hocico da pistas. Activá los binoculares y tocá una especie para observarla.
-5. Abrí el álbum para jugar con las guardaparques o reconocer plantas en fotos. Hay siete capítulos de Aventura (en la rama de integración, cuatro todavía provisionales), una ruta extra, 20 láminas y cuatro retos opcionales. En Vida libre el puesto, los senderos y el robledal forman un solo paisaje.
+5. Abrí el **Álbum** para consultar tus láminas, resolver los cuatro retos de las guardaparques, ver tus insignias y revisar tus postales. En **Mi danta** podés cambiar de accesorio.
 
-El navegador guarda el lado elegido y el avance de Explora. La partida de GitHub Pages es independiente de la que se haya jugado en otros dominios.
+## Dos formas de recorrer el Cerro
+
+**Aventura** incluye siete capítulos con una actividad en cada uno. En **Rutas** también podés elegir la ruta extra *Jardinera del bosque*.
+
+**Vida libre** conecta el robledal, los senderos, el puesto, la turbera, el páramo, la carretera y el poblado. En **Pausa → Ver el mapa** podés escoger un destino o iniciar el **Paseo guiado**. El recorrido sale del puesto, llega al poblado, vuelve por el robledal y termina en el puesto. Para retomar el control, tocá **Detener el paseo**. En **Ajustes y ayuda** podés activar o desactivar el ciclo de día y noche, la lluvia y el viento.
+
+La portada y el enlace directo comparten el avance en el mismo navegador, perfil y dispositivo si el almacenamiento local está disponible. Para reanudar una caminata, entrá en **Vida libre → Retomar**. Si habías dejado un paseo guiado en curso, elegí **Seguir el paseo**. El avance de Aventura se conserva por separado.
 
 ## Versiones anteriores
 
 También están en **Ajustes y ayuda → Versiones anteriores**.
 
-- [Huellas de Danta · Aventura en el Cerro de la Muerte, v9](./versions/v9-huellas-de-danta/index.html)
-- [Danta Crossing · El bosque florece, Kawaii 7](./versions/v7-danta-crossing-kawaii7/index.html)
-- [Danta · Cruce del Bosque](./versions/v1-cruce-del-bosque/index.html)
+- [Huellas de Danta · Aventura en el Cerro de la Muerte, v9](https://psforestal-rgb.github.io/BTMM_DantaGame1/versions/v9-huellas-de-danta/)
+- [Danta Crossing · El bosque florece, Kawaii 7](https://psforestal-rgb.github.io/BTMM_DantaGame1/versions/v7-danta-crossing-kawaii7/)
+- [Danta · Cruce del Bosque](https://psforestal-rgb.github.io/BTMM_DantaGame1/versions/v1-cruce-del-bosque/)
 
 ### Cómo jugar a la v9
 
@@ -39,12 +45,13 @@ Para retomar la aventura, usa **Pausa → Guardar y salir** y luego **Continuar 
 1. **v1 · Danta: Cruce del Bosque** (julio 2026). Prototipo PWA con Mamá Danta, crías y pasos de fauna. Archivado en `versions/v1-cruce-del-bosque/`.
 2. **Kawaii 7 · Danta Crossing · El bosque florece** (noviembre 2026). Juego autónomo con modo peques, paso de fauna y evaluación de Z.ai. Archivado en `versions/v7-danta-crossing-kawaii7/`.
 3. **v9 · Huellas de Danta · Aventura en el Cerro de la Muerte** (noviembre 2026). Exploración por ecosistemas, capítulos, mapa y actividades del bosque. Se conserva en `versions/v9-huellas-de-danta/`.
-4. **Explora el Cerro** (diciembre 2026). Versión principal con fotografías, guardaparques animadas y palanca configurable.
+4. **Explora el Cerro** (diciembre 2026). Edición principal con siete ambientes conectados, paseo guiado, guardaparques animadas, actividades de observación, cantos de aves, fotografías, álbum y palanca configurable.
 
 ## Estructura del repositorio
 
 ```text
 index.html                 portada de Explora en GitHub Pages
+jugar/index.html           acceso directo al mismo juego
 explora/                   código, recursos y entrada de Explora
 versions/v9-huellas-de-danta/  v9 completa
 src/original.html          base de Huellas de Danta usada por el compilador
@@ -63,7 +70,7 @@ sw.js                      limpia el service worker antiguo de la PWA
 
 ## Actualizar la página principal
 
-Editá los recursos en `explora/`. Si cambia la cabecera o el HTML de entrada, ejecutá `npm run build` y guardá también el cambio en el `index.html` de la raíz. El script mantiene un único conjunto de recursos. Para probar todo el proyecto localmente ejecutá `python3 -m http.server 8080` desde la raíz.
+Editá los recursos en `explora/`. Ejecutá `npm run build` después de cambiar el HTML, los guiones o los estilos. Guardá las tres entradas que genera el proceso en `explora/index.html`, `index.html` y `jugar/index.html`. Todas cargan el mismo conjunto de recursos. Cada guion y hoja de estilo lleva una versión que cambia con su contenido para que el navegador pida el archivo actualizado. Ejecutá `npm test` y probá el sitio localmente con `python3 -m http.server 8080` desde la raíz.
 
 ## Reconstruir la v9 archivada
 
