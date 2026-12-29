@@ -3,6 +3,7 @@
 import assert from 'node:assert/strict';
 import {fileURLToPath} from 'node:url';
 import {servir,navegador} from './navegador-explora.mjs';
+import {observar,registrarFallas} from './observar-explora.mjs';
 
 const op=Object.fromEntries(process.argv.filter(a=>a.startsWith('--')).map(a=>a.slice(2).split('=')));
 const raiz=process.argv.slice(2).find(a=>!a.startsWith('--'))||fileURLToPath(new URL('..',import.meta.url));
@@ -73,6 +74,103 @@ await prueba('Una capa fija se recompone con el arte que consulta',async()=>{
   return malas});
  assert.deepEqual(r,[]);await c.close()
 });
+
+// Escena visible y guardaparques. El observador solo mira lo que el juego pidió y dibujó.
+async function escenaObservada(rutas=async()=>{}){
+ const c=await contexto(390,844);await c.addInitScript(registrarFallas);
+ const p=await c.newPage();p.errores=[];p.pedidos=[];
+ p.on('pageerror',e=>p.errores.push(e.message));
+ p.on('request',r=>p.pedidos.push(r.url()));
+ await rutas(p);
+ await p.goto(s.url+'jugar/');
+ await p.waitForFunction(()=>typeof listo!=='undefined'&&listo&&!document.getElementById('jugar').disabled);
+ await observar(p);await p.waitForTimeout(300);
+ assert.equal(p.pedidos.filter(u=>u.includes('equipo-campo.webp')).length,0,'la hoja de campo no se adelanta');
+ return {c,p}
+}
+const escena=(p,ms=20000)=>ev(p,ms=>__esperarEscena(ms),ms);
+const guardasVistas=p=>ev(p,()=>__guardasPintadas());
+async function camina(p){
+ const r=await p.locator('#palanca').boundingBox(),x=await ev(p,()=>estado.x);
+ await arrastrar(p,r.x+r.width/2,r.y+r.height/2,r.x+r.width*.2,r.y+r.height/2,300);
+ assert.notEqual(await ev(p,()=>estado.x),x,'se puede caminar mientras carga el arte');
+ await ev(p,()=>{estado.x=79;estado.y=36;centrarCamara();prepararCerro(true)})
+}
+const retener=async(p,re)=>{let soltar;const espera=new Promise(r=>soltar=r);await p.route(re,async r=>{await espera;await r.continue()});return ()=>soltar()};
+
+await prueba('Escena · carga lenta de equipo-campo.webp',async()=>{
+ let soltar;const {c,p}=await escenaObservada(async p=>{soltar=await retener(p,/equipo-campo\.webp/)});
+ await tocar(p,'#libreInicio');
+ await p.waitForFunction(()=>[...recursos.enUso()].every(k=>recursos.imagen(k)),null,{timeout:20000});
+ const e=await escena(p,600);
+ assert.equal(e.tipo,'pendiente');assert.deepEqual(e.faltan,[]);
+ assert.ok(e.guardas.length&&e.guardas.every(g=>g.modo==='ausente'));
+ await camina(p);soltar();
+ const f=await escena(p);assert.equal(f.tipo,'arte');
+ const g=await guardasVistas(p);assert.ok(g.length&&g.every(x=>x.modo==='campo'&&x.opacos>500),JSON.stringify(g));
+ assert.equal(p.pedidos.filter(u=>u.includes('equipo-campo.webp')).length,1);
+ assert.deepEqual(p.errores,[]);await c.close()
+});
+await prueba('Escena · un recurso lejano no retrasa la escena visible',async()=>{
+ const {c,p}=await escenaObservada();
+ const [lejana,src]=await ev(p,()=>{
+  iniciar(indiceRuta('parque'),true);estado.x=79;estado.y=36;estado.dir=1;centrarCamara();prepararCerro(true);
+  const u=uX(),a=(cam.x-rect.x)/u,b=(cam.x+W-rect.x)/u;
+  const k=[...recursos.enUso()].find(k=>!intervalosDe(k).some(([p,q])=>q>=a&&p<=b));
+  return [k,recursos.entrada(k).src]});
+ await c.close();
+ let soltar;const o=await escenaObservada(async p=>{soltar=await retener(p,u=>u.pathname.endsWith(src))});
+ await tocar(o.p,'#libreInicio');
+ await ev(o.p,()=>{estado.x=79;estado.y=36;estado.dir=1;centrarCamara();prepararCerro(true)});
+ const e=await escena(o.p);assert.equal(e.tipo,'arte');assert.ok(e.lejanas>0);
+ assert.equal(await ev(o.p,k=>recursos.enUso().has(k)&&!recursos.imagen(k),lejana),true);
+ soltar();assert.deepEqual(o.p.errores,[]);await o.c.close()
+});
+await prueba('Escena · carga lenta de una pieza visible',async()=>{
+ const {c,p}=await escenaObservada();
+ const [k,src]=await ev(p,()=>{const k=[...clavesCerro(79,80)].find(k=>!recursos.enUso().has(k));return [k,recursos.entrada(k).src]});
+ const soltar=await retener(p,u=>u.pathname.endsWith(src));
+ await tocar(p,'#libreInicio');
+ const e=await escena(p,2500);assert.equal(e.tipo,'pendiente');assert.ok(e.faltan.includes(k));
+ await camina(p);soltar();assert.equal((await escena(p)).tipo,'arte');
+ assert.deepEqual(p.errores,[]);await c.close()
+});
+await prueba('Escena · respaldo de las guardaparques si falla equipo-campo.webp',async()=>{
+ const {c,p}=await escenaObservada(p=>p.route(/equipo-campo\.webp/,r=>r.abort()));
+ await tocar(p,'#libreInicio');
+ const e=await escena(p);assert.equal(e.tipo,'respaldo');
+ const g=await guardasVistas(p);assert.ok(g.length&&g.every(x=>x.modo==='respaldo'&&x.opacos>500),JSON.stringify(g));
+ await p.unroute(/equipo-campo\.webp/);await ev(p,()=>window.dispatchEvent(new Event('online')));
+ assert.equal((await escena(p)).tipo,'arte');
+ assert.deepEqual(p.errores,[]);await c.close()
+});
+await prueba('Escena · respaldo de una pieza visible que falla',async()=>{
+ const {c,p}=await escenaObservada();
+ const [k,src]=await ev(p,()=>{const k=[...clavesCerro(79,80)].find(k=>!recursos.enUso().has(k));return [k,recursos.entrada(k).src]});
+ await p.route(u=>u.pathname.endsWith(src),r=>r.abort());
+ await tocar(p,'#libreInicio');
+ const e=await escena(p);assert.equal(e.tipo,'respaldo');assert.ok(e.respaldo.includes(k));
+ assert.deepEqual(p.errores,[]);await c.close()
+});
+await prueba('Escena · desconexión y reconexión',async()=>{
+ const {c,p}=await escenaObservada();
+ await p.waitForFunction(()=>[...recursos.enUso()].every(k=>recursos.imagen(k)));
+ await c.setOffline(true);
+ await tocar(p,'#libreInicio');
+ // Sin otra sesión de depuración, que anularía la desconexión emulada.
+ const x=await ev(p,()=>estado.x);await p.keyboard.down('ArrowLeft');await p.waitForTimeout(300);await p.keyboard.up('ArrowLeft');
+ assert.notEqual(await ev(p,()=>estado.x),x);await ev(p,()=>{estado.x=79;estado.y=36;centrarCamara();prepararCerro(true)});
+ assert.equal(await ev(p,()=>navigator.onLine),false);
+ const e=await escena(p,3000);
+ assert.notEqual(e.tipo,'arte');
+ assert.ok(e.guardas.length&&e.guardas.every(g=>g.modo!=='campo'));
+ await c.setOffline(false);
+ const f=await escena(p);assert.equal(f.tipo,'arte',JSON.stringify(f));
+ const g=await guardasVistas(p);assert.ok(g.length&&g.every(x=>x.modo==='campo'&&x.opacos>500));
+ assert.deepEqual(p.errores,[]);await c.close()
+});
+
+if(op.solo==='escena'){await b.close();await s.cerrar();console.log(`${pasan} pruebas de navegador correctas, ${fallan.length} fallidas`);process.exit(fallan.length?1:0)}
 
 for(const [w,h] of tamanos){
  const T=w+'×'+h+' ';
@@ -147,6 +245,28 @@ for(const [w,h] of tamanos){
   for(const a of ['robledal','senderos','puesto','turbera','paramo','carretera','poblado'])assert.ok(vistos.includes(a),a);
   assert.equal(vistos.at(-1),'puesto');
   await ev(p,()=>paseoGuiado());await tocar(p,'#detener');assert.equal(await ev(p,()=>viaje),null)
+ });
+ await prueba(T+'Siete ambientes, lluvia y viento',async()=>{
+  const r=await ev(p,async()=>{
+   const vistos=[];
+   for(const a of ambientesCerro){
+    estado.x=a.x;estado.y=a.y;centrarCamara();prepararCerro(true);cambioDeLugar();
+    await Promise.all([...recursos.enUso()].map(k=>recursos.cargar(k)));pintar();vistos.push(ambienteActual().id)
+   }
+   estado.x=79;estado.y=36;centrarCamara();prepararCerro(true);cambioDeLugar();
+   await Promise.all([...recursos.enUso()].map(k=>recursos.cargar(k)));
+   diaInicial=0;datos.lluvia=true;tiempoLibre=23;
+   const clima=climaDelCerro(tiempoLibre%CICLO_LIBRE,diaDelCerro(),estado.x);
+   const caer=lluviaCerro.caer,soplo=brisaCerro.soplo;let gotas=0,vientos=0;
+   lluviaCerro.caer=function(...a){gotas++;return caer.apply(this,a)};
+   brisaCerro.soplo=function(...a){vientos++;return soplo.apply(this,a)};
+   try{pintar()}finally{lluviaCerro.caer=caer;brisaCerro.soplo=soplo}
+   const aire=brisaCerro.actualizar(tiempoLibre,clima),s1=soplo(aire,79);
+   const s2=soplo(brisaCerro.actualizar(tiempoLibre+2,clima),79);
+   return {vistos,lluvia:clima?.gotas||0,gotas,vientos,cambia:s1!==s2}
+  });
+  assert.deepEqual(r.vistos,['robledal','senderos','puesto','turbera','paramo','carretera','poblado']);
+  assert.ok(r.lluvia>0&&r.gotas>0,'llueve '+JSON.stringify(r));assert.ok(r.vientos>0&&r.cambia,'hay viento '+JSON.stringify(r))
  });
  await prueba(T+'Pausa y cambio de orientación',async()=>{
   await tocar(p,'#pausa');const t=await ev(p,()=>tiempoLibre);await p.waitForTimeout(200);
