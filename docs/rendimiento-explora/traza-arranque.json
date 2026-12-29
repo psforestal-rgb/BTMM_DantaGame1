@@ -1,0 +1,1146 @@
+{
+ "pr_c626216": {
+  "jugar": 1053.7999999998137,
+  "nav": {
+   "dcl": 391,
+   "load": 1053.7999999998137
+  },
+  "red": [
+   {
+    "url": "jugar/",
+    "ini": 0,
+    "prio": "VeryHigh",
+    "resp": 49,
+    "fin": 50,
+    "bytes": 2104
+   },
+   {
+    "url": "explora/bosque.webp",
+    "ini": 56,
+    "prio": "Low",
+    "resp": 103,
+    "fin": 865,
+    "bytes": 542905
+   },
+   {
+    "url": "explora/fredoka-600.woff2",
+    "ini": 57,
+    "prio": "High",
+    "resp": 270,
+    "fin": 269,
+    "bytes": 11324
+   },
+   {
+    "url": "explora/estilo.css?v=c8b3ee21bd5c",
+    "ini": 57,
+    "prio": "VeryHigh",
+    "resp": 101,
+    "fin": 219,
+    "bytes": 8248
+   },
+   {
+    "url": "explora/atlas.js?v=bc15f9ec7cfb",
+    "ini": 57,
+    "prio": "Low",
+    "resp": 115,
+    "fin": 111,
+    "bytes": 776
+   },
+   {
+    "url": "explora/paso.js?v=be0335bbacec",
+    "ini": 57,
+    "prio": "Low",
+    "resp": 281,
+    "fin": 270,
+    "bytes": 8904
+   },
+   {
+    "url": "explora/plantas.js?v=5c4a3c9e6994",
+    "ini": 57,
+    "prio": "Low",
+    "resp": 189,
+    "fin": 189,
+    "bytes": 3688
+   },
+   {
+    "url": "explora/senderos.js?v=d76fa0e174e7",
+    "ini": 57,
+    "prio": "Low",
+    "resp": 340,
+    "fin": 340,
+    "bytes": 17555
+   },
+   {
+    "url": "explora/escenas.js?v=5ca28667d30d",
+    "ini": 57,
+    "prio": "Low",
+    "resp": 306,
+    "fin": 306,
+    "bytes": 11202
+   },
+   {
+    "url": "explora/recursos.js?v=b17a4f52c992",
+    "ini": 57,
+    "prio": "Low",
+    "resp": 193,
+    "fin": 193,
+    "bytes": 3151
+   },
+   {
+    "url": "explora/quetzal.js?v=14edce9c07c5",
+    "ini": 57,
+    "prio": "Low",
+    "resp": 228,
+    "fin": 228,
+    "bytes": 5713
+   },
+   {
+    "url": "explora/paisaje.js?v=dcb0e0886579",
+    "ini": 57,
+    "prio": "Low",
+    "resp": 383,
+    "fin": 382,
+    "bytes": 34532
+   },
+   {
+    "url": "explora/equipo.js?v=d40753e09b34",
+    "ini": 57,
+    "prio": "Low",
+    "resp": 198,
+    "fin": 198,
+    "bytes": 4515
+   },
+   {
+    "url": "explora/guias.js?v=54fa67926541",
+    "ini": 57,
+    "prio": "Low",
+    "resp": 199,
+    "fin": 199,
+    "bytes": 3154
+   },
+   {
+    "url": "explora/guardaparques.js?v=413c0606cb64",
+    "ini": 58,
+    "prio": "Low",
+    "resp": 231,
+    "fin": 230,
+    "bytes": 4761
+   },
+   {
+    "url": "explora/sector.js?v=122929d3a80c",
+    "ini": 58,
+    "prio": "Low",
+    "resp": 295,
+    "fin": 295,
+    "bytes": 10025
+   },
+   {
+    "url": "explora/corredor.js?v=2098faef5f43",
+    "ini": 58,
+    "prio": "Low",
+    "resp": 321,
+    "fin": 321,
+    "bytes": 13245
+   },
+   {
+    "url": "explora/juego.js?v=5de72b352644",
+    "ini": 58,
+    "prio": "Low",
+    "resp": 332,
+    "fin": 331,
+    "bytes": 14396
+   },
+   {
+    "url": "explora/palanca.js?v=9444de0c9d14",
+    "ini": 58,
+    "prio": "Low",
+    "resp": 133,
+    "fin": 133,
+    "bytes": 1214
+   },
+   {
+    "url": "explora/paneles.js?v=ec8fe839bd7b",
+    "ini": 58,
+    "prio": "Low",
+    "resp": 324,
+    "fin": 323,
+    "bytes": 13423
+   },
+   {
+    "url": "explora/bosque.js?v=d0cd456d2ee3",
+    "ini": 58,
+    "prio": "Low",
+    "resp": 283,
+    "fin": 282,
+    "bytes": 7951
+   },
+   {
+    "url": "explora/barro.js?v=e20d39508ea5",
+    "ini": 58,
+    "prio": "Low",
+    "resp": 285,
+    "fin": 284,
+    "bytes": 8225
+   },
+   {
+    "url": "explora/libreta.js?v=14b65772a88a",
+    "ini": 58,
+    "prio": "Low",
+    "resp": 241,
+    "fin": 240,
+    "bytes": 5093
+   },
+   {
+    "url": "explora/vigilantes.js?v=33cd542f15bc",
+    "ini": 58,
+    "prio": "Low",
+    "resp": 242,
+    "fin": 242,
+    "bytes": 5245
+   },
+   {
+    "url": "explora/conducir.js?v=e99acf8023e8",
+    "ini": 58,
+    "prio": "Low",
+    "resp": 244,
+    "fin": 243,
+    "bytes": 4597
+   },
+   {
+    "url": "explora/comunidad.js?v=796845578eb7",
+    "ini": 58,
+    "prio": "Low",
+    "resp": 245,
+    "fin": 245,
+    "bytes": 5833
+   },
+   {
+    "url": "explora/concierto.js?v=aabb46610a27",
+    "ini": 58,
+    "prio": "Low",
+    "resp": 314,
+    "fin": 313,
+    "bytes": 11317
+   },
+   {
+    "url": "explora/fotografo.js?v=40996224ba44",
+    "ini": 58,
+    "prio": "Low",
+    "resp": 325,
+    "fin": 325,
+    "bytes": 12410
+   },
+   {
+    "url": "explora/fredoka-500.woff2",
+    "ini": 273,
+    "prio": "VeryHigh",
+    "resp": 366,
+    "fin": 365,
+    "bytes": 11223
+   },
+   {
+    "url": "explora/arte/comun/puesto-guardaparques.webp?v=1",
+    "ini": 1082,
+    "prio": "High",
+    "resp": null,
+    "fin": null
+   }
+  ],
+  "cpuPropio": [
+   [
+    "(idle) :-1",
+    801
+   ],
+   [
+    "pintar paisaje.js:1827",
+    130.7
+   ],
+   [
+    "(program) :-1",
+    76.3
+   ],
+   [
+    "arte paisaje.js:22",
+    22.4
+   ],
+   [
+    "escenario paisaje.js:660",
+    8.1
+   ],
+   [
+    "reajustar paisaje.js:58",
+    5.2
+   ],
+   [
+    "charSprite paisaje.js:12",
+    3.2
+   ],
+   [
+    "dibujo plantas.js:15",
+    2.9
+   ],
+   [
+    "oval plantas.js:3",
+    2.2
+   ],
+   [
+    "hoja plantas.js:23",
+    1.3
+   ],
+   [
+    "(garbage collector) :-1",
+    1
+   ],
+   [
+    "leer juego.js:12",
+    1
+   ],
+   [
+    " escenas.js:0",
+    0.8
+   ],
+   [
+    " paneles.js:0",
+    0.8
+   ],
+   [
+    "pintarCapa paisaje.js:583",
+    0.8
+   ],
+   [
+    "pradera paisaje.js:483",
+    0.8
+   ],
+   [
+    "InjectedScript :5533",
+    0.8
+   ],
+   [
+    "componerDanta paso.js:379",
+    0.8
+   ],
+   [
+    " :1",
+    0.6
+   ],
+   [
+    "$ paisaje.js:1",
+    0.5
+   ],
+   [
+    "pintar quetzal.js:8",
+    0.5
+   ],
+   [
+    "copiarZona paso.js:168",
+    0.5
+   ],
+   [
+    "portada paisaje.js:1206",
+    0.5
+   ],
+   [
+    " juego.js:0",
+    0.5
+   ],
+   [
+    " senderos.js:0",
+    0.3
+   ],
+   [
+    " paso.js:0",
+    0.3
+   ],
+   [
+    " equipo.js:2",
+    0.3
+   ],
+   [
+    " :0",
+    0.3
+   ],
+   [
+    "avanzar juego.js:556",
+    0.3
+   ],
+   [
+    "planoTurbera escenas.js:304",
+    0.3
+   ],
+   [
+    "spriteExpresivo paso.js:344",
+    0.3
+   ],
+   [
+    " paisaje.js:1564",
+    0.3
+   ],
+   [
+    "p paisaje.js:109",
+    0.3
+   ],
+   [
+    "cielo paisaje.js:452",
+    0.3
+   ],
+   [
+    "evaluate :227",
+    0.3
+   ],
+   [
+    " corredor.js:0",
+    0.3
+   ],
+   [
+    "entrada recursos.js:11",
+    0.3
+   ],
+   [
+    "clavePose paso.js:338",
+    0.3
+   ],
+   [
+    "posar quetzal.js:107",
+    0.3
+   ],
+   [
+    "precalentarDanta paso.js:413",
+    0.3
+   ]
+  ],
+  "cpuTotal": [
+   [
+    "(root) :-1",
+    1073.6
+   ],
+   [
+    "(idle) :-1",
+    801
+   ],
+   [
+    "bitmap.onload paneles.js:519",
+    185.7
+   ],
+   [
+    "listoYa juego.js:663",
+    185.5
+   ],
+   [
+    "reajustar paisaje.js:58",
+    181.2
+   ],
+   [
+    "pintar paisaje.js:1827",
+    134.4
+   ],
+   [
+    "(program) :-1",
+    76.3
+   ],
+   [
+    "escenario paisaje.js:660",
+    41.9
+   ],
+   [
+    "pintarCapa paisaje.js:583",
+    32.7
+   ],
+   [
+    "arte paisaje.js:22",
+    27.7
+   ],
+   [
+    "floraPortada paisaje.js:921",
+    25.9
+   ],
+   [
+    "portadaFlora paisaje.js:511",
+    25.9
+   ],
+   [
+    "dibujo plantas.js:15",
+    5
+   ],
+   [
+    "portada paisaje.js:1206",
+    3.7
+   ],
+   [
+    "charSprite paisaje.js:12",
+    3.2
+   ],
+   [
+    "oval plantas.js:3",
+    2.2
+   ],
+   [
+    "danta paisaje.js:1060",
+    2.1
+   ],
+   [
+    "pradera paisaje.js:483",
+    2.1
+   ],
+   [
+    " :0",
+    1.9
+   ],
+   [
+    "spriteExpresivo paso.js:344",
+    1.8
+   ],
+   [
+    " juego.js:0",
+    1.8
+   ],
+   [
+    " :1",
+    1.4
+   ],
+   [
+    " escenas.js:0",
+    1.3
+   ],
+   [
+    "componerDanta paso.js:379",
+    1.3
+   ],
+   [
+    " paneles.js:0",
+    1.3
+   ],
+   [
+    "hoja plantas.js:23",
+    1.3
+   ],
+   [
+    "posar quetzal.js:107",
+    1.1
+   ],
+   [
+    "camino paisaje.js:105",
+    1.1
+   ],
+   [
+    "camino paisaje.js:482",
+    1.1
+   ],
+   [
+    "(garbage collector) :-1",
+    1
+   ],
+   [
+    "preparar recursos.js:112",
+    1
+   ],
+   [
+    "leer juego.js:12",
+    1
+   ],
+   [
+    "cerros paisaje.js:463",
+    0.8
+   ],
+   [
+    " paisaje.js:0",
+    0.8
+   ],
+   [
+    "cuadro juego.js:651",
+    0.8
+   ],
+   [
+    "InjectedScript :5533",
+    0.8
+   ],
+   [
+    "frente paisaje.js:1190",
+    0.8
+   ],
+   [
+    "primerPlano paisaje.js:544",
+    0.8
+   ],
+   [
+    "cerros paisaje.js:86",
+    0.6
+   ],
+   [
+    "$ paisaje.js:1",
+    0.5
+   ]
+  ]
+ },
+ "nueva": {
+  "jugar": 1028.4000000003725,
+  "nav": {
+   "dcl": 393.70000000018626,
+   "load": 1028.5
+  },
+  "red": [
+   {
+    "url": "jugar/",
+    "ini": 0,
+    "prio": "VeryHigh",
+    "resp": 51,
+    "fin": 52,
+    "bytes": 2104
+   },
+   {
+    "url": "explora/bosque.webp",
+    "ini": 58,
+    "prio": "Low",
+    "resp": 117,
+    "fin": 868,
+    "bytes": 542905
+   },
+   {
+    "url": "explora/fredoka-600.woff2",
+    "ini": 58,
+    "prio": "High",
+    "resp": 273,
+    "fin": 272,
+    "bytes": 11324
+   },
+   {
+    "url": "explora/estilo.css?v=c8b3ee21bd5c",
+    "ini": 58,
+    "prio": "VeryHigh",
+    "resp": 103,
+    "fin": 221,
+    "bytes": 8248
+   },
+   {
+    "url": "explora/atlas.js?v=bc15f9ec7cfb",
+    "ini": 59,
+    "prio": "Low",
+    "resp": 117,
+    "fin": 115,
+    "bytes": 776
+   },
+   {
+    "url": "explora/paso.js?v=be0335bbacec",
+    "ini": 59,
+    "prio": "Low",
+    "resp": 283,
+    "fin": 273,
+    "bytes": 8904
+   },
+   {
+    "url": "explora/plantas.js?v=5c4a3c9e6994",
+    "ini": 59,
+    "prio": "Low",
+    "resp": 191,
+    "fin": 190,
+    "bytes": 3688
+   },
+   {
+    "url": "explora/senderos.js?v=d76fa0e174e7",
+    "ini": 59,
+    "prio": "Low",
+    "resp": 344,
+    "fin": 343,
+    "bytes": 17555
+   },
+   {
+    "url": "explora/escenas.js?v=5ca28667d30d",
+    "ini": 59,
+    "prio": "Low",
+    "resp": 309,
+    "fin": 308,
+    "bytes": 11202
+   },
+   {
+    "url": "explora/recursos.js?v=99ddcc95e592",
+    "ini": 59,
+    "prio": "Low",
+    "resp": 195,
+    "fin": 194,
+    "bytes": 3237
+   },
+   {
+    "url": "explora/quetzal.js?v=14edce9c07c5",
+    "ini": 59,
+    "prio": "Low",
+    "resp": 229,
+    "fin": 229,
+    "bytes": 5713
+   },
+   {
+    "url": "explora/paisaje.js?v=dcb0e0886579",
+    "ini": 59,
+    "prio": "Low",
+    "resp": 385,
+    "fin": 384,
+    "bytes": 34532
+   },
+   {
+    "url": "explora/equipo.js?v=d40753e09b34",
+    "ini": 59,
+    "prio": "Low",
+    "resp": 200,
+    "fin": 199,
+    "bytes": 4515
+   },
+   {
+    "url": "explora/guias.js?v=54fa67926541",
+    "ini": 59,
+    "prio": "Low",
+    "resp": 201,
+    "fin": 200,
+    "bytes": 3154
+   },
+   {
+    "url": "explora/guardaparques.js?v=413c0606cb64",
+    "ini": 59,
+    "prio": "Low",
+    "resp": 232,
+    "fin": 231,
+    "bytes": 4761
+   },
+   {
+    "url": "explora/sector.js?v=122929d3a80c",
+    "ini": 59,
+    "prio": "Low",
+    "resp": 296,
+    "fin": 296,
+    "bytes": 10025
+   },
+   {
+    "url": "explora/corredor.js?v=2098faef5f43",
+    "ini": 59,
+    "prio": "Low",
+    "resp": 322,
+    "fin": 322,
+    "bytes": 13245
+   },
+   {
+    "url": "explora/juego.js?v=5de72b352644",
+    "ini": 60,
+    "prio": "Low",
+    "resp": 332,
+    "fin": 332,
+    "bytes": 14396
+   },
+   {
+    "url": "explora/palanca.js?v=9444de0c9d14",
+    "ini": 60,
+    "prio": "Low",
+    "resp": 135,
+    "fin": 134,
+    "bytes": 1214
+   },
+   {
+    "url": "explora/paneles.js?v=661233aa20df",
+    "ini": 60,
+    "prio": "Low",
+    "resp": 334,
+    "fin": 333,
+    "bytes": 13539
+   },
+   {
+    "url": "explora/bosque.js?v=d0cd456d2ee3",
+    "ini": 60,
+    "prio": "Low",
+    "resp": 285,
+    "fin": 284,
+    "bytes": 7951
+   },
+   {
+    "url": "explora/barro.js?v=e20d39508ea5",
+    "ini": 60,
+    "prio": "Low",
+    "resp": 286,
+    "fin": 286,
+    "bytes": 8225
+   },
+   {
+    "url": "explora/libreta.js?v=14b65772a88a",
+    "ini": 60,
+    "prio": "Low",
+    "resp": 242,
+    "fin": 241,
+    "bytes": 5093
+   },
+   {
+    "url": "explora/vigilantes.js?v=33cd542f15bc",
+    "ini": 60,
+    "prio": "Low",
+    "resp": 243,
+    "fin": 243,
+    "bytes": 5245
+   },
+   {
+    "url": "explora/conducir.js?v=e99acf8023e8",
+    "ini": 60,
+    "prio": "Low",
+    "resp": 245,
+    "fin": 244,
+    "bytes": 4597
+   },
+   {
+    "url": "explora/comunidad.js?v=796845578eb7",
+    "ini": 60,
+    "prio": "Low",
+    "resp": 246,
+    "fin": 245,
+    "bytes": 5833
+   },
+   {
+    "url": "explora/concierto.js?v=aabb46610a27",
+    "ini": 60,
+    "prio": "Low",
+    "resp": 315,
+    "fin": 314,
+    "bytes": 11317
+   },
+   {
+    "url": "explora/fotografo.js?v=40996224ba44",
+    "ini": 60,
+    "prio": "Low",
+    "resp": 326,
+    "fin": 325,
+    "bytes": 12410
+   },
+   {
+    "url": "explora/fredoka-500.woff2",
+    "ini": 276,
+    "prio": "VeryHigh",
+    "resp": 368,
+    "fin": 367,
+    "bytes": 11223
+   },
+   {
+    "url": "explora/arte/comun/puesto-guardaparques.webp?v=1",
+    "ini": 1055,
+    "prio": "High",
+    "resp": null,
+    "fin": null
+   }
+  ],
+  "cpuPropio": [
+   [
+    "(idle) :-1",
+    794.3
+   ],
+   [
+    "pintar paisaje.js:1827",
+    131.3
+   ],
+   [
+    "(program) :-1",
+    74
+   ],
+   [
+    "escenario paisaje.js:660",
+    7.6
+   ],
+   [
+    "reajustar paisaje.js:58",
+    5.2
+   ],
+   [
+    "dibujo plantas.js:15",
+    5
+   ],
+   [
+    "hoja plantas.js:23",
+    1.8
+   ],
+   [
+    " :1",
+    1.4
+   ],
+   [
+    "(garbage collector) :-1",
+    1.1
+   ],
+   [
+    "oval plantas.js:3",
+    1
+   ],
+   [
+    "pintarCapa paisaje.js:583",
+    1
+   ],
+   [
+    " escenas.js:0",
+    0.9
+   ],
+   [
+    " :0",
+    0.9
+   ],
+   [
+    " paneles.js:0",
+    0.8
+   ],
+   [
+    " paneles.js:526",
+    0.8
+   ],
+   [
+    "componerDanta paso.js:379",
+    0.8
+   ],
+   [
+    " paso.js:0",
+    0.6
+   ],
+   [
+    " palanca.js:0",
+    0.5
+   ],
+   [
+    "next :28",
+    0.5
+   ],
+   [
+    "arboleda paisaje.js:470",
+    0.5
+   ],
+   [
+    "cerros paisaje.js:86",
+    0.5
+   ],
+   [
+    "leer juego.js:12",
+    0.5
+   ],
+   [
+    "pradera paisaje.js:483",
+    0.5
+   ],
+   [
+    "getElementById :-1",
+    0.5
+   ],
+   [
+    "pintar quetzal.js:8",
+    0.5
+   ],
+   [
+    "spriteExpresivo paso.js:344",
+    0.5
+   ],
+   [
+    " plantas.js:14",
+    0.5
+   ],
+   [
+    "charSprite paisaje.js:12",
+    0.5
+   ],
+   [
+    "preparar recursos.js:115",
+    0.5
+   ],
+   [
+    "danta paisaje.js:1060",
+    0.5
+   ],
+   [
+    "predicate :6",
+    0.5
+   ],
+   [
+    "listoYa juego.js:663",
+    0.5
+   ],
+   [
+    "InjectedScript :5533",
+    0.3
+   ],
+   [
+    "$ paisaje.js:1",
+    0.3
+   ],
+   [
+    " senderos.js:0",
+    0.3
+   ],
+   [
+    "cargar recursos.js:74",
+    0.3
+   ],
+   [
+    " juego.js:0",
+    0.3
+   ],
+   [
+    " vigilantes.js:20",
+    0.3
+   ],
+   [
+    "planoTurbera escenas.js:304",
+    0.3
+   ],
+   [
+    "copiarZona paso.js:168",
+    0.3
+   ]
+  ],
+  "cpuTotal": [
+   [
+    "(root) :-1",
+    1047.3
+   ],
+   [
+    "(idle) :-1",
+    794.3
+   ],
+   [
+    "bitmap.onload paneles.js:519",
+    157.5
+   ],
+   [
+    "listoYa juego.js:663",
+    157.2
+   ],
+   [
+    "reajustar paisaje.js:58",
+    155.7
+   ],
+   [
+    "pintar paisaje.js:1827",
+    134.7
+   ],
+   [
+    "(program) :-1",
+    74
+   ],
+   [
+    "escenario paisaje.js:660",
+    15.7
+   ],
+   [
+    " paneles.js:526",
+    8.4
+   ],
+   [
+    "dibujo plantas.js:15",
+    7.6
+   ],
+   [
+    "pintarCapa paisaje.js:583",
+    6.8
+   ],
+   [
+    " :0",
+    3.4
+   ],
+   [
+    "portada paisaje.js:1206",
+    3.1
+   ],
+   [
+    "next :28",
+    2.2
+   ],
+   [
+    "hoja plantas.js:23",
+    2.1
+   ],
+   [
+    "danta paisaje.js:1060",
+    2.1
+   ],
+   [
+    " :1",
+    2
+   ],
+   [
+    "pradera paisaje.js:483",
+    1.8
+   ],
+   [
+    " juego.js:0",
+    1.6
+   ],
+   [
+    "spriteExpresivo paso.js:344",
+    1.6
+   ],
+   [
+    " escenas.js:0",
+    1.4
+   ],
+   [
+    "predicate :6",
+    1.1
+   ],
+   [
+    " paneles.js:0",
+    1.1
+   ],
+   [
+    "leer juego.js:12",
+    1.1
+   ],
+   [
+    "(garbage collector) :-1",
+    1.1
+   ],
+   [
+    "preparar recursos.js:115",
+    1.1
+   ],
+   [
+    "componerDanta paso.js:379",
+    1.1
+   ],
+   [
+    "camino paisaje.js:482",
+    1
+   ],
+   [
+    "oval plantas.js:3",
+    1
+   ],
+   [
+    "$ paisaje.js:1",
+    0.8
+   ],
+   [
+    "cerros paisaje.js:463",
+    0.8
+   ],
+   [
+    "arte paisaje.js:22",
+    0.8
+   ],
+   [
+    "camino paisaje.js:105",
+    0.8
+   ],
+   [
+    "primerPlano paisaje.js:544",
+    0.8
+   ],
+   [
+    "posar quetzal.js:107",
+    0.8
+   ],
+   [
+    " paso.js:0",
+    0.6
+   ],
+   [
+    "InjectedScript :5533",
+    0.5
+   ],
+   [
+    " palanca.js:0",
+    0.5
+   ],
+   [
+    "arboleda paisaje.js:470",
+    0.5
+   ],
+   [
+    "cerros paisaje.js:86",
+    0.5
+   ]
+  ]
+ }
+}
