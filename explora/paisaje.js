@@ -1404,8 +1404,12 @@ function pintarObjeto(o,t,viento=null){
   ctx.globalAlpha=1;
  }
  if(k==='cabin'){
-  sombra(ctx,x-w*.38,y+h*.07,h*.12,.5);
-  patrulla.cabana(ctx,x-w*.38,y+h*.085,h*.72,t)
+  // La escala de Lentes coincide con la de las visitas. Dejá libre el letrero del puesto.
+  const gx=x-w*.5-8*S,gy=y+8*S;
+  ctx.save();
+  if(gy>Y(estado.y)+4&&Math.abs(gx-X(estado.x))<34*S&&Y(estado.y)>gy-108*S)ctx.globalAlpha=.53;
+  patrulla.cabana(ctx,gx,gy,t);
+  ctx.restore()
  }
  if(id==='otra'&&rasgo('colibri')&&(libre||estado.paso>=1)){
   if(visita){

@@ -54,9 +54,12 @@ function recorrer(carpeta,omitir){
 // Devuelve la lista de incumplimientos. Vacía significa que el arte respeta el contrato.
 export function validar({recursosArte,escenas,rutas,provisionales,atlas},carpeta=dir){
  const errores=[],ids=new Set(rutas.map(r=>r.id)),memoria={},peso={},datos={},porEscena={};
- const comun=['bosque.webp','equipo.webp'];
+ const comun=['bosque.webp','equipo-campo.webp'];
  memoria.comun=0;peso.comun=0;
- for(const f of comun){const d=dimensiones(join(carpeta,f));memoria.comun+=d.ancho*d.alto*4}
+ // En la primera partida solo se pide la hoja de campo. Al abrir el álbum ambas pueden coexistir.
+ for(const f of [...comun,'equipo.webp']){const d=dimensiones(join(carpeta,f));memoria.comun+=d.ancho*d.alto*4}
+ // Hasta cuatro poses reutilizadas del terreno y cuatro recortes de la lámina original.
+ memoria.comun+=8*320*452*4;
  for(const k of PROTEGIDAS)if(Object.hasOwn(recursosArte,k))errores.push(k+': la danta y las guardaparques no se reemplazan');
  for(const [k,e] of Object.entries(recursosArte)){
   const pre=k+': ';
@@ -138,6 +141,13 @@ test('El arte registrado cumple el contrato y respeta los límites de peso y mem
  const r=validar(datosDe(cargar()));
  assert.deepEqual(r.errores,[]);
  assert.ok(r.inicial>0&&r.total>r.inicial)
+});
+test('La patrulla usa una hoja transparente en el terreno y conserva la lámina del álbum',()=>{
+ const ruta=join(dir,'equipo-campo.webp'),b=readFileSync(ruta);
+ assert.deepEqual(dimensiones(ruta),{formato:'webp',ancho:330*4,alto:444});
+ assert.ok(b.length<90*KB);
+ assert.ok(b.toString('ascii',12,16)==='VP8X'&&b[20]&0x10);
+ assert.deepEqual(dimensiones(join(dir,'equipo.webp')),{formato:'webp',ancho:1536,alto:845})
 });
 test('El puesto comparte una sola imagen en el recorrido, el mapa y la ficha de la guardaparque',async()=>{
  const {ctx,run}=cargar(),rec=run('recursos'),e=rec.entrada('cabin'),pedidos=[];
@@ -821,7 +831,7 @@ test('El validador detecta tamaños, hojas, anclas, capas y capítulos incorrect
  // WebP mínimos: solo la cabecera VP8X, suficiente para leer el tamaño.
  const webp=(w,h)=>{const b=Buffer.alloc(30);b.write('RIFF',0);b.writeUInt32LE(22,4);b.write('WEBPVP8X',8);b.writeUInt32LE(10,16);b.writeUIntLE(w-1,24,3);b.writeUIntLE(h-1,27,3);return b};
  const tmp=mkdtempSync(join(tmpdir(),'arte-'));
- for(const f of ['index.html','estilo.css','fredoka-500.woff2','fredoka-600.woff2','bosque.webp','equipo.webp'])writeFileSync(join(tmp,f),readFileSync(join(dir,f)));
+ for(const f of ['index.html','estilo.css','fredoka-500.woff2','fredoka-600.woff2','bosque.webp','equipo.webp','equipo-campo.webp'])writeFileSync(join(tmp,f),readFileSync(join(dir,f)));
  for(const m of readFileSync(join(dir,'index.html'),'utf8').matchAll(/<script defer src="([^"?]+)/g))writeFileSync(join(tmp,m[1]),readFileSync(join(dir,m[1])));
  mkdirSync(join(tmp,'arte','comun'),{recursive:true});
  writeFileSync(join(tmp,'arte','comun','bien.webp'),webp(300,540));
@@ -851,7 +861,7 @@ test('El presupuesto sigue la sección 9: 800 KB para el parque, 500 KB por cap�
  // WebP de prueba con relleno: el validador cuenta los bytes del archivo y lee el tamaño de la cabecera.
  const webp=(w,h,kb)=>{const b=Buffer.alloc(kb*1024);b.write('RIFF',0);b.writeUInt32LE(kb*1024-8,4);b.write('WEBPVP8X',8);b.writeUInt32LE(10,16);b.writeUIntLE(w-1,24,3);b.writeUIntLE(h-1,27,3);return b};
  const tmp=mkdtempSync(join(tmpdir(),'arte-'));
- for(const f of ['index.html','estilo.css','fredoka-500.woff2','fredoka-600.woff2','bosque.webp','equipo.webp'])writeFileSync(join(tmp,f),readFileSync(join(dir,f)));
+ for(const f of ['index.html','estilo.css','fredoka-500.woff2','fredoka-600.woff2','bosque.webp','equipo.webp','equipo-campo.webp'])writeFileSync(join(tmp,f),readFileSync(join(dir,f)));
  for(const m of readFileSync(join(dir,'index.html'),'utf8').matchAll(/<script defer src="([^"?]+)/g))writeFileSync(join(tmp,m[1]),readFileSync(join(dir,m[1])));
  mkdirSync(join(tmp,'arte','parque'),{recursive:true});mkdirSync(join(tmp,'arte','cap4-turbera'),{recursive:true});
  for(const [n,kb] of [['a',300],['b',300],['c',150],['d',260],['e',260]])writeFileSync(join(tmp,'arte','parque',n+'.webp'),webp(64,64,kb));

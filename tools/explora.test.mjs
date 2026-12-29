@@ -4009,3 +4009,59 @@ test('Carga del paseo · si el terreno tapa el cielo se compone solo el suelo y 
   assert.ok(mosaico.bytes<=TOTAL_MAX)
  `)
 });
+
+test('La patrulla de Vida libre usa las cuatro identidades sin agregar objetivos ni alterar las visitas',()=>{
+ for(const [w,h] of [[320,568],[421,768],[844,390]]){
+  mundo(w,h).run(`
+   datos.sonido=false;iniciar(R('parque'),true);
+   const encontrados=new Set(),dibujos=[];
+   const registro=JSON.stringify([visitantes,objetos().map(o=>o.id),datos.sellos,datos.album]);
+   const terrenoReal=guiasCerro.campo;
+   guiasCerro.campo=(_,clave,x,y)=>{encontrados.add(clave);dibujos.push([clave,x,y])};
+   patrulla.cabana(ctx,150,180,0);
+   assert.equal(dibujos[0][0],'gp_2_rubia');
+   ctx.save=ctx.restore=()=>{};
+   for(const [clave,u,v] of guardasDelCerro){
+    estado.x=u;estado.y=v;centrarCamara();
+    const lista=dibujablesCerro().filter(o=>o.x===X(u)&&o.y===Y(v));
+    assert.equal(lista.length,1);lista[0].pintar();
+    assert.deepEqual(dibujos.at(-1),[clave,X(u),Y(v)]);
+    assert.ok(u<88.4||u>220)
+   }
+   assert.deepEqual([...encontrados].sort(),Object.values(guardas).map(a=>a.clave).sort());
+   assert.equal(JSON.stringify([visitantes,objetos().map(o=>o.id),datos.sellos,datos.album]),registro);
+   guiasCerro.campo=terrenoReal;
+   iniciar(R('senderos'));assert.equal(dibujablesCerro().length,0)`)
+ }
+});
+
+test('Las tarjetas y las fichas del álbum conservan los retratos, los retos y el diálogo usan las guías nuevas',()=>{
+ mundo(390,844).run(`
+  const peticiones=[];patrulla.animar=(_,clave,demora,tarjeta,campo)=>peticiones.push([clave,tarjeta,campo]);
+  const lienzo=new Proxy({},{get:(_,k)=>k==='createLinearGradient'?()=>({addColorStop(){}}):()=>{}});
+  nodo=()=>({setAttribute(){},getContext:()=>lienzo});accion=arte=()=>{};datos.reducir=true;
+  for(const [id,{clave}] of Object.entries(guardas)){
+   personaje(id,{},true);ilustrarGuarda(id);personaje(id,{});ilustrarGuarda(id,id==='turistas'?'mirar':'reto');
+   assert.deepEqual(peticiones.splice(0),[[clave,true,false],[clave,false,false],[clave,false,true],[clave,false,true]])
+  }`)
+});
+
+test('El terreno reutiliza la pose y respeta Reducir el movimiento y la escala de los visitantes',()=>{
+ mundo(421,768).run(`
+  const pedidos=[],frames=[],pantalla=[];
+  Object.defineProperty(Image.prototype,'src',{set(url){pedidos.push(url);this.onload()}});
+  const pincel=new Proxy({drawImage:(...a)=>frames.push(a[1])},{get:(g,k)=>g[k]||(()=>{})});
+  document.createElement=()=>({getContext:()=>pincel});sombra=()=>{};
+  const pantallaG={drawImage:(_,x,y,w,h)=>pantalla.push([x,y,w,h])};
+  datos.reducir=true;
+  for(const {clave} of Object.values(guardas)){
+   guiasCerro.campo(pantallaG,clave,90,147,.4);guiasCerro.campo(pantallaG,clave,90,147,7)
+  }
+  assert.deepEqual(pedidos,['equipo-campo.webp?v=1']);
+  assert.deepEqual(frames,[0,330,660,990]);assert.equal(pantalla.length,8);
+  for(const [x,y,w,h] of pantalla){
+   assert.ok(Math.abs(x+165*w/320-90)<.001);
+   assert.ok(Math.abs(y+440*h/452-147)<.001);
+   assert.ok(Math.abs(h*380/452-90*S)<.001)
+  }`)
+});

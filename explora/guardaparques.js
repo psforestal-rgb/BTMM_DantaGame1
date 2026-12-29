@@ -6,13 +6,13 @@ const guardas={
  semilla:{clave:'gp_4_gorro',etiqueta:'Semillas',nombre:'Gorro',gesto:'Señalar el brote',juego:'La historia de una semilla',accion:'Ordenar la historia'}
 };
 const esGuarda=id=>Object.hasOwn(guardas,id);
-function personaje(id,p,tarjeta=false){
+function personaje(id,p,tarjeta=false,campo=!tarjeta){
  const {clave,nombre,gesto}=guardas[id],activa=!tarjeta&&!datos.reducir;
  const fig=nodo(activa?'button':'span','guia','',p);
  if(!activa)fig.setAttribute('role','img');
  fig.setAttribute('aria-label','Guardaparques · '+nombre+(activa?'. '+gesto:''));
  const cv=nodo('canvas','figura','',fig);cv.setAttribute('aria-hidden','true');
- const repetir=patrulla.animar(cv,clave,tarjeta?Object.keys(guardas).indexOf(id)*920:120,tarjeta);
+ const repetir=patrulla.animar(cv,clave,tarjeta?Object.keys(guardas).indexOf(id)*920:120,tarjeta,campo);
  if(activa){
   fig.title=gesto;
   accion(fig,repetir)
@@ -67,7 +67,8 @@ function ilustrarGuarda(id,modo='',invertir=false){
   arte(g,'grass2',702,397,44);arte(g,'grass1',18,396,77)
  }
  elipse(188,sendero?240:374,sendero?84:106,14,'#38674c47');
- personaje(id,escena);
+ // La ficha de colección no lleva modo. El reto y las preguntas pertenecen al juego.
+ personaje(id,escena,false,modo!=='');
  return escena
 }
 function laminaGuarda(id,volver,oculta){

@@ -28,7 +28,8 @@ Explora es la edición principal de Huellas de Danta. Los dos enlaces de juego u
 - En la pausa también podés practicar las actividades de cada lugar. Desde **Ajustes y ayuda** podés cambiar el ciclo de día y noche, el viento y la lluvia.
 - El álbum reúne **Láminas**, **Retos**, **Insignias** y **Postales**. En la actividad de fotografía de Aventura podés guardar las postales del colibrí, el quetzal y la danta.
 - Jugá con fotografías reales desde el álbum, incluso si todavía no has completado las láminas.
-- Las guardaparques tienen cuatro retos opcionales. Sus sellos se guardan aparte de las láminas. Tocá a cada una para repetir su gesto o activá Reducir el movimiento para ver las poses fijas.
+- En Vida libre, Visera observa con los binoculares junto al sendero sur. Lentes se acomoda los anteojos junto a la cabaña y Chaleco saluda entre la dalia y el estacionamiento. Gorro señala el jardín del poblado.
+- Las guardaparques tienen cuatro retos opcionales. Sus sellos se guardan aparte de las láminas. Las tarjetas y las fichas del álbum conservan los dibujos originales. Los retos y los diálogos de las actividades usan los personajes del recorrido. En esas pantallas, tocá a cada una para repetir su gesto o activá Reducir el movimiento para ver las poses fijas.
 - Ajustes permite cambiar los efectos de sonido, activar la lectura de pistas si el navegador la admite, reducir el movimiento, personalizar la danta y en Grandes activar el encuentro opcional con el cazador y el perro.
 
 ## Diseño y fuentes
@@ -50,7 +51,9 @@ El módulo plantas.js contiene los dibujos botánicos de esta edición. Las ocho
 
 ## Escenas y arte intercambiable
 
-Cada capítulo y la portada se dibujan por capas definidas en escenas.js. Mientras no haya arte definitivo, cada capa usa su versión provisional dibujada por código en paisaje.js, que reproduce píxel por píxel la escena publicada. Un recurso registrado en recursosArte reemplaza al provisional con la misma clave, y recursos.js lo descarga una vez, lo guarda en la caché del navegador con su versión y lo libera al cambiar de capítulo. La danta y las guardaparques no se pueden reemplazar. Los detalles están en docs/contrato-arte.md y docs/arquitectura-capitulos.md.
+Cada capítulo y la portada se dibujan por capas definidas en escenas.js. Mientras no haya arte definitivo, cada capa usa su versión provisional dibujada por código en paisaje.js, que reproduce píxel por píxel la escena publicada. Un recurso registrado en recursosArte reemplaza al provisional con la misma clave, y recursos.js lo descarga una vez, lo guarda en la caché del navegador con su versión y lo libera al cambiar de capítulo. La danta y las guardaparques se mantienen fuera del registro intercambiable. Los detalles están en docs/contrato-arte.md y docs/arquitectura-capitulos.md.
+
+El recorrido y los retos comparten la hoja transparente `equipo-campo.webp` de cuatro celdas de 330 × 444. En `guias.js` las botas fijan la posición y las guías usan el mismo tamaño de referencia de 90 unidades que los visitantes. Lentes mide un 7 % más y Chaleco un 9 % menos que Visera y Gorro. El álbum sigue usando `equipo.webp` y las animaciones de `equipo.js`. Los retratos originales también sirven de respaldo si falla la carga de la hoja de campo.
 
 ## Ejecución y pruebas
 

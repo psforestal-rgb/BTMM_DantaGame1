@@ -369,6 +369,11 @@ function ambientesEste(g){
  }
 }
 // Piezas altas del este que se ordenan con la danta y las visitas, como los árboles del bosque.
+// Permanecen fuera de los recorridos de las visitas. No son objetivos ni obstáculos.
+// Lentes acompaña a la cabaña, también en los capítulos de Aventura.
+const guardasDelCerro=[
+ ['gp_1_visera',44.8,63],['gp_3_rizada',74.75,43.7],['gp_4_gorro',244.1,56.3]
+];
 function dibujablesCerro(){
  if(!enCerro())return [];
  const lista=[],px=X(estado.x),py=Y(estado.y);
@@ -390,6 +395,15 @@ function dibujablesCerro(){
  };
  for(const [k,u,v,h,f] of altosCerro)poner(k,u,v,h,f);
  for(const [u,v,tipo] of planoCerro.senales)poner(tipo==='danta'?'avisoDanta':'accesoRestringido',u,v,tipo==='danta'?62:50,0,tipo);
+ for(const [clave,u,v] of guardasDelCerro){
+  const x=X(u),y=Y(v),w=80*S,h=100*S;
+  if(x<-w/2||x>W+w/2||y<-8*S||y-h>H)continue;
+  lista.push({x,y,w,h,pintar:()=>{
+   ctx.save();
+   if(y>py+4&&Math.abs(px-x)<w/2&&py>y-h-18*S)ctx.globalAlpha=.53;
+   guiasCerro.campo(ctx,clave,x,y,tiempo);ctx.restore()
+  }})
+ }
  return lista
 }
 // Arboleda del horizonte por ambiente (profundidad 0,6). Cada ambiente usa su banda; si la suya todavía no llegó, sigue

@@ -181,11 +181,12 @@ const patrulla=(()=>{
   g.restore();g.restore();g.restore()
  }
 
- function animar(cv,clave,demora=0,tarjeta=false){
+ function animar(cv,clave,demora=0,tarjeta=false,campo=false){
   const g=cv.getContext('2d');cv.width=ancho;cv.height=alto;
   let inicio=0,ultimo=-1000,estado=-1,cuadro=0,esperar=0;
   function pintar(t){
-   g.clearRect(0,0,ancho,alto);dibujar(g,clave,t)
+   g.clearRect(0,0,ancho,alto);
+   if(campo)guiasCerro.panel(g,clave,t);else dibujar(g,clave,t)
   }
   function avanzar(ms){
    cuadro=0;
@@ -196,7 +197,7 @@ const patrulla=(()=>{
    }
    const t=edad<0?0:edad%7.8;
    if(t>0&&t<3.13){
-    if(ms-ultimo>32){pintar(t);estado=1;ultimo=ms}
+    if(ms-ultimo>(campo?62:32)){pintar(t);estado=1;ultimo=ms}
    }else if(estado!==0){pintar(0);estado=0}
    if(tarjeta&&t>=3.13)return;
    if(t>=3.13||edad<0){
@@ -209,19 +210,19 @@ const patrulla=(()=>{
    if(!cuadro)cuadro=requestAnimationFrame(avanzar)
   }
   const empezar=()=>{if(cv.isConnected){pintar(0);estado=0;if(!datos.reducir)repetir(demora)}};
-  if(cargada)empezar();else{pendientes.add(empezar);cargar()}
-  return ()=>{if(cargada&&!datos.reducir)repetir()}
- }
- let previa,instante=-10;
- function cabana(g,x,y,h,t){
-  if(!cargada){cargar();return}
-  const tt=datos.reducir?0:t%10;
-  const marca=tt>=3.1?0:Math.floor(tt*20);
-  if(!previa){previa=document.createElement('canvas');previa.width=ancho;previa.height=alto}
-  if(marca!==instante){
-   instante=marca;const pincel=previa.getContext('2d');pincel.clearRect(0,0,ancho,alto);dibujar(pincel,'gp_2_rubia',marca/20)
+  function original(){
+   campo=false;
+   if(cargada)empezar();else{pendientes.add(empezar);cargar()}
   }
-  g.drawImage(previa,x-h*ancho/alto/2,y-h,h*ancho/alto,h)
+  if(campo)guiasCerro.preparar(ok=>ok?empezar():original());else original();
+  return ()=>{if(estado!==-1&&!datos.reducir)repetir()}
  }
- return {animar,cabana,pose}
+ // Si la conexión falla, cada puesto conserva su personaje con la textura del álbum.
+ function respaldo(g,clave,x,y,h){
+  if(!cargada){cargar();return}
+  sombra(g,x,y,h*.18,.6);
+  g.drawImage(textura(figuras[clave]),x-h*ancho/alto/2,y-h+2*S,h*ancho/alto,h)
+ }
+ function cabana(g,x,y,t){guiasCerro.campo(g,'gp_2_rubia',x,y,t)}
+ return {animar,cabana,pose,respaldo}
 })();
