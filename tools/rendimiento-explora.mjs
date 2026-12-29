@@ -68,9 +68,10 @@ async function tocar(p,destino){
  return p.evaluate(()=>(__toques.find(t=>t[0]==='click')||__toques[0])[1])
 }
 
-// Entra con un toque y anota el primer cuadro dibujado de la partida.
+// Entra con un toque y anota cuándo queda listo el primer cuadro de la partida. Se toma al terminar la tarea
+// que lo dibujó, para que una versión que pinta dos veces al entrar cuente ambas pasadas.
 async function entrar(p,sel){
- await p.evaluate(()=>{window.__primero=0;__obs.alPintar=o=>{if(juega&&!__primero){__primero=performance.now();o.alPintar=null}}});
+ await p.evaluate(()=>{window.__primero=0;__obs.alPintar=o=>{if(juega){o.alPintar=null;const m=new MessageChannel();m.port1.onmessage=()=>{m.port1.close();__primero=performance.now()};m.port2.postMessage(0)}}});
  const t=await tocar(p,sel);
  await p.waitForFunction(()=>window.__primero);
  return {t,primero:(await p.evaluate(()=>__primero))-t}
