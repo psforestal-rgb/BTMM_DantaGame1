@@ -266,7 +266,7 @@ function iniciar(n=0,modoLibre=false,continuar=false){
  diaInicial=libre&&rutas[n].id==='parque'?(datos.paseo?.dia||0):0;
  restablecer();tiempoLibre=reloj;if(libre)retoLibre();lugarActual=nombreLugar();
  $('inicio').hidden=true;$('hud').hidden=false;
- reajustar();reiniciarSector();actualizarMeta(true);
+ reajustar(libre||estado.paso<3);reiniciarSector();actualizarMeta(true);
  if(libre&&enCerro()&&(viaje=recuperarViaje(datos.paseo?.tramo))){
   for(const e of viaje.etapas.slice(0,viaje.i))pistasVistas.add(e.id);
   botonDetener();pintar();pausar();return

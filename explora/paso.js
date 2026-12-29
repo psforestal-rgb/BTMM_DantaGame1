@@ -149,11 +149,12 @@ function baseReescrita(){
 // Rectángulo (en coordenadas del sprite) donde dos conjuntos de píxeles RGBA de ancho w difieren.
 function zonaDistinta(a,b,w,filas,y0){
  let minX=w,minY=filas,maxX=-1,maxY=-1;
+ const A=new Uint32Array(a.buffer,a.byteOffset,a.length>>2),B=new Uint32Array(b.buffer,b.byteOffset,b.length>>2);
  for(let y=0;y<filas;y++){
-  const fila=y*w*4;
+  const fila=y*w;
   for(let x=0;x<w;x++){
-   const i=fila+x*4;
-   if(a[i]!==b[i]||a[i+1]!==b[i+1]||a[i+2]!==b[i+2]||a[i+3]!==b[i+3]){if(x<minX)minX=x;if(x>maxX)maxX=x;if(y<minY)minY=y;if(y>maxY)maxY=y}
+   const i=fila+x;
+   if(A[i]!==B[i]){if(x<minX)minX=x;if(x>maxX)maxX=x;if(y<minY)minY=y;if(y>maxY)maxY=y}
   }
  }
  return maxX<0?null:{x:minX,y:minY+y0,w:maxX-minX+1,h:maxY-minY+1};
@@ -294,12 +295,16 @@ function gaitFrameFor(phaseIndex,strength){
  const top=Math.floor(650*h/1085),pixels=src.getContext('2d').createImageData(w,h-top),data=faceSource.data;
  pixels.data.set(data.subarray(top*w*4));
  const sx=w/1450,sy=h/1085,a=strength/4,phase=phaseIndex/24*Math.PI*2;
+ const out=pixels.data,paso4=w*4;
  function sample(x,y,index){
   const fx=clamp(x,0,w-1),fy=clamp(y,0,h-1),ix=Math.floor(fx),iy=Math.floor(fy),tx=fx-ix,ty=fy-iy;
-  const ids=[(iy*w+ix)*4,(iy*w+Math.min(w-1,ix+1))*4,(Math.min(h-1,iy+1)*w+ix)*4,(Math.min(h-1,iy+1)*w+Math.min(w-1,ix+1))*4];
-  const weights=[(1-tx)*(1-ty),tx*(1-ty),(1-tx)*ty,tx*ty];let alpha=0,r=0,green=0,b=0;
-  for(let k=0;k<4;k++){const j=ids[k],v=weights[k]*data[j+3];alpha+=v;r+=v*data[j];green+=v*data[j+1];b+=v*data[j+2];}
-  pixels.data[index]=alpha?r/alpha:0;pixels.data[index+1]=alpha?green/alpha:0;pixels.data[index+2]=alpha?b/alpha:0;pixels.data[index+3]=alpha;
+  const r0=iy*paso4,r1=Math.min(h-1,iy+1)*paso4,c0=ix*4,c1=Math.min(w-1,ix+1)*4;
+  let alpha=0,r=0,green=0,b=0;
+  for(let k=0;k<4;k++){
+   const j=(k<2?r0:r1)+(k&1?c1:c0),v=((k&1?tx:1-tx)*(k<2?1-ty:ty))*data[j+3];
+   alpha+=v;r+=v*data[j];green+=v*data[j+1];b+=v*data[j+2]
+  }
+  out[index]=alpha?r/alpha:0;out[index+1]=alpha?green/alpha:0;out[index+2]=alpha?b/alpha:0;out[index+3]=alpha;
  }
  for(const leg of legAreas){
   const swing=Math.sin(phase+leg.offset)*24*a*leg.gain;

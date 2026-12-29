@@ -8,7 +8,7 @@ const recursos=(()=>{
  // Claves pedidas por una vista abierta (un microjuego). preparar no las libera hasta que la vista las suelta.
  const retenidas=new Map();
  const cambios=new Set();
- let alCambiar=null,enUso=new Set(),actuales=enUso;
+ let alCambiar=null,enUso=new Set(),actuales=enUso,vistas=null;
  function entrada(k){
   if(PROTEGIDAS.has(k)||!Object.hasOwn(recursosArte,k))return null;
   return recursosArte[k]
@@ -16,6 +16,7 @@ const recursos=(()=>{
  const direccion=e=>e.src+(e.version?'?v='+e.version:'');
  // Imagen lista para dibujar o null mientras carga, si falló o si la clave no está registrada.
  function imagen(k){
+  if(vistas)vistas.add(k);
   const c=cargas.get(k);
   return c&&c.estado==='lista'&&entrada(k)?c.img:null
  }
@@ -26,23 +27,37 @@ const recursos=(()=>{
   cambios.add(k);
   if(pendiente)return;
   const fn=()=>{
-   const vigente=[...cambios].some(k=>actuales.has(k)&&imagen(k));
-   cambios.clear();if(vigente)alCambiar?.()
+   const vigente=[...cambios].filter(k=>actuales.has(k)&&imagen(k));
+   cambios.clear();if(vigente.length)alCambiar?.(vigente)
   };
   if(typeof requestAnimationFrame==='function')requestAnimationFrame(fn);else Promise.resolve().then(fn)
  }
- async function desdeCache(url){
+ // Si se vuelve a pedir un archivo cuya descarga anterior sigue en curso, se comparte esa descarga.
+ const descargas=new Map();
+ function descargar(url){
+  let d=descargas.get(url);
+  if(!d){
+   d=(async()=>{
+    const cache=await caches.open(CACHE);
+    let r=await cache.match(url);
+    if(!r){
+     r=await fetch(url);
+     if(!r.ok)throw Error(url+' '+r.status);
+     // La versión forma parte de la dirección: una versión nueva nunca reutiliza la copia vieja.
+     try{await cache.put(url,r.clone())}catch{}
+    }
+    return r.blob()
+   })().finally(()=>descargas.delete(url));
+   descargas.set(url,d)
+  }
+  return d
+ }
+ async function desdeCache(url,vigente){
   if(typeof caches==='undefined'||typeof fetch!=='function')return null;
   try{
-   const cache=await caches.open(CACHE);
-   let r=await cache.match(url);
-   if(!r){
-    r=await fetch(url);
-    if(!r.ok)throw Error(url+' '+r.status);
-    // La versión forma parte de la dirección: una versión nueva nunca reutiliza la copia vieja.
-    try{await cache.put(url,r.clone())}catch{}
-   }
-   const blob=await r.blob();
+   const blob=await descargar(url);
+   // Una solicitud que ya se soltó o cambió de versión no se decodifica.
+   if(!vigente())return null;
    if(typeof createImageBitmap==='function')return await createImageBitmap(blob);
    return await new Promise((ok,mal)=>{
     const im=new Image(),u=URL.createObjectURL(blob);
@@ -50,10 +65,10 @@ const recursos=(()=>{
    })
   }catch{return null}
  }
- function directa(url){
+ function directa(url,vigente){
   return new Promise((ok,mal)=>{
    const im=new Image();im.decoding='async';
-   im.onload=()=>{(im.decode?im.decode().catch(()=>{}):Promise.resolve()).then(()=>ok(im))};
+   im.onload=()=>{(im.decode&&vigente()?im.decode().catch(()=>{}):Promise.resolve()).then(()=>ok(im))};
    im.onerror=()=>mal(Error(url));im.src=url
   })
  }
@@ -62,9 +77,10 @@ const recursos=(()=>{
   if(!e)return Promise.resolve(null);
   const url=direccion(e),previa=cargas.get(k);
   if(previa&&previa.url===url)return previa.promesa;
-  const c={url,estado:'cargando',img:null};
-  c.promesa=desdeCache(url).then(img=>img||directa(url)).then(img=>{
-   if(cargas.get(k)!==c){img?.close?.();return null}
+  const c={url,estado:'cargando',img:null},vigente=()=>cargas.get(k)===c;
+  const conCache=typeof caches!=='undefined'&&typeof fetch==='function';
+  c.promesa=desdeCache(url,vigente).then(img=>img||(conCache&&!vigente()?null:directa(url,vigente))).then(img=>{
+   if(!vigente()){img?.close?.();return null}
    c.img=img;c.estado='lista';avisar(k);return img
   },()=>{
    c.estado='error';
@@ -155,6 +171,7 @@ const recursos=(()=>{
  }
  return {
   entrada,imagen,cargar,preparar,usar,reintentar,enUso:()=>new Set(enUso),pedir,soltar,retenida:k=>retenidas.has(k),clavesDe,celda,proporcion,dibujar,protegida:k=>PROTEGIDAS.has(k),
-  alCambiar(fn){alCambiar=fn}
+  alCambiar(fn){alCambiar=fn},
+  observar(set){vistas=set}
  }
 })();

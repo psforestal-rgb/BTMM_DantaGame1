@@ -377,3 +377,10 @@ test('Publicación · la versión de cada guion y estilo corresponde al archivo 
   assert.equal(query,'v='+version,archivo+' cambió. Ejecutá npm run build.');
  }
 });
+test('Rendimiento · cerrar un panel suelta su contenido y la vista siguiente se arma completa',()=>{
+ const j=juego(390,844);
+ j.ids.album.tocar();assert.ok(j.lista('campo-album').length);
+ j.run('cerrar()');assert.equal(j.ids.panel.open,false);assert.equal(j.ids.contenido.children.length,0);
+ j.ids.rutas.tocar();assert.ok(j.lista('ficha').length>=7);
+ j.run("cerrar();iniciar(0);pausar()");assert.equal(j.run('vista'),'pausa');assert.ok(j.ids.contenido.children.length)
+});

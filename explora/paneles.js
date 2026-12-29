@@ -52,7 +52,8 @@ function soltarVista(tipo){if(dejarVista&&dejarVista.tipo!==tipo){const f=dejarV
 function volverMenu(){if(juega)pausar();else cerrar()}
 function cerrar(){
  soltarVista(null);
- if(panel.open)panel.close();
+ // La vista cerrada suelta sus lienzos. La siguiente siempre se arma de nuevo en abrir.
+ if(panel.open){panel.close();$('contenido').replaceChildren()}
  if(datos.voz)window.speechSynthesis?.cancel();
  if(juega)canvas.focus({preventScroll:true});
  atras=null;vista='';anterior=performance.now()
@@ -522,4 +523,6 @@ bitmap.onload=()=>{
 };
 bitmap.onerror=()=>{$('jugar').textContent='Volver a cargar';$('jugar').disabled=false;$('jugar').onclick=()=>location.reload()};
 bitmap.src='bosque.webp';
+// Mientras llega el atlas se dibujan las plantas de la portada, que no dependen de él.
+if(bitmap.complete===false)setTimeout(()=>{if(!listo)for(const k of ['dalia','dalia2','bambu','puya'])if(!atlas[k]&&!recursos.entrada(k))dibujo(k)},0);
 
