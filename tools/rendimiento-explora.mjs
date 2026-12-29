@@ -2,8 +2,11 @@
 // Uso: node tools/rendimiento-explora.mjs main=../base pr=../pr nueva=. [--corridas=5] [--salida=archivo.json]
 // Cada corrida abre dos sesiones nuevas: una entra directo a Vida libre y otra empieza por Aventura.
 import {writeFileSync} from 'node:fs';
+import {execFileSync} from 'node:child_process';
+import {cpus,platform,release,totalmem} from 'node:os';
 import {servir,navegador,PERFIL} from './navegador-explora.mjs';
 import {observar,registrarFallas} from './observar-explora.mjs';
+import {ordenRonda,revisarOrden} from './orden-explora.mjs';
 
 export const CONDICIONES={cpu:1,latencia:40,bajada:8*1024*1024/8,subida:2*1024*1024/8,camino:6000,repeticiones:2,cuadroLargo:50};
 
@@ -54,6 +57,7 @@ async function sesion(b,url,caliente,k){
  await p.waitForFunction(()=>window.__listo,null,{timeout:60000});
  const jugar=await p.evaluate(()=>window.__listo);
  await observar(p);
+ await p.evaluate(()=>{const f=reiniciarMosaico;window.__reinicios=0;reiniciarMosaico=function(...a){if(mundoGrande())__reinicios++;return f.apply(this,a)}});
  await p.waitForTimeout(300);
  return {c,p,cdp,red,errores,jugar,bytesInicial:red.bytes,solicitudesInicial:red.solicitudes}
 }
@@ -128,7 +132,7 @@ async function medir(b,url,caliente,k){
   const {t,primero}=await entrar(p,'#libreInicio');
   r.vidaPrimerCuadro=primero;
   const e=await escenaCompleta(p,t);
-  r.vidaEscenaCompleta=e.ms;r.escena=e;
+  r.vidaEscenaCompleta=e.ms;r.escena=e;r.reiniciosEntrada=await p.evaluate(()=>__reinicios);
   r.tactilVida=(await gestoPalanca(p,s.cdp)).respuesta;
   // Teclado como métrica aparte: entrada a Aventura en esta misma sesión.
   await p.evaluate(()=>{casa();datos.partida=null});await pintado(p);
@@ -182,7 +186,7 @@ async function medir(b,url,caliente,k){
  Object.assign(r,await p.evaluate(async k=>{
   const cuadro=()=>new Promise(r=>requestAnimationFrame(r));
   const pintado=async()=>{await cuadro();await new Promise(r=>setTimeout(r,0))};
-  dantaFace.seed=12345;
+  dantaFace.seed=12345;const r0=__reinicios;
   // Recorrido: caminar hacia el este y volver, con el reloj en la lluvia.
   estado.x=92;estado.y=40;tiempoLibre=20;centrarCamara();prepararCerro(true);
   await __esperarEscena(20000);await new Promise(r=>setTimeout(r,1000));
@@ -194,7 +198,7 @@ async function medir(b,url,caliente,k){
    teclas.clear();if(panel.open)cerrar();
    teclas.add(performance.now()-ini<k.camino/2?'ArrowRight':'ArrowLeft')
   }
-  __obs.alPintar=null;teclas.clear();
+  __obs.alPintar=null;teclas.clear();const reiniciosRecorrido=__reinicios-r0;
   // Repetir el recorrido para medir la memoria.
   for(let i=0;i<k.repeticiones;i++){
    casa();datos.partida=null;datos.paseo=null;iniciar(0);await pintado();
@@ -206,7 +210,7 @@ async function medir(b,url,caliente,k){
    pausar();plano(pausar);cerrar()
   }
   await __esperarEscena(20000);await new Promise(r=>setTimeout(r,1500));
-  return {intervalos,trabajo}
+  return {intervalos,trabajo,reiniciosRecorrido,reiniciosTotal:__reinicios}
  },k));
  for(let i=0;i<3;i++){await cdp.send('HeapProfiler.collectGarbage');await p.waitForTimeout(100)}
  const heap=await cdp.send('Runtime.getHeapUsage');
@@ -246,18 +250,20 @@ if(process.argv[1]?.endsWith('rendimiento-explora.mjs')){
  const versiones=[];
  for(const [i,a] of args.entries()){
   const [nombre,dir]=a.includes('=')?a.split('='):[['base','candidata'][i]||'v'+i,a];
-  versiones.push({nombre,s:await servir(dir),fria:[],caliente:[]})
+  let sha=null;try{sha=execFileSync('git',['-C',dir,'rev-parse','HEAD'],{encoding:'utf8'}).trim()}catch{}
+  versiones.push({nombre,sha,s:await servir(dir),fria:[],caliente:[]})
  }
  const b=await navegador(['--js-flags=--expose-gc']);
  const modos=op.modo?[op.modo]:['fria','caliente'];
- const salida={condiciones:{...k,corridas:n,perfil:PERFIL,chromium:b.version(),emulacion:true,androidFisico:false},orden:[]};
+ const salida={condiciones:{...k,corridas:n,perfil:PERFIL,chromium:b.version(),emulacion:true,androidFisico:false,
+  equipo:{cpu:cpus()[0]?.model,nucleos:cpus().length,sistema:platform()+' '+release(),memoria:totalmem(),node:process.version},
+  revisiones:Object.fromEntries(versiones.map(v=>[v.nombre,v.sha])),inicio:new Date().toISOString()},orden:[]};
  for(let i=0;i<n;i++)for(const modo of modos){
-  // Rotar el orden para no favorecer a ninguna versión.
-  const fila=versiones.map((_,j)=>versiones[(i+j)%versiones.length]);
-  if(i%2)fila.reverse();
+  // Alternar el orden para no favorecer a ninguna versión.
+  const fila=ordenRonda(versiones,i);
   salida.orden.push({corrida:i+1,modo,versiones:fila.map(v=>v.nombre)});
   for(const v of fila){
-   const r=await medir(b,v.s.url,modo==='caliente',k);v[modo].push(r);
+   const r=await medir(b,v.s.url,modo==='caliente',k);r.corrida=i+1;r.posicion=fila.indexOf(v)+1;v[modo].push(r);
    console.error(`${modo} ${i+1}/${n} ${v.nombre}: jugar ${r.jugar|0} vida ${r.vidaPrimerCuadro|0} escena ${r.vidaEscenaCompleta|0} ${r.escena.tipo} tactil ${r.tactil|0} teclado ${r.teclado|0} reto ${r.reto|0} act ${r.actividad|0} p95 ${r.cuadroP95.toFixed(0)} lienzos ${(r.lienzos/1e6).toFixed(1)}MB ${r.errores.join(' ')}`)
   }
   for(const v of versiones){salida[v.nombre]={};for(const m of modos)if(v[m].length)salida[v.nombre][m]={resumen:resumir(v[m]),corridas:v[m]}}
@@ -267,5 +273,7 @@ if(process.argv[1]?.endsWith('rendimiento-explora.mjs')){
   await v.s.cerrar();
   for(const modo of modos)console.log(v.nombre,modo,JSON.stringify(Object.fromEntries(METRICAS.map(x=>[x,salida[v.nombre][modo].resumen[x]?.mediana]))))
  }
- await b.close()
+ await b.close();
+ const r=revisarOrden(salida.orden,versiones.map(v=>v.nombre));
+ if(r.errores.length){console.error(r.errores.join('\n'));process.exitCode=1}
 }

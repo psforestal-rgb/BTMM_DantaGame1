@@ -1,0 +1,134 @@
+[
+ {
+  "clave": "robleAdulto",
+  "x": 78,
+  "omitir": false,
+  "reinicios": 0,
+  "inmediato": 0,
+  "vecinas": 36,
+  "cuadroIgual": true,
+  "huella": "668917257:2518142263",
+  "fondoIgual": true,
+  "visibles": {
+   "total": 35,
+   "distintas": 0,
+   "faltan": 0
+  },
+  "todas": {
+   "total": 71,
+   "distintas": 0,
+   "faltan": 0
+  },
+  "huellaTeselas": "a70a1fe3646dc19cbabab63802c4dc45a8354b46dfc81e71b6e80e893e1e8cf5"
+ },
+ {
+  "clave": "robleAdulto",
+  "x": 80.5,
+  "omitir": false,
+  "reinicios": 0,
+  "inmediato": 0,
+  "vecinas": 36,
+  "cuadroIgual": true,
+  "huella": "318902437:141805572",
+  "fondoIgual": true,
+  "visibles": {
+   "total": 35,
+   "distintas": 0,
+   "faltan": 0
+  },
+  "todas": {
+   "total": 71,
+   "distintas": 0,
+   "faltan": 0
+  },
+  "huellaTeselas": "a70a1fe3646dc19cbabab63802c4dc45a8354b46dfc81e71b6e80e893e1e8cf5"
+ },
+ {
+  "clave": "robleAdulto",
+  "x": 91.9,
+  "omitir": false,
+  "reinicios": 0,
+  "inmediato": 0,
+  "vecinas": 36,
+  "cuadroIgual": false,
+  "huella": "4290568628:1314817461",
+  "fondoIgual": true,
+  "visibles": {
+   "total": 35,
+   "distintas": 0,
+   "faltan": 0
+  },
+  "todas": {
+   "total": 71,
+   "distintas": 0,
+   "faltan": 0
+  },
+  "huellaTeselas": "2985da01aeec19e6e0cdf15d0c1b17ebb4fb0fddbd5674c1ee4316459f78fbc5"
+ },
+ {
+  "clave": "robleAdulto",
+  "x": 91.9,
+  "omitir": true,
+  "reinicios": 0,
+  "inmediato": 0,
+  "vecinas": 36,
+  "cuadroIgual": false,
+  "huella": "4290568628:1314817461",
+  "fondoIgual": true,
+  "visibles": {
+   "total": 35,
+   "distintas": 0,
+   "faltan": 0
+  },
+  "todas": {
+   "total": 71,
+   "distintas": 0,
+   "faltan": 0
+  },
+  "huellaTeselas": "2985da01aeec19e6e0cdf15d0c1b17ebb4fb0fddbd5674c1ee4316459f78fbc5"
+ },
+ {
+  "clave": "pastoParque",
+  "x": 78,
+  "omitir": false,
+  "reinicios": 1,
+  "inmediato": 35,
+  "vecinas": 36,
+  "cuadroIgual": false,
+  "huella": "668917257:2518142263",
+  "fondoIgual": true,
+  "visibles": {
+   "total": 35,
+   "distintas": 15,
+   "faltan": 0
+  },
+  "todas": {
+   "total": 71,
+   "distintas": 30,
+   "faltan": 0
+  },
+  "huellaTeselas": "a70a1fe3646dc19cbabab63802c4dc45a8354b46dfc81e71b6e80e893e1e8cf5"
+ },
+ {
+  "clave": "pastoParque",
+  "x": 78,
+  "omitir": true,
+  "reinicios": 0,
+  "inmediato": 0,
+  "vecinas": 36,
+  "cuadroIgual": true,
+  "huella": "3531162468:3346411276",
+  "fondoIgual": true,
+  "visibles": {
+   "total": 35,
+   "distintas": 0,
+   "faltan": 0
+  },
+  "todas": {
+   "total": 71,
+   "distintas": 15,
+   "faltan": 0
+  },
+  "huellaTeselas": "c4be320149ebc4d492bfa07e3f8e77c1e2abbda7044ea913befb50a902970f9f"
+ }
+]
