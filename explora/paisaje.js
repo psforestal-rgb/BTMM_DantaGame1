@@ -728,7 +728,7 @@ function soltarTesela(t){
 }
 function reiniciarMosaico(id,base){
  for(const gr of mosaico.grupos)for(const t of gr.teselas.values())soltarTesela(t);
- mosaico.grupos=[];mosaico.id=id;mosaico.base=base;if(mosaico.usadas)consultadas=null;mosaico.usadas=null;
+ mosaico.grupos=[];mosaico.id=id;mosaico.base=base;mosaico.usadas=mosaico.listas=null;
  if(!mundoGrande()){for(const c of mosaico.reserva)c.width=c.height=0;mosaico.reserva.length=0;mosaico.bytes=0;return}
  const d=densidadMosaico();
  mosaico.grupos=GRUPOS.slice(1).map(f=>{
@@ -939,7 +939,7 @@ function conservarMosaico(){
 recursos.alCambiar(claves=>{
  if(!listo)return;
  // Lo que solo se dibuja en cada cuadro no obliga a recomponer las capas fijas.
- if(!consultadas||!claves||claves.some(k=>consultadas.has(k)))escenario();
+ if(!consultadas||!claves||(mundoGrande()&&consultadas!==mosaico.usadas)||claves.some(k=>consultadas.has(k)))escenario();
  else if(mundoGrande()){
   // Mismo pedido de arte que haría escenario. Si falta algo que el mosaico usó, se recompone.
   if(juega&&enCerro())prepararCerro(true);

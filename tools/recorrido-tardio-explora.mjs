@@ -1,7 +1,10 @@
 // Compara píxel por píxel un recorrido de Vida libre en el que el arte llega tarde y en un orden fijo.
 // Uso: node tools/recorrido-tardio-explora.mjs <carpeta-base> <carpeta-candidata> [--tamanos=390x844,...] [--control]
-// --control desactiva la actualización del fondo en la candidata: la comparación debe fallar.
+// --control desactiva la actualización del fondo en la candidata: debe aparecer al menos una diferencia de píxeles
+// sin fallos de la prueba.
 import {servir,navegador} from './navegador-explora.mjs';
+import {compararCuadros} from './comparar-cuadros.mjs';
+import {writeFileSync} from 'node:fs';
 
 function preparar(){
  let s=9091;Math.random=()=>(s=Math.imul(s,1664525)+1013904223>>>0)/4294967296;
@@ -106,7 +109,7 @@ async function cerrarRecorrido(){
  leer();menuInicio();
  $('libreInicio').click();R.foto('retomar');await R.llegar(.5);pintar();R.foto('retomar-parcial');await R.llegar();pintar();R.foto('retomar-completa');
  // Capítulo 2, que usa el mismo mosaico.
- casa();datos.partida=null;iniciar(indiceRuta('parque'));await R.llegar(.5);pintar();R.foto('capitulo2-parcial');await R.llegar();pintar();R.foto('capitulo2');
+ casa();datos.partida=null;iniciar(indiceRuta('senderos'));await R.llegar(.5);pintar();R.foto('capitulo2-parcial');await R.llegar();pintar();R.foto('capitulo2');
  pausar();plano(pausar);const m=document.querySelector('#contenido canvas.plano');if(m)R.foto('mapa-capitulo2',m);cerrar();
  return {fotos:R.fotos,reinicios:R.reinicios,compuestas:mosaico.compuestas,sinRed:R.sinRed}
 }
@@ -130,17 +133,21 @@ const [base,cand]=process.argv.slice(2).filter(a=>!a.startsWith('--'));
 const op=Object.fromEntries(process.argv.filter(a=>a.startsWith('--')).map(a=>a.slice(2).split('=')));
 const tam=(op.tamanos||'390x844').split(',').map(t=>t.split('x').map(Number));
 const sb=await servir(base),sc=await servir(cand),b=await navegador();
-let total=0,distintas=0;
+const control='control' in op,informe=[];
+const requeridas=['entrada','entrada-parcial','este-completo','vuelta','sin-red','red-parcial','red-vuelta','pausa','mapa','tras-pausa',
+ 'girada','girada-completa','regreso','portada','retomar','retomar-completa','capitulo2','mapa-capitulo2',
+ ...['robledal','senderos','puesto','turbera','paramo','carretera','poblado'].flatMap(a=>[3,22,40,62].map(t=>a+'-'+t))];
+let fallido=false;
 for(const [w,h] of tam){
- const A=await correr(b,sb.url,w,h,false),B=await correr(b,sc.url,w,h,'control' in op);
- if(A.errores.length||B.errores.length){console.log('errores',A.errores,B.errores);distintas++}
- if(!A.sinRed){console.log('la pérdida de red no dejó imágenes pendientes');distintas++}
- const m=new Map(B.fotos);let d=0;
- for(const [n,f] of A.fotos){total++;if(m.get(n)!==f){d++;if(d<8)console.log('distinta',w+'x'+h,n)}}
- if(A.fotos.length!==B.fotos.length){console.log('cantidad distinta',A.fotos.length,B.fotos.length);d++}
- distintas+=d;
- console.log(`${w}x${h}: ${A.fotos.length} cuadros y teselas, ${d} diferencias; reinicios ${A.reinicios} → ${B.reinicios}; teselas compuestas ${A.compuestas} → ${B.compuestas}`)
+ const A=await correr(b,sb.url,w,h,false),B=await correr(b,sc.url,w,h,control);
+ const r=compararCuadros(A,B,{control,requeridas,secundaria:n=>n.startsWith('este/')});
+ if(!r.ok)fallido=true;
+ for(const f of r.fallas.slice(0,8))console.log('falla',w+'x'+h,f);
+ for(const n of r.diferencias.slice(0,8))console.log('distinta',w+'x'+h,n);
+ console.log(`${w}x${h}: ${r.total} cuadros y teselas, ${r.diferencias.length} diferencias, ${r.fallas.length} fallas; reinicios ${A.reinicios} → ${B.reinicios}; teselas compuestas ${A.compuestas} → ${B.compuestas}`);
+ informe.push({tamano:w+'x'+h,...r,reinicios:[A.reinicios,B.reinicios],compuestas:[A.compuestas,B.compuestas]})
 }
+if(op.salida)writeFileSync(op.salida,JSON.stringify({control,informe},null,1));
 await b.close();await sb.cerrar();await sc.cerrar();
-console.log(`Total ${total}, ${distintas} diferencias`);
-process.exitCode='control' in op?(distintas?0:1):(distintas?1:0)
+console.log(fallido?'FALLA':'ok');
+process.exitCode=fallido?1:0

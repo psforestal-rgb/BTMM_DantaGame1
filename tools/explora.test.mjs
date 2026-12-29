@@ -4231,3 +4231,20 @@ test('Mosaico · solo recompone si llega arte que consultó o si cambió el bloq
   dibujarMosaico(${grabadora()});cam.x+=mosaico.grupos[2].lado;dibujarMosaico(${grabadora()});
   avisar(['robleAdulto']);assert.equal(compuestos,3)`)
 });
+
+test('Mosaico · al pasar a una escena de una pantalla se conserva su registro de consultas',()=>{
+ const env=mundo(390,844),fuente=readFileSync(join(dir,'paisaje.js'),'utf8');
+ const escena=fuente.slice(fuente.indexOf('function escenario(){'),fuente.indexOf('\n// Profundidad de cada capa'));
+ const aviso=fuente.match(/recursos\.alCambiar\([\s\S]*?\n\}\);/)[0];
+ env.run(`globalThis.Path2D=class{};dibujo=()=>({});for(const c of [fondo,borde])c.getContext=()=>${grabadora()};
+  document.createElement=()=>{const g=${grabadora()};return {width:0,height:0,getContext:()=>g}};
+  escenario=${escena.trim()};let compuestos=0,cuadros=0;const real=escenario;escenario=()=>{compuestos++;real()};pintar=()=>cuadros++;
+  let avisar;recursos.alCambiar=f=>{avisar=f};${aviso}
+  listo=true;iniciar(R('senderos'));real();dibujarMosaico(${grabadora()});assert.ok(mosaico.usadas);
+  iniciar(R('paramo'));real();compuestos=cuadros=0;
+  assert.equal(mosaico.usadas,null);assert.equal(mosaico.listas,null);assert.ok(consultadas);
+  avisar(['puyaParamo']);assert.equal(compuestos,0);assert.equal(cuadros,1);
+  avisar(['cieloParamo']);assert.equal(compuestos,1);
+  iniciar(R('senderos'));real();dibujarMosaico(${grabadora()});reiniciarMosaico('parque',mosaico.base);compuestos=0;
+  avisar(['robleAdulto']);assert.equal(compuestos,1,'sin dependencias vigentes se recompone')`)
+});

@@ -104,8 +104,13 @@ async function recorrer(guardar=[]){
 
  // Album, mapa y personajes.
  pausar();plano(cerrar);foto('mapa',document.querySelector('#contenido canvas.plano'));cerrar();
+ const insignias=[];
+ for(const a of [concierto,fotografo,bosque,barro,vigilantes,conducir,comunidad]){
+  const f=a.pintarInsignia;a.pintarInsignia=function(...x){const r=f.apply(this,x);insignias.push(Promise.resolve(r));return r}
+ }
  const tomar=async(n,fn)=>{
   datos.reducir=true;fn();
+  await Promise.all(insignias.splice(0));
   await espera(150);await arte();await espera(100);
   [...document.querySelectorAll('#contenido canvas')].forEach((c,i)=>c.width&&foto(n+'-'+i,c));
   cerrar();datos.reducir=false
@@ -114,6 +119,16 @@ async function recorrer(guardar=[]){
  await tomar('album-laminas',()=>mostrarAlbum(cerrar,'laminas'));
  await tomar('album-retos',()=>mostrarAlbum(cerrar,'guardas'));
  await tomar('album-insignias',()=>mostrarAlbum(cerrar,'premios'));
+ // Las mismas insignias con su arte provisional, mientras el WebP no llega.
+ {
+  const pedir=recursos.pedir;let soltar;const espera2=new Promise(r=>soltar=r);
+  recursos.pedir=ks=>pedir(ks).then(r=>espera2.then(()=>r));
+  datos.reducir=true;mostrarAlbum(cerrar,'premios');
+  [...document.querySelectorAll('#contenido canvas')].forEach((c,i)=>c.width&&foto('album-insignias-provisional-'+i,c));
+  recursos.pedir=pedir;soltar();await Promise.all(insignias.splice(0));cerrar();datos.reducir=false;
+  const h=new Map(out.map(f=>[f[0],f[1]]));
+  for(const [n,v] of h)if(n.startsWith('album-insignias-provisional-')&&h.get(n.replace('provisional-',''))===v)throw Error(n+' igual al arte final')
+ }
  for(const id of Object.keys(guardas)){
   await tomar('ficha-original-'+id,()=>laminaGuarda(id,cerrar,false));
   await tomar('reto-'+id,()=>retoGuardas(id,cerrar,cerrar));
