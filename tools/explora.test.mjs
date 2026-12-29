@@ -4191,12 +4191,12 @@ test('Recursos · un cambio de versión durante la descarga solo decodifica la v
  assert.deepEqual(cuenta.decodificaciones,['arte/comun/sol.webp?v=2']);assert.deepEqual(cuenta.cierres,[]);
  r.usar([]);assert.deepEqual(cuenta.cierres,['arte/comun/sol.webp?v=2'])
 });
-test('Recursos · sin Cache Storage cada solicitud vigente se decodifica y las obsoletas se cierran',async()=>{
+test('Recursos · sin Cache Storage solo la solicitud vigente se decodifica y las obsoletas se cierran',async()=>{
  const {r,cuenta,turno,imagenes}=bancoDecodificacion({cache:false}),promesas=[];
  for(let i=0;i<5;i++){promesas.push(r.usar(['sol']));await turno();if(i<4)r.usar([])}
  for(const im of imagenes)im.onload();
  const res=await Promise.all(promesas);
- assert.equal(cuenta.directas.length,5);assert.equal(cuenta.decodificaciones.length,5);
+ assert.equal(cuenta.directas.length,5);assert.equal(cuenta.decodificaciones.length,1);
  assert.equal(cuenta.cierres.length,4);assert.deepEqual(res.slice(0,4).map(x=>x[0]),[null,null,null,null]);
  assert.equal(res[4][0],r.imagen("sol"));r.usar([]);assert.equal(cuenta.cierres.length,5)
 });

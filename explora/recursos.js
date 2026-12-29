@@ -65,10 +65,10 @@ const recursos=(()=>{
    })
   }catch{return null}
  }
- function directa(url){
+ function directa(url,vigente){
   return new Promise((ok,mal)=>{
    const im=new Image();im.decoding='async';
-   im.onload=()=>{(im.decode?im.decode().catch(()=>{}):Promise.resolve()).then(()=>ok(im))};
+   im.onload=()=>{(im.decode&&vigente()?im.decode().catch(()=>{}):Promise.resolve()).then(()=>ok(im))};
    im.onerror=()=>mal(Error(url));im.src=url
   })
  }
@@ -79,7 +79,7 @@ const recursos=(()=>{
   if(previa&&previa.url===url)return previa.promesa;
   const c={url,estado:'cargando',img:null},vigente=()=>cargas.get(k)===c;
   const conCache=typeof caches!=='undefined'&&typeof fetch==='function';
-  c.promesa=desdeCache(url,vigente).then(img=>img||(conCache&&!vigente()?null:directa(url))).then(img=>{
+  c.promesa=desdeCache(url,vigente).then(img=>img||(conCache&&!vigente()?null:directa(url,vigente))).then(img=>{
    if(!vigente()){img?.close?.();return null}
    c.img=img;c.estado='lista';avisar(k);return img
   },()=>{
