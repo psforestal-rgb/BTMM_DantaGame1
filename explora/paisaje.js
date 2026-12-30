@@ -16,7 +16,7 @@ function charSprite(id){
  c.getContext('2d').drawImage(bitmap,x,y,w,h,0,0,w,h);let item={canvas:c,w,h};sprites.set(id,item);return item
 }
 // Claves nuevas del arte que todavía no tienen dibujo propio: mientras no llega el WebP se usa este dibujo del atlas.
-const sustitutos={robleVeterano:'oak1',robleAdulto:'oak2',robleJoven:'oak1',visitanteCamara:'tour_cam',visitanteComida:'visitor',visitanteSaluda:'tour_wave'};
+const sustitutos={robleVeterano:'oak1',robleAdulto:'oak2',robleJoven:'oak1',visitanteCamara:'tour_cam',visitanteComida:'visitor',visitanteSaluda:'tour_wave',vecinaPoblado:'tour_wave'};
 const provisionalDe=k=>atlas[k]?k:sustitutos[k]||k;
 // Un recurso registrado en escenas.js reemplaza al provisional con la misma clave (salvo la danta).
 // estado elige las celdas de un personaje con hoja de fotogramas por estados (ver recursos.js).

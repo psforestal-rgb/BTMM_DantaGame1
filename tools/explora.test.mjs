@@ -2297,7 +2297,7 @@ test('Vigilantes del páramo: nadie entra al páramo en ningún dibujo y todo se
   let pintada=false;const cv={style:{},getContext:()=>{pintada=true;return lienzo()}};vigilantes.pintarInsignia(cv,'vigilanteParamo',64);assert.ok(pintada)
  })()`)
 });
-test('Vigilantes del páramo pide el humo solo en el aviso, lo suelta al salir y deja la insignia para el álbum',()=>{
+test('Vigilantes del páramo pide el humo solo en el aviso, a la persona adulta en el aviso y el resumen, lo suelta al salir y deja la insignia para el álbum',()=>{
  const registro={humoParamo:{src:'arte/cap5-paramo/h.webp',ancho:166,alto:247,ancla:[.337,.959],capitulos:[],anticipar:false},
   insigniaVigilanteParamo:{src:'arte/cap5-paramo/v.webp',ancho:256,alto:256,ancla:[.5,.5],capitulos:[],anticipar:false}};
  mundo(390,844,{},{registro}).run(fixturaVigia+`(()=>{
@@ -2306,10 +2306,10 @@ test('Vigilantes del páramo pide el humo solo en el aviso, lo suelta al salir y
   assert.deepEqual(vigilantes.pedidas,[]);assert.ok(!recursos.retenida('humoParamo'));
   vigilantes.elegir(vigilantes.correcta);vigilantes.siguiente();assert.deepEqual(vigilantes.pedidas,[]);
   vigilantes.elegir(vigilantes.correcta);vigilantes.siguiente();
-  assert.deepEqual(vigilantes.pedidas,['humoParamo']);assert.ok(recursos.retenida('humoParamo'));
+  assert.deepEqual(vigilantes.pedidas,['humoParamo','vecinaPoblado']);assert.ok(recursos.retenida('humoParamo'));
   assert.ok(!recursos.retenida('insigniaVigilanteParamo'));
   vigilantes.elegir(vigilantes.correcta);vigilantes.siguiente();
-  assert.deepEqual(vigilantes.pedidas,[],'el final ya no muestra el humo');assert.ok(!recursos.retenida('humoParamo'));
+  assert.deepEqual(vigilantes.pedidas,['vecinaPoblado'],'el final ya no muestra el humo, solo a la persona adulta');assert.ok(!recursos.retenida('humoParamo'));
   vigilantes.seguir();assert.equal(vigilantes.modo,'');
   // Salir a mitad del aviso también suelta el humo.
   datos.vigiaLibre={fase:'momentos',paso:2,resuelto:false,opciones:[],intentos:0,ultima:-1};
@@ -2318,6 +2318,25 @@ test('Vigilantes del páramo pide el humo solo en el aviso, lo suelta al salir y
   // Las demás escenas no piden ninguna clave del páramo.
   for(const id of ['parque','turbera','robledal','portada'])for(const k of ['humoParamo','insigniaVigilanteParamo'])assert.ok(!recursos.clavesDe(id).has(k),id+' '+k)
  })()`)
+});
+
+test('Lectura a 320 px: la pista del fotógrafo no hereda el retrato, Foto va bajo el visor y Detener queda bajo la tarea',()=>{
+ // La regla de los retratos (proporción 320/452 y altura de línea cero) solo toca las figuras, no el párrafo de la pista.
+ const css=readFileSync(join(dir,'estilo.css'),'utf8'),foto=readFileSync(join(dir,'fotografo.js'),'utf8');
+ assert.match(css,/\nbutton\.guia,span\.guia\{display:block;aspect-ratio:320\/452/);
+ assert.doesNotMatch(css,/\n\.guia\{/,'ninguna regla general .guia con proporción');
+ const visor=foto.slice(foto.indexOf('function vistaVisor'));
+ assert.ok(visor.indexOf("boton('Foto'")<visor.indexOf("nodo('p','pista guia'"),'Foto se crea antes que la pista, justo bajo el visor');
+ // Detener se coloca 6 px bajo el borde inferior real de la tarea, aunque ocupe dos líneas.
+ for(const [w,h,borde] of [[320,568,103.4],[844,390,57.5]])mundo(w,h).run(`(()=>{
+  iniciar(R('parque'),true);$('meta').getBoundingClientRect=()=>({top:10,bottom:${borde}});
+  assert.ok(paseoGuiado());assert.equal($('detener').hidden,false);assert.equal($('detener').style.top,'${borde+6}px');
+ })()`)
+});
+test('La persona adulta del aviso del páramo es la vecina del poblado en sus tres apariciones, con la visita como respaldo',()=>{
+ const v=readFileSync(join(dir,'vigilantes.js'),'utf8'),p=readFileSync(join(dir,'paisaje.js'),'utf8');
+ assert.doesNotMatch(v,/tour_wave/);assert.equal((v.match(/'vecinaPoblado'/g)||[]).length,5,'lámina, opción, resumen y dos pedidos');
+ assert.match(p,/vecinaPoblado:'tour_wave'/,'sin el WebP se dibuja la visita del atlas');
 });
 
 /* Capítulo 6: La carretera y ¡Ahora conducís vos! */

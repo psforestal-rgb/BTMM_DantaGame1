@@ -384,17 +384,18 @@ const fotografo=(()=>{
   cv.setAttribute('role','img');cv.setAttribute('tabindex','0');
   cv.setAttribute('aria-label','Visor de la cámara. Flechas para mover el encuadre, más y menos para el zoom, Enter para tomar la foto.');
   const lado=nodo('div','lado','',raiz);
+  // Foto va justo bajo el visor: a 320 px se ven juntos sin desplazar el panel.
+  const disparador=boton('Foto',()=>{
+   const r=foto();
+   if(r.resultado==='guia'){indicacion.textContent=r.guia;globo.textContent=r.guia+' Siempre habrá otra ocasión.'}
+  },'principal disparo',lado,'bino');
+  disparador.setAttribute('aria-label','Tomar la foto');
   const indicacion=nodo('p','pista guia','',lado);indicacion.setAttribute('role','status');
   const zoomTxt=nodo('p','meta','',lado);
   const fila=nodo('div','fila controles','',lado);
   const menos=boton('Alejar',()=>zoom(-1),'',fila);menos.setAttribute('aria-label','Alejar el zoom');
   const mas=boton('Acercar',()=>zoom(1),'',fila);mas.setAttribute('aria-label','Acercar el zoom');
   const cen=boton('Centrar',centrar,'',fila);cen.setAttribute('aria-label','Centrar: volver a ver toda la escena');
-  const disparador=boton('Foto',()=>{
-   const r=foto();
-   if(r.resultado==='guia'){indicacion.textContent=r.guia;globo.textContent=r.guia+' Siempre habrá otra ocasión.'}
-  },'principal disparo',lado,'bino');
-  disparador.setAttribute('aria-label','Tomar la foto');
   boton('Elegir otro animal',lista,'texto',lado);
   salida(raiz);
   let w=0,h=0,g=null,ultimaClave='',ultimo=0;

@@ -95,7 +95,7 @@ const vigilantes=(()=>{
    persona('tour_bino',xc,yc,hp);persona('tour_cam',xc+hp*.55,yc,hp*.84);
    arte(g,'veh_suv',w*.9,y1-1,hp*.75,true)
   }
-  if(adulto){const xa=w*.3;sombra(g,xa,fondoBahia-2,hp*.3);persona('tour_wave',xa,fondoBahia-2,hp);familia=[xa,fondoBahia]}
+  if(adulto){const xa=w*.3;sombra(g,xa,fondoBahia-2,hp*.3);persona('vecinaPoblado',xa,fondoBahia-2,hp*1.15);familia=[xa,fondoBahia]}
   if(pista){
    if(adulto&&familia)anillo(g,familia[0],familia[1]-hp*.5,hp*.55,hp*.62);
    else for(const [a,b] of bahias)anillo(g,w*(a+b)/2,(y1+fondoBahia)/2,w*(b-a)*.55,(fondoBahia-y1)*.85)
@@ -126,7 +126,7 @@ const vigilantes=(()=>{
  function opcionAviso(g,w,h,k){
   cielo(g,w,h,.32);suelo(g,w,h,.31);humo(g,w*.16,h*.31,h*.3);
   if(k==='avisar'){
-   sombra(g,w*.42,h*.95,h*.2);arte(g,'tour_wave',w*.42,h*.95,h*.66);
+   sombra(g,w*.42,h*.95,h*.2);arte(g,'vecinaPoblado',w*.42,h*.95,h*.74);
    // Globo de aviso con un signo de exclamación.
    const x=w*.74,y=h*.42,r=h*.17;
    oval(g,x,y,r*1.2,r,'#fffbed',TINTA,1.6);trazo(g,`M${x-r*.3} ${y+r*.8} L${x-r*.55} ${y+r*1.35} L${x+r*.05} ${y+r*.9}Z`,'#fffbed',TINTA,1.4);
@@ -157,10 +157,10 @@ const vigilantes=(()=>{
   else if(id==='descubrir'){const c=neblinaPlantas(g,w,h);if(pista&&!bien)anillo(g,c.x,c.y,c.r*.7,c.r);if(bien)anillo(g,c.x,c.y,c.r*.7,c.r)}
   else if(id==='avisar'){
    const r=carretera(g,w,h,{humoLejos:true,adulto:true,pista:pista&&!bien});
-   // Etiqueta de ejemplo: la situación es imaginada.
+   // Etiqueta de ejemplo: la situación es imaginada. Va abajo a la izquierda para no tapar la torre.
    g.save();g.font='600 '+Math.round(Math.max(11,h*.065))+'px system-ui,sans-serif';const t='Ejemplo',tw=g.measureText(t)?.width||t.length*h*.04;
-   g.fillStyle='#fffbedee';g.strokeStyle=TINTA;g.lineWidth=1.5;g.beginPath();g.roundRect?.(w-tw-22,8,tw+14,h*.09+6,8);g.fill();g.stroke();
-   g.fillStyle=TINTA;g.textBaseline='middle';g.fillText(t,w-tw-15,8+(h*.09+6)/2);g.restore();
+   g.fillStyle='#fffbedee';g.strokeStyle=TINTA;g.lineWidth=1.5;const ey=h-h*.09-14;g.beginPath();g.roundRect?.(8,ey,tw+14,h*.09+6,8);g.fill();g.stroke();
+   g.fillStyle=TINTA;g.textBaseline='middle';g.fillText(t,15,ey+(h*.09+6)/2);g.restore();
    return r
   }
   return null
@@ -184,12 +184,13 @@ const vigilantes=(()=>{
 
  // El resumen del final no repite el humo: el aviso se muestra con la persona adulta.
  function pintarResumen(g,w,h,id){
-  if(id==='avisar'){cielo(g,w,h,.32);suelo(g,w,h,.31);sombra(g,w*.42,h*.95,h*.2);arte(g,'tour_wave',w*.42,h*.95,h*.66)}
+  if(id==='avisar'){cielo(g,w,h,.32);suelo(g,w,h,.31);sombra(g,w*.42,h*.95,h*.2);arte(g,'vecinaPoblado',w*.42,h*.95,h*.74)}
   else pintarOpcion(g,w,h,id)
  }
  const api=momentosLibreta({datos:V,titulo:'Vigilantes del páramo',tipo:'vigia',claveLibre:'vigiaLibre',
-  // El humo se pide solo en el momento del aviso y se suelta al dejarlo.
-  clavesVista:m=>momento(m)?.id==='avisar'?['humoParamo']:[],
+  // El humo se pide solo en el momento del aviso y se suelta al dejarlo. La persona adulta del aviso y del resumen es
+  // la vecina del poblado, que se lee como adulta; sin su WebP queda la visita del atlas.
+  clavesVista:m=>momento(m)?.id==='avisar'?['humoParamo','vecinaPoblado']:momento(m)?[]:['vecinaPoblado'],
   pintarOpcion,pintarLamina,pintarResumen,pintarInsignia,
   resumen:{observar:'Mirar desde la bahía',descubrir:'La chusquea',avisar:'Avisar'},
   alTerminar:()=>pregunta()});

@@ -489,7 +489,9 @@ function detenerViaje(){
  if(!viaje)return;
  viaje=null;destino=null;botonDetener();guardar();aviso('El paseo se detuvo. La danta espera tu señal.',2.8)
 }
-function botonDetener(){const b=$('detener');if(b)b.hidden=!viaje}
+// Detener va 6 px bajo la tarea, aunque esta ocupe dos líneas a 320 px.
+function botonDetener(){const b=$('detener'),m=$('meta').getBoundingClientRect?.();if(!b)return;b.hidden=!viaje;if(viaje&&m)b.style.top=m.bottom+6+'px'}
+if(typeof ResizeObserver==='function')new ResizeObserver(()=>viaje&&botonDetener()).observe($('meta'));
 function avanzarViaje(dt){
  if(!viaje)return;
  const e=viaje.etapas[viaje.i];
