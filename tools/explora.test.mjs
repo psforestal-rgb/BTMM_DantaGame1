@@ -4163,3 +4163,36 @@ test('Senderos curvos y charca, barro y laguna con la proporción de su dibujo e
   recursos.imagen=real
  `)
 });
+test('Empezar de nuevo borra solo lo elegido, conserva los ajustes y no deja que la partida abierta se vuelva a guardar',()=>{
+ mundo(390,844).run(`
+  globalThis.Path2D=class{};
+  const lleno=()=>{Object.assign(datos,{peques:false,mando:'izquierda',sonido:false,voz:true,reducir:true,ciclo:false,lluvia:false,viento:false,
+   hechas:['despertar','senderos','robledal'],partida:{ruta:'turbera',paso:1,x:30,y:60,dir:1},insignias:['x'],postales:{a:{}},
+   paseo:{v:1,x:40,y:20},libres:4,puntos:9,jardinLibre:['p'],cantoLibre:{},fotoLibre:{},barroLibre:{},vigiaLibre:{},conducirLibre:{},comunidadLibre:{},
+   album:['danta','quetzal'],recuerdo:['danta'],sellos:['s'],acc:'beanie'})};
+  const vistos=()=>[datos.peques,datos.mando,datos.sonido,datos.voz,datos.reducir,datos.ciclo,datos.lluvia,datos.viento];
+  const antes=(lleno(),vistos());
+  // Cada clave de la partida pertenece a un alcance: capítulos, Vida libre o lo compartido (álbum, reconocidas, sellos).
+  const nuevo=nuevosDatos(),propias=Object.keys(nuevo).filter(c=>typeof nuevo[c]!=='boolean'&&!['mando','acc','migrada'].includes(c));
+  const repartidas=new Set([...BORRAR.capitulos[3],...BORRAR.libre[3],'album','recuerdo','sellos']);
+  assert.deepEqual(propias.filter(c=>!repartidas.has(c)),[],'clave sin alcance');
+  assert.ok(!BORRAR.capitulos[3].some(c=>BORRAR.libre[3].includes(c)),'los dos alcances no se pisan');
+  // Solo los capítulos.
+  borrarProgreso('capitulos');
+  assert.deepEqual([datos.hechas,datos.partida,datos.insignias,datos.postales],[[],null,[],{}]);
+  assert.deepEqual([datos.paseo.x,datos.libres,datos.puntos,datos.album.length,datos.sellos.length],[40,4,9,2,1]);
+  assert.equal(datos.acc,'none','el gorro pide 3 capítulos');assert.deepEqual(vistos(),antes);
+  // Solo Vida libre.
+  lleno();borrarProgreso('libre');
+  assert.deepEqual([datos.paseo,datos.libres,datos.puntos,datos.jardinLibre,datos.fotoLibre,datos.comunidadLibre],[null,0,0,[],null,null]);
+  assert.deepEqual([datos.hechas.length,datos.partida.ruta,datos.album.length,datos.acc],[3,'turbera',2,'beanie']);assert.deepEqual(vistos(),antes);
+  // Todo el juego.
+  lleno();borrarProgreso('todo');
+  for(const c of propias)assert.deepEqual(datos[c],nuevo[c],c);
+  assert.equal(datos.acc,'none');assert.deepEqual(vistos(),antes);
+  // Con la danta en Vida libre: se sale primero y el lugar borrado no vuelve a escribirse al guardar.
+  lleno();iniciar(R('parque'),true);assert.ok(juega);estado.x=55;estado.y=30;
+  borrarProgreso('libre');assert.ok(!juega);assert.equal(datos.paseo,null);guardar();assert.equal(datos.paseo,null);
+  assert.equal(JSON.parse(localStorage.getItem(KEY)).paseo,null)
+ `)
+});

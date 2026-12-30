@@ -253,6 +253,7 @@ function ajustes(volver=cerrar){
  if(!datos.peques)control('Cazador y perro en el robledal','encuentro',()=>{if(juega)actualizarMeta()});
  const f=nodo('div','fila');boton('Mi danta',()=>vestir(retornar),'',f,'hat');boton('Guía de juego',()=>ayuda(retornar),'',f,'info');
  const extras=nodo('div','fila');boton('Fotos y fuentes',()=>fuentes(retornar),'',extras);boton('Versiones anteriores',()=>versiones(retornar),'',extras);
+ boton('Empezar de nuevo',()=>empezarDeNuevo(retornar),'texto');
  parrafo('Huellas de Danta · Explora el Cerro · 1.4 en desarrollo','meta centro')
 }
 function versiones(volver){
@@ -262,6 +263,38 @@ function versiones(volver){
   const a=enlace(parrafo(''),nombre,'../versions/'+ruta+'/index.html');a.className='archivo'
  }
  boton('Volver a Ajustes',volver,'principal')
+}
+/* Empezar de nuevo: borra solo los capítulos, solo Vida libre o todo el juego, siempre tras una confirmación. Los ajustes
+   (nivel, mando, sonido, voz, movimiento, clima) se conservan. El álbum, las láminas reconocidas y los sellos de las
+   guardaparques se llenan en los dos modos, así que solo se borran con «Todo el juego». */
+const BORRAR={
+ capitulos:['Solo los capítulos','los capítulos','Se borran los capítulos completados, la partida en curso, las insignias y las postales. Vida libre y el álbum quedan como están.',['hechas','partida','insignias','postales']],
+ libre:['Solo Vida libre','Vida libre','Se borran el lugar del paseo, los puntos, las visitas a los lugares y las rondas de sus actividades. Los capítulos y el álbum quedan como están.',['paseo','libres','puntos','jardinLibre','cantoLibre','fotoLibre','barroLibre','vigiaLibre','conducirLibre','comunidadLibre']],
+ todo:['Todo el juego','todo el juego','Se borran los capítulos, Vida libre, el álbum, las láminas reconocidas y los sellos de las guardaparques. Tus ajustes se conservan.',null]
+};
+function empezarDeNuevo(volver){
+ abrir('Empezar de nuevo',volver);
+ parrafo('Elegí qué querés borrar. Antes de borrar te lo preguntamos otra vez.','meta');
+ for(const k in BORRAR)boton(BORRAR[k][0],()=>confirmarBorrado(k,()=>empezarDeNuevo(volver)),'opcion');
+ boton('Volver a Ajustes',volver,'principal')
+}
+function confirmarBorrado(k,volver){
+ const [,cosa,texto]=BORRAR[k];
+ abrir('¿Borrar '+cosa+'?',volver);
+ parrafo(texto);parrafo('No se puede deshacer.','meta');
+ boton('Sí, borrar '+cosa,()=>{borrarProgreso(k);abrir('Listo',casa);parrafo('Borramos '+cosa+'. Podés empezar desde cero.');boton('Volver al inicio',casa,'principal',undefined,'home')},'opcion');
+ // Lo destacado es no borrar: un toque apurado de un niño no pierde la partida.
+ boton('No, volver',volver,'principal')
+}
+function borrarProgreso(k){
+ // Primero se sale de la partida: casa() guarda el lugar actual, y después se borra, para que nada lo vuelva a escribir.
+ if(juega)casa();
+ const nuevo=nuevosDatos(),claves=BORRAR[k][3]||Object.keys(nuevo).filter(c=>typeof nuevo[c]!=='boolean'&&!['mando','acc','migrada'].includes(c));
+ for(const c of claves)datos[c]=nuevo[c];
+ // El accesorio vuelve a Natural si ya no está ganado (los mismos umbrales que Mi danta).
+ const i=['none','flower','bow','beanie','shades','chonete','crown','mariposa','bandera'].indexOf(datos.acc);
+ if(i<0||(i<7?datos.hechas.length<i:datos.album.length<(i===7?8:16)))datos.acc='none';
+ guardar();menuInicio()
 }
 function vestir(volver){
  abrir('Mi danta',volver);parrafo('Ganás un accesorio por cada uno de los primeros seis capítulos que completés. Con 8 y 16 láminas conseguís otros dos.','meta');
