@@ -6,6 +6,8 @@
      src        ruta del archivo relativa a explora/, en WebP
      ancho,alto tamaño real del archivo en píxeles (la prueba tools/arte.test.mjs lo comprueba)
      ancla      [fracción del ancho, fracción del alto] del punto que se apoya en el suelo; por defecto [.5,1]
+   recorteLados [izquierda, derecha] columnas de los lados de una banda que se recortan al repetirla (vacías o donde
+              el borde se adelgaza más que una hondonada normal), para que las copias se unan sin claro
      version    número que se sube cada vez que cambia el archivo
      capitulos  ids de los capítulos que lo usan (sin este campo se considera común; [] solo si una escena lo pide)
      fotogramas {n,columnas,fps,bucle,reposo} si es una hoja de fotogramas de celdas iguales
@@ -61,7 +63,7 @@ const recursosArte={
   ancho:2048,alto:384,lineaHorizonte:164,version:1,capitulos:[]},
  // Las copas se desplazan con la arboleda y la base queda tras el borde del terreno.
  arboledaParque:{src:'arte/parque/arboleda-parque.webp',
-  ancho:2048,alto:256,lineaHorizonte:240,version:1,capitulos:[]},
+  ancho:2048,alto:256,lineaHorizonte:240,recorteLados:[31,37],version:1,capitulos:[]},
  // Terreno compartido por Vida libre y Los senderos. El tramo de asfalto
  // se repite solo a lo ancho.
  pastoParque:{src:'arte/parque/pasto-parque.webp',
@@ -350,6 +352,17 @@ function planoParamo(id,z,tipo,provisional,ajustes={}){
  return {id,z,tipo,provisional,anticipar:false,...ajustes,...(r?{src:k}:{}),
   ...(r?.lineaHorizonte!=null?{lineaHorizonte:r.lineaHorizonte}:{}),...(r?.foco?{foco:[...r.foco]}:{})}
 }
+// Caminos en curva: cada trazado se redondea una sola vez (dos pasadas de esquinas recortadas, extremos fijos) y esa misma
+// línea la usan el dibujo, las visitas, las orillas, el bosque y el mapa: los pies no salen del sendero.
+// La línea curva guarda en control sus puntos de origen: las orillas se reparten por esos tramos (sector.js).
+function curvar(l,n=2){
+ const control=l;
+ for(let k=0;k<n;k++){const r=[l[0]];for(let i=0;i<l.length-1;i++){const [a,b]=l[i],[c,d]=l[i+1];r.push([a*.75+c*.25,b*.75+d*.25],[a*.25+c*.75,b*.25+d*.75])}r.push(l.at(-1));l=r}
+ l.control=control;return l
+}
+// Un ramal nace en el punto del sendero curvo más cercano a su inicio.
+const ramal=(s,l)=>curvar([s.reduce((m,q)=>Math.hypot(q[0]-l[0][0],q[1]-l[0][1])<Math.hypot(m[0]-l[0][0],m[1]-l[0][1])?q:m),...l.slice(1)]);
+const sendaAlta=curvar([[71,30],[63,26],[54,32],[45,27],[36,33],[27,38],[16,44]]),sendaBaja=curvar([[71,64],[63,70],[54,64],[45,74],[36,66],[27,58],[16,44]]);
 const escenas={
  portada:{horizonte:.5,semilla:97,paleta:['#8acfdc','#fff6c7','#b4d983','#7ab875','#438766','#42866b'],capas:[
   ...capasComunes,
@@ -485,12 +498,9 @@ const escenas={
   claro:{cesped:[79,37,9,21],parqueo:[73,85.8,47,61],altoParqueo:180,techo:10.5},
   // Trazados donde pueden estar las personas: la red de senderos y el paseo del claro. Las visitas nunca salen de ellos.
   trazados:{
-   senderos:[
-    [[71,30],[63,26],[54,32],[45,27],[36,33],[27,38],[16,44]],
-    [[71,64],[63,70],[54,64],[45,74],[36,66],[27,58],[16,44]],
-    [[45,74],[49,95]]],
+   senderos:[sendaAlta,sendaBaja,ramal(sendaBaja,[[45,74],[46.5,84],[49,95]])],
    // El paseo del claro sale de los senderos, pasa frente a las gradas de la Casa y llega al estacionamiento.
-   claro:[[[71,30],[75,31],[80.5,28.5],[84.5,35],[83,45]]]
+   claro:[curvar([[71,30],[75,31],[80.5,28.5],[84.5,35],[83,45]])]
   },
   // respeta: se queda en su trazado y toma fotos de lejos. alimenta: intenta darle comida desde el sendero.
   visitantes:[

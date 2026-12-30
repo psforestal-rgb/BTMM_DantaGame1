@@ -1579,8 +1579,11 @@ test('El parqueo mantiene cada carro dentro de su espacio en las dos orientacion
   assert.equal(alto,terreno().claro.altoParqueo*S);
   const [a,b,c,d]=terreno().claro.parqueo;
   assert.equal(x,(X(a)+X(b))/2);assert.equal(y,(Y(c)+Y(d))/2);
-  const acceso=g.llamadas.find(l=>l[0]==='fillRect');
-  assert.ok(acceso[1]<x+alto&&acceso[1]+acceso[3]>=X(terreno().providencia[0])-.01);
+  // El acceso en embudo sale de las plazas y llega al lastre, más ancho en la boca que junto a los carros.
+  const i=g.llamadas.findIndex(l=>l[0]==='moveTo'&&l[1]<x+alto&&l[1]>x),boca=g.llamadas.slice(i).find(l=>l[0]==='lineTo');
+  const m=g.llamadas[i];
+  assert.ok(i>=0&&boca[1]>=X(terreno().providencia[0])-.01);
+  assert.ok(boca[2]-g.llamadas[i+1][4]>2*(y-m[2]));
   for(const [k,izq,der,arriba,abajo] of [['veh_suv',.1,.5,.145,.45],['veh_car_red',.5,.9,.145,.45],['veh_sinac_r',.33,.67,.54,.85]]){
    const [cx,cy,h]=vistas[k],r=h*atlas[k][2]/atlas[k][3]/2;
    assert.ok(cx-r>=x+(izq-.5)*2*alto&&cx+r<=x+(der-.5)*2*alto,k);
@@ -1654,7 +1657,7 @@ test('Ninguna planta del claro tapa el estacionamiento, en vertical ni en horizo
 const FONDOS={cieloParque:{src:'arte/parque/prueba-cielo.webp',ancho:1024,alto:768,version:1,capitulos:[]},
  lejaniaParque:{src:'arte/parque/prueba-lejania.webp',ancho:2048,alto:512,version:1,capitulos:[]},
  cerrosParque:{src:'arte/parque/prueba-cerros.webp',ancho:2048,alto:384,version:1,capitulos:[]},
- arboledaParque:{src:'arte/parque/prueba-arboleda.webp',ancho:2048,alto:256,version:1,capitulos:[]}};
+ arboledaParque:{src:'arte/parque/prueba-arboleda.webp',ancho:2048,alto:256,recorteLados:[31,37],version:1,capitulos:[]}};
 const CAPA_FONDO={cieloParque:'cielo',lejaniaParque:'lejania',cerrosParque:'cerros',arboledaParque:'arboleda'};
 // Lienzo que graba las llamadas y conoce su escala, como el de una tesela.
 function grabadoraEscala(){
@@ -1789,7 +1792,10 @@ test('Las bandas del parque se apoyan en el horizonte, empalman en píxeles ente
     assert.ok(Math.abs(banda[0][7]+c.lineaHorizonte*k-H*(esc.horizonte+c.dy))<1e-9,id+' horizonte');
     assert.ok(banda[0][7]>=0,id+' cabe debajo del borde superior');
     assert.ok(banda[0][6]<=0&&banda.at(-1)[6]+ancho>=W,id+' cubre el ancho');
-    assert.ok(Math.abs(ancho/alto-r.ancho/r.alto)<2/(d*alto),id+' conserva la proporción');
+    // Con recorteLados se recortan los lados vacíos o que se adelgazan: la copia mide el ancho que queda.
+    const [bi,bd]=r.recorteLados||[0,0];
+    assert.equal(banda[0][2],bi,id+' recorta el borde vacío izquierdo');assert.equal(banda[0][4],r.ancho-bi-bd,id+' recorta los dos bordes vacíos');
+    assert.ok(Math.abs(ancho/alto-(r.ancho-bi-bd)/r.alto)<2/(d*alto),id+' conserva la proporción');
     for(const [n,l] of banda.entries()){
      assert.ok(Math.abs(l[6]*d-Math.round(l[6]*d))<1e-6,id+' empieza en un píxel entero');
      if(n)assert.ok(Math.abs(l[6]-banda[n-1][6]-ancho)<1e-9,id+' sin hueco ni encimado entre copias')
@@ -4129,4 +4135,31 @@ test('El terreno reutiliza la pose y respeta Reducir el movimiento y la escala d
    assert.ok(Math.abs(y+440*h/452-147)<.001);
    assert.ok(Math.abs(h*380/452-90*S)<.001)
   }`)
+});
+test('Senderos curvos y charca, barro y laguna con la proporción de su dibujo en todas las pantallas',()=>{
+ for(const [w,h] of [[320,568],[390,844],[844,390],[1024,768],[1363,936]])mundo(w,h).run(`
+  iniciar(R('parque'),true);
+  for(const l of [...terreno().trazados.senderos,...terreno().trazados.claro]){
+   // La línea curva sale de sus puntos de control y conserva los extremos.
+   assert.ok(l.control&&l.length===4*l.control.length,'curva');
+   assert.deepEqual(l[0],l.control[0]);assert.deepEqual(l.at(-1),l.control.at(-1));
+   // Ningún quiebre pasa de 35 grados entre tramos vecinos (antes había codos de 60 a 100).
+   for(let i=1;i<l.length-1;i++){
+    const a=Math.atan2((l[i][1]-l[i-1][1])*mundoH(),(l[i][0]-l[i-1][0])*uX()*100),b=Math.atan2((l[i+1][1]-l[i][1])*mundoH(),(l[i+1][0]-l[i][0])*uX()*100);
+    let d=Math.abs(b-a);if(d>Math.PI)d=2*Math.PI-d;assert.ok(d<35*Math.PI/180,'quiebre '+i)
+   }
+  }
+  // Las visitas caminan sobre la misma línea que se dibuja.
+  assert.equal(terreno().trazados.senderos,escenas.parque.trazados.senderos);
+  iniciar(R('turbera'));
+  for(const [k,z] of [['charcaTurbera',espacioCharca(X(79),Y(84))],['barroTurbera',espacioBarro()]]){
+   const e=recursosArte[k];if(!e)continue;
+   assert.ok(Math.abs(z.w/z.h-e.ancho/e.alto)<1e-9,k+' sin estirar');
+  }
+  // Con el dibujo cargado, el agua entera queda dentro del rectángulo de juego.
+  const real=recursos.imagen;recursos.imagen=k=>k==='charcaTurbera'?{}:real(k);
+  const a=aguaCharca({x:X(79),y:Y(84)});
+  if(Array.isArray(recursosArte.charcaTurbera?.agua)){assert.ok(a.real);assert.ok(a.cx-a.a>=rect.x-1e-6&&a.cx+a.a<=rect.x+rect.w+1e-6,'el agua no sale de lado')}
+  recursos.imagen=real
+ `)
 });

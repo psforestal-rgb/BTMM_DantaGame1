@@ -179,12 +179,24 @@ const lienzoNulo=new Proxy(function(){},{get:(t,k)=>k===Symbol.toPrimitive?()=>0
    charca de baño y un barro libre para las huellas, en los lienzos estáticos. Las tres zonas cambian de encuadre al
    girar la pantalla. Solo la charca de (79, 84) moja (nivelCharca). Con el WebP de una zona se usa el archivo, apoyado
    por su ancla en el centro de la zona; sin él, el respaldo provisional. */
+// Las zonas de la turbera guardan la proporción de su dibujo: una sola escala, la media geométrica de las dos que pedía
+// el encuadre y nunca menos del 90 % de su alto (la danta necesita ese fondo para bañarse), así el área casi no cambia y
+// el agua, el barro y la laguna no se estiran al girar. El centro no se mueve
+// (la danta llega al agua en el mismo punto), la zona nunca pasa de la fracción del ancho indicada y el agua no sale de lado.
+function proporcionZona(k,z,maxW=rect.w*.62){
+ const e=recursos.entrada?.(k);
+ if(!(e?.ancho>0&&e?.alto>0))return z;
+ const sy=z.h/e.alto;let s=Math.min(Math.max(Math.sqrt(z.w/e.ancho*sy),sy*.9),maxW/e.ancho);
+ // Si el dibujo marca su agua, el agua entera queda dentro del rectángulo de juego (la orilla sí puede salir).
+ if(Array.isArray(e.agua)){const [cx,,rx]=e.agua,o=(e.ancla||[.5,.5])[0]*e.ancho;s=Math.min(s,(z.cx-rect.x)/Math.max(1,o-cx+rx),(rect.x+rect.w-z.cx)/Math.max(1,cx+rx-o))}
+ return {...z,w:e.ancho*s,h:e.alto*s}
+}
 function espacioCharca(x,y){
- return {cx:x,cy:y-9*S,w:rect.w*.44,h:Math.max(.255*rect.h,Math.min(110*S,.2*rect.w),ancho?90*S:0)}
+ return proporcionZona('charcaTurbera',{cx:x,cy:y-9*S,w:rect.w*.44,h:Math.max(.255*rect.h,Math.min(110*S,.2*rect.w),ancho?90*S:0)})
 }
 // El barro del centro izquierdo, bajo el helecho. El objeto barro de la ruta (33, 66) cae dentro en los dos sentidos.
 function espacioBarro(){
- return {cx:X(ancho?30:36),cy:Y(ancho?70:63),w:S*(ancho?178:157),h:S*(ancho?62:73)}
+ return proporcionZona('barroTurbera',{cx:X(ancho?30:36),cy:Y(ancho?70:63),w:S*(ancho?178:157),h:S*(ancho?62:73)})
 }
 function dibujarZonaTurbera(g,k,x,y,w,h){
  const img=recursos.imagen(k);
@@ -220,8 +232,8 @@ function orillasTurbera(g,e){
   planta(g,rng()<.4?'arbusto':'chusquea',x,y,S*(13+16*rng()),rng()<.5);
   if(rng()<.52)planta(g,'cojin',x+8*S,y+5*S,S*(8+6*rng()),rng()<.5)
  }
- const w=rect.w*(ancho?.43:.64),h=ancho?Math.max(79*S,rect.h*.47):Math.min(rect.h*.25,92*S);
- if(!dibujarZonaTurbera(g,'lagunaTurbera',X(17),Y(10),w,h))laguna(g,X(17),Y(10),w*.42,h*.42,e?.colores);
+ const l=proporcionZona('lagunaTurbera',{cx:X(17),cy:Y(10),w:rect.w*(ancho?.43:.64),h:ancho?Math.max(79*S,rect.h*.47):Math.min(rect.h*.25,92*S)},rect.w*.7);
+ if(!dibujarZonaTurbera(g,'lagunaTurbera',l.cx,l.cy,l.w,l.h))laguna(g,l.cx,l.cy,l.w*.42,l.h*.42,e?.colores);
  const b=espacioBarro();
  if(!dibujarZonaTurbera(g,'barroTurbera',b.cx,b.cy,b.w,b.h))oval(g,b.cx,b.cy,b.w*.44,b.h*.4,'#936249');
  const a=espacioCharca(X(79),Y(84));
@@ -615,7 +627,9 @@ function colocarCapa(g,c,e,t){
   const img=recursos.imagen(c.src),r=recursos.entrada(c.src),alto=H*(c.altoCielo??1),k=Math.max(W/r.ancho,alto/r.alto),w=r.ancho*k,h=r.alto*k,[fx,fy]=c.foco||[.5,.5];
   g.drawImage(img,(W-w)*fx,(alto-h)*fy,w,h)
  }else if(c.tipo==='banda'){
-  const r=recursos.entrada(c.src),img=recursos.imagen(c.src),[sx,sy,sw,sh]=recursos.celda(r,t,quieto);
+  const r=recursos.entrada(c.src),img=recursos.imagen(c.src),[sx0,sy,sw0,sh]=recursos.celda(r,t,quieto);
+  // Los lados vacíos o que se adelgazan se recortan: las copias se unen a la altura de una hondonada normal, sin claro.
+  const [bi,bd]=r.recorteLados||[0,0],sx=sx0+bi,sw=sw0-bi-bd;
   // En un teléfono apaisado se evita que se repita varias veces la misma cumbre (escalaAncha, en la turbera y el páramo).
   const panoramica=ancho&&c.escalaAncha;
   const h=Math.max(H*(c.alto??.15),S*(c.altoMinS??0))*(panoramica||1),k=h/sh;
