@@ -11,7 +11,8 @@ import vm from 'node:vm';
 const dir=process.env.EXPLORA_DIR||fileURLToPath(new URL('../explora/',import.meta.url));
 const KB=1024,MB=1024*KB;
 // Sección 9 del contrato: 500 KB de arte propio por escena de capítulo y 800 KB para la del parque.
-export const LIMITES={inicial:900*KB,capitulo:500*KB,parque:800*KB,total:4.5*MB,memoriaComun:24*MB,memoriaCapitulo:32*MB,lado:2048,dinamicas:3,fps:16};
+// diferidos: los guiones de los microjuegos, que se piden después de la portada (data-diferido en index.html).
+export const LIMITES={inicial:900*KB,diferidos:64*KB,capitulo:500*KB,parque:800*KB,total:4.5*MB,memoriaComun:24*MB,memoriaCapitulo:32*MB,lado:2048,dinamicas:3,fps:16};
 const TIPOS=new Set(['cielo','banda','textura','dispersos','zona','pantalla']);
 const PROTEGIDAS=['danta','gp_1_visera','gp_2_rubia','gp_3_rizada','gp_4_gorro'];
 
@@ -23,12 +24,13 @@ export function cargar(carpeta=dir){
  const ctx=vm.createContext({document:{getElementById:id=>nodos[id]??=el(),createElement:el,addEventListener(){}},
   window:{addEventListener(){},matchMedia:()=>({matches:false})},localStorage:{getItem:()=>null,setItem(){}},
   performance:{now:()=>0},Image:class{},devicePixelRatio:1,console});
- const guiones=[...readFileSync(join(carpeta,'index.html'),'utf8').matchAll(/<script defer src="([^"?]+)\.js/g)].map(m=>m[1]);
+ const guiones=[...readFileSync(join(carpeta,'index.html'),'utf8').matchAll(/<script (?:defer|type="text\/plain" data-diferido) src="([^"?]+)\.js/g)].map(m=>m[1]);
  for(const n of guiones){
   let codigo=readFileSync(join(carpeta,n+'.js'),'utf8');
-  if(n==='paneles')codigo=codigo.split('for(const b of document.querySelectorAll')[0];
+  if(n.endsWith('paneles'))codigo=codigo.split('for(const b of document.querySelectorAll')[0];
   vm.runInContext(codigo,ctx,{filename:n+'.js'})
  }
+ vm.runInContext('microjuegosListos=true',ctx);
  return {ctx,run:s=>vm.runInContext(s,ctx)}
 }
 // Tamaño de un WebP o PNG leyendo solo su cabecera.
@@ -116,9 +118,14 @@ export function validar({recursosArte,escenas,rutas,provisionales,atlas},carpeta
  for(const r of rutas)if(!escenas[r.escena||r.id])errores.push('capítulo '+r.id+': no tiene escena');
  // Peso y memoria según la sección 9 del contrato.
  const guiones=[...readFileSync(join(carpeta,'index.html'),'utf8').matchAll(/<script defer src="([^"?]+)/g)].map(m=>m[1]);
- let inicial=['index.html','estilo.css','fredoka-500.woff2','fredoka-600.woff2',...comun,...guiones].reduce((a,f)=>a+transferido(join(carpeta,f)),0);
+ // La hoja de estilo es la que pide la página: la copia publicada sin comentarios.
+ const estilo=readFileSync(join(carpeta,'index.html'),'utf8').match(/<link rel="stylesheet" href="([^"?]+)/)[1];
+ let inicial=['index.html',estilo,'fredoka-500.woff2','fredoka-600.woff2',...comun,...guiones].reduce((a,f)=>a+transferido(join(carpeta,f)),0);
  inicial+=(peso.comun||0)+(peso[rutas[0].escena||rutas[0].id]||0);
  if(inicial>LIMITES.inicial)errores.push(`la carga inicial pesa ${(inicial/KB).toFixed(0)} KB y el límite es 900 KB`);
+ // Los microjuegos no frenan la portada, pero siguen medidos: llegan apenas termina y tienen su propio límite.
+ const diferidos=[...readFileSync(join(carpeta,'index.html'),'utf8').matchAll(/<script type="text\/plain" data-diferido src="([^"?]+)/g)].map(m=>m[1]).reduce((a,f)=>a+transferido(join(carpeta,f)),0);
+ if(diferidos>LIMITES.diferidos)errores.push(`los microjuegos que llegan después de la portada pesan ${(diferidos/KB).toFixed(0)} KB y el límite es 64 KB`);
  for(const id of Object.keys(escenas)){
   if(id==='portada')continue;
   const limite=id==='parque'?LIMITES.parque:LIMITES.capitulo;
@@ -128,7 +135,7 @@ export function validar({recursosArte,escenas,rutas,provisionales,atlas},carpeta
  if(memoria.comun>LIMITES.memoriaComun)errores.push(`el arte común ocupa ${(memoria.comun/MB).toFixed(1)} MB en memoria y el límite es 24 MB`);
  const total=recorrer(carpeta,['fotos']).reduce((a,f)=>a+transferido(f),0);
  if(total>LIMITES.total)errores.push(`el juego pesa ${(total/MB).toFixed(2)} MB sin las fotos y el límite es 4,5 MB`);
- return {errores,inicial,total,memoria,peso,porEscena}
+ return {errores,inicial,diferidos,total,memoria,peso,porEscena}
 }
 function datosDe(env){
  return {
@@ -141,6 +148,16 @@ test('El arte registrado cumple el contrato y respeta los límites de peso y mem
  const r=validar(datosDe(cargar()));
  assert.deepEqual(r.errores,[]);
  assert.ok(r.inicial>0&&r.total>r.inicial)
+});
+test('Los ocho microjuegos llegan después de la portada, en el orden de siempre, y siguen medidos aparte',()=>{
+ const html=readFileSync(join(dir,'index.html'),'utf8');
+ const defer=[...html.matchAll(/<script defer src="([^"?]+)/g)].map(m=>m[1]),diferidos=[...html.matchAll(/<script type="text\/plain" data-diferido src="([^"?]+)/g)].map(m=>m[1]);
+ assert.deepEqual(diferidos,['bosque','barro','libreta','vigilantes','conducir','comunidad','concierto','fotografo'].map(n=>'publicado/'+n+'.js'));
+ assert.ok(diferidos.every(f=>!defer.includes(f)));
+ assert.ok(html.lastIndexOf('<script defer')<html.indexOf('data-diferido'),'los microjuegos van después del resto');
+ const r=validar(datosDe(cargar()));
+ assert.equal(r.diferidos,diferidos.reduce((a,f)=>a+transferido(join(dir,f)),0));
+ assert.ok(r.diferidos>0&&r.diferidos<=LIMITES.diferidos)
 });
 test('La patrulla usa una hoja transparente en el terreno y conserva la lámina del álbum',()=>{
  const ruta=join(dir,'equipo-campo.webp'),b=readFileSync(ruta);
@@ -832,7 +849,7 @@ test('El validador detecta tamaños, hojas, anclas, capas y capítulos incorrect
  const webp=(w,h)=>{const b=Buffer.alloc(30);b.write('RIFF',0);b.writeUInt32LE(22,4);b.write('WEBPVP8X',8);b.writeUInt32LE(10,16);b.writeUIntLE(w-1,24,3);b.writeUIntLE(h-1,27,3);return b};
  const tmp=mkdtempSync(join(tmpdir(),'arte-'));
  for(const f of ['index.html','estilo.css','fredoka-500.woff2','fredoka-600.woff2','bosque.webp','equipo.webp','equipo-campo.webp'])writeFileSync(join(tmp,f),readFileSync(join(dir,f)));
- for(const m of readFileSync(join(dir,'index.html'),'utf8').matchAll(/<script defer src="([^"?]+)/g))writeFileSync(join(tmp,m[1]),readFileSync(join(dir,m[1])));
+ mkdirSync(join(tmp,'publicado'),{recursive:true});for(const m of readFileSync(join(dir,'index.html'),'utf8').matchAll(/<(?:script (?:defer|type="text\/plain" data-diferido) src|link rel="stylesheet" href)="([^"?]+)/g))writeFileSync(join(tmp,m[1]),readFileSync(join(dir,m[1])));
  mkdirSync(join(tmp,'arte','comun'),{recursive:true});
  writeFileSync(join(tmp,'arte','comun','bien.webp'),webp(300,540));
  writeFileSync(join(tmp,'arte','comun','hoja.webp'),webp(256,255));
@@ -862,7 +879,7 @@ test('El presupuesto sigue la sección 9: 800 KB para el parque, 500 KB por cap�
  const webp=(w,h,kb)=>{const b=Buffer.alloc(kb*1024);b.write('RIFF',0);b.writeUInt32LE(kb*1024-8,4);b.write('WEBPVP8X',8);b.writeUInt32LE(10,16);b.writeUIntLE(w-1,24,3);b.writeUIntLE(h-1,27,3);return b};
  const tmp=mkdtempSync(join(tmpdir(),'arte-'));
  for(const f of ['index.html','estilo.css','fredoka-500.woff2','fredoka-600.woff2','bosque.webp','equipo.webp','equipo-campo.webp'])writeFileSync(join(tmp,f),readFileSync(join(dir,f)));
- for(const m of readFileSync(join(dir,'index.html'),'utf8').matchAll(/<script defer src="([^"?]+)/g))writeFileSync(join(tmp,m[1]),readFileSync(join(dir,m[1])));
+ mkdirSync(join(tmp,'publicado'),{recursive:true});for(const m of readFileSync(join(dir,'index.html'),'utf8').matchAll(/<(?:script (?:defer|type="text\/plain" data-diferido) src|link rel="stylesheet" href)="([^"?]+)/g))writeFileSync(join(tmp,m[1]),readFileSync(join(dir,m[1])));
  mkdirSync(join(tmp,'arte','parque'),{recursive:true});mkdirSync(join(tmp,'arte','cap4-turbera'),{recursive:true});
  for(const [n,kb] of [['a',300],['b',300],['c',150],['d',260],['e',260]])writeFileSync(join(tmp,'arte','parque',n+'.webp'),webp(64,64,kb));
  writeFileSync(join(tmp,'arte','cap4-turbera','t.webp'),webp(64,64,260));

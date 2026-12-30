@@ -101,9 +101,11 @@ function pausar(){
 function actividadesLibres(){
  if(!libre)return [];
  const lugar=enCerro()?ambienteActual()?.id:idEscena(),lista=[];
- const de={concierto:['El concierto del amanecer',concierto,'bino'],fotografo:['El fotógrafo de la naturaleza',fotografo,'bino'],
-  bosque:['El bosque escondido',bosque,'bino'],barro:['Detectives del barro',barro,'bino'],vigilantes:['Vigilantes del páramo',vigilantes,'bino'],
-  conducir:['¡Ahora conducís vos!',conducir,'book'],comunidad:['Una comunidad amiga',comunidad,'book']};
+ // Cada actividad se nombra por su guion: si todavía no llegó (ver cargarMicrojuegos), abrirla espera su llegada.
+ const mod=n=>microjuegosListos?{concierto,fotografo,bosque,barro,vigilantes,conducir,comunidad}[n]:{abrir:m=>alListos(()=>mod(n).abrir(m))};
+ const de={concierto:['El concierto del amanecer',mod('concierto'),'bino'],fotografo:['El fotógrafo de la naturaleza',mod('fotografo'),'bino'],
+  bosque:['El bosque escondido',mod('bosque'),'bino'],barro:['Detectives del barro',mod('barro'),'bino'],vigilantes:['Vigilantes del páramo',mod('vigilantes'),'bino'],
+  conducir:['¡Ahora conducís vos!',mod('conducir'),'book'],comunidad:['Una comunidad amiga',mod('comunidad'),'book']};
  const ids={parque:['concierto','fotografo'],robledal:['bosque','concierto','fotografo'],senderos:['concierto','fotografo'],puesto:['concierto','fotografo'],
   turbera:['barro'],paramo:['vigilantes'],carretera:['conducir'],poblado:['comunidad']}[enCerro()?lugar:lugar==='parque'?'parque':lugar]||[];
  // Fuera del Cerro solo se conservan las tres de siempre: el páramo, la carretera y el poblado.
@@ -333,6 +335,8 @@ function foto(name,alt,p=$('contenido')){
  im.src='fotos/'+name;return im
 }
 function fuentes(volver){
+ // Los créditos de los cantos vienen del concierto, que llega después de la portada.
+ if(!microjuegosListos)return alListos(()=>fuentes(volver));
  abrir('Sobre este bosque',volver);
  parrafo('Una aventura de Huellas de Danta ambientada en el Cerro de la Muerte, Costa Rica. Los paisajes y los tiempos son recreaciones educativas. En la Interamericana del Cerro no hay pasos de fauna. Las fotos de cultivo sirven para observar la forma de la planta.');
  parrafo('El bambú se ilustra con una chusquea del páramo. La historia de la semilla explica un proceso posible. No identifica la planta que comió esa danta.','pista');
@@ -356,6 +360,8 @@ function fuentes(volver){
 
 // Una sola sección abierta para cargar solo las ilustraciones que se consultan.
 function mostrarAlbum(volver=cerrar,seccion='laminas',foco=false,retorno=null,pendientes=false){
+ // Las insignias y las postales se dibujan con su actividad, que llega después de la portada.
+ if(['premios','postales'].includes(seccion)&&!microjuegosListos)return alListos(()=>mostrarAlbum(volver,seccion,foco,retorno,pendientes));
  // La ficha ampliada también retiene el fondo del parque. Soltarlo al cambiar de sección.
  if(seccion!=='postales')soltarVista(null);
  abrir('Álbum del Cerro',volver,'album');

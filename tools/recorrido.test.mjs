@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import vm from 'node:vm';
 const leer=n=>readFileSync(new URL('../explora/'+n,import.meta.url),'utf8');
 const html=leer('index.html');
-const scripts=[...html.matchAll(/<script defer src="([^"?]+\.js)/g)].map(m=>m[1]);
+const scripts=[...html.matchAll(/<script (?:defer|type="text\/plain" data-diferido) src="([^"?]+\.js)/g)].map(m=>m[1]);
 const entrada=html.split('<section id="inicio"')[1].split('</section>')[0];
 const controles=[...entrada.matchAll(/<button [^>]*?id="([^"]+)"/g)].map(m=>m[1]);
 test('La portada tiene un solo control de cada tipo',()=>{
@@ -52,6 +52,7 @@ function juego(ancho=390,alto=844,almacen={},hash=''){
   requestAnimationFrame:fn=>eventos.push(fn),cancelAnimationFrame:nada,console});
  const run=c=>vm.runInContext(c,contexto);
  for(const n of scripts)vm.runInContext(leer(n),contexto,{filename:n});
+ vm.runInContext('microjuegosListos=true',contexto);
  run(`
   listoYa=()=>{listo=true;menuInicio()};
   pintar=escenario=prepararSonido=croquisCerro=efecto=()=>{};
@@ -370,10 +371,30 @@ test('Publicación · las tres entradas sirven el mismo juego y resuelven todos 
 test('Publicación · la versión de cada guion y estilo corresponde al archivo publicado',async()=>{
  const {createHash}=await import('node:crypto');
  const urls=[...html.matchAll(/\b(?:src|href)="([^"]+\.(?:js|css))(?:\?([^"]*))?"/g)];
- assert.ok(urls.some(m=>m[1]==='estilo.css')&&urls.some(m=>m[1]==='juego.js'));
+ assert.ok(urls.some(m=>m[1]==='publicado/estilo.css')&&urls.some(m=>m[1]==='publicado/juego.js'));
  for(const [,archivo,query] of urls){
   const bytes=readFileSync(new URL('../explora/'+archivo,import.meta.url));
   const version=createHash('sha256').update(bytes).digest('hex').slice(0,12);
   assert.equal(query,'v='+version,archivo+' cambió. Ejecutá npm run build.');
  }
+});
+
+test('Publicación sin comentarios · cada copia publicada es su fuente sin las líneas de comentario y la página solo pide copias',async()=>{
+ const {sinComentarios,estiloPublicado,archivosPublicados}=await import('./publicar-explora.mjs');
+ // Todo guion y la hoja de estilo salen de explora/publicado/.
+ const pedidos=[...html.matchAll(/\b(?:src|href)="([^"?]+\.(?:js|css))/g)].map(m=>m[1]);
+ assert.ok(pedidos.length>20&&pedidos.every(p=>p.startsWith('publicado/')),'la página pide un archivo fuera de publicado/');
+ const lista=archivosPublicados(html);
+ assert.deepEqual(lista,pedidos.map(p=>p.slice('publicado/'.length)));
+ for(const archivo of lista){
+  const fuente=leer(archivo),copia=leer('publicado/'+archivo);
+  assert.equal(copia,archivo.endsWith('.css')?estiloPublicado(fuente):sinComentarios(fuente),archivo+' está desactualizado. Ejecutá npm run build.');
+  // Cada línea de la copia sigue en la fuente, en el mismo orden: solo se quitaron líneas.
+  const lineas=fuente.split('\n');let i=0;
+  for(const l of copia.split('\n')){const j=lineas.indexOf(archivo.endsWith('.css')?l.replace(/url\(\.\.\//g,'url('):l,i);assert.ok(j>=i,archivo+': línea nueva');i=j+1}
+ }
+ // Lo que se quita y lo que se deja.
+ const muestra=["// nota","const a='//no';  // al final","/* bloque","   de dos líneas */","let b=`/* plantilla */`;","/* una */","x=1/2;"].join('\n');
+ assert.equal(sinComentarios(muestra),["const a='//no';  // al final","let b=`/* plantilla */`;","x=1/2;"].join('\n'));
+ assert.equal(estiloPublicado('a{background:url(x.webp)}\n/* c */\nb{src:url(data:x)}'),'a{background:url(../x.webp)}\nb{src:url(data:x)}')
 });
