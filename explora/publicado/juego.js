@@ -238,6 +238,7 @@ function iniciar(n=0,modoLibre=false,continuar=false){
  pintar()
 }
 function cierre(){
+ if(fase().microjuego&&!microjuegosListos){alListos(cierre);return}
  if(fase().microjuego==='fotografo'){if(estado.micro?.fase!=='hecho')fotografo.abrir();else completar();return}
  if(fase().microjuego==='concierto'){if(estado.micro?.fase!=='hecho')concierto.abrir();else completar();return}
  if(fase().microjuego==='bosque'&&estado.micro?.fase!=='hecho'){bosque.abrir();return}
@@ -249,7 +250,10 @@ function cierre(){
 }
 const esBarro=o=>!!o&&o.k==='barro'&&(rutas[estado.ruta].id==='turbera'||libre&&enCerro());
 const esVeterano=o=>libre&&!!o&&o.k==='robleVeterano'&&rutas[estado.ruta].id==='parque';
-const libretaDe=o=>libre&&!!o?({carretera:{espera:conducir},poblado:{roble:comunidad},parque:{refugioVia:conducir,robleSalida:comunidad}}[rutas[estado.ruta].id]?.[o.id]||null):null;
+const libretaDe=o=>{
+ const n=libre&&!!o?{carretera:{espera:'conducir'},poblado:{roble:'comunidad'},parque:{refugioVia:'conducir',robleSalida:'comunidad'}}[rutas[estado.ruta].id]?.[o.id]:null;
+ return n?{abrir:m=>alListos(()=>({conducir,comunidad})[n].abrir(m))}:null
+};
 function casa(){
  guardar();cerrar();juega=false;libre=false;restablecer();
  $('inicio').hidden=false;$('hud').hidden=true;menuInicio();escenario();pintar()
@@ -287,7 +291,7 @@ function observar(){
 }
 function inspeccion(o){
  enfocar=false;$('observar').classList.remove('activo');aviso();
- if(esVeterano(o)){dejarControl();bosque.abrir('libre');return}
+ if(esVeterano(o)){dejarControl();alListos(()=>bosque.abrir('libre'));return}
  if(libretaDe(o)){dejarControl();libretaDe(o).abrir('libre');return}
  if(esBarro(o)){barroTocado();return}
  if(!o){aviso('Probá con las hojas, las flores o un animal.');return}
@@ -310,7 +314,7 @@ function ir(px,py,tocar,objetivo=null){
  if(!juega||panel.open||espera>0)return;
  const o=tocar?(objetivo??encontrar(px,py)):null;
  if(!o&&idEscena()==='paramo'&&py<rect.y){dejarControl();if(tocar)bahiaTocada(px,py);return}
- if(!o&&tocar&&libre&&enCerro()&&bahiaCerro(px,py)){dejarControl();vigilantes.abrir('libre');return}
+ if(!o&&tocar&&libre&&enCerro()&&bahiaCerro(px,py)){dejarControl();alListos(()=>vigilantes.abrir('libre'));return}
  if(viaje){viaje=null;botonDetener()}
  if(o&&sinAcercarse(o)){dejarControl();enfocar=false;$('observar').classList.remove('activo');aviso(sinAcercarse(o),3.8);return}
  if(enfocar){inspeccion(o);return}
@@ -343,7 +347,7 @@ function llegada(o){
  if(!libre&&estado.paso===2)centrarPalanca();
  if(esVeterano(o)){
   if(p[0]===id)acertar(o);
-  bosque.abrir('libre');return
+  alListos(()=>bosque.abrir('libre'));return
  }
  if(libretaDe(o)){
   const act=libretaDe(o);
@@ -364,11 +368,11 @@ function llegada(o){
 function bahiaTocada(px,py){
  const {bahias,u}=viaParamo(),b=bahias.find(b=>Math.abs(px-b.x)<b.medio+10*u&&py>b.orilla-24*u&&py<b.fondo+12*u);
  if(!b){aviso('La danta se queda en el páramo, lejos de la carretera.',3.6);return}
- if(libre){vigilantes.abrir('libre');return}
+ if(libre){alListos(()=>vigilantes.abrir('libre'));return}
  aviso(estado.paso<3?'Desde la bahía la familia mira con binoculares. Visera te espera después de los tres hallazgos.':'Desde la bahía la familia mira con binoculares.',4.6)
 }
 function barroTocado(){
- if(libre){dejarControl();barro.abrir('libre');return}
+ if(libre){dejarControl();alListos(()=>barro.abrir('libre'));return}
  aviso('Este barro guarda huellas. Lo vas a mirar con la guardaparque después de los tres hallazgos.',4.6)
 }
 function acertar(o){
@@ -557,7 +561,7 @@ window.addEventListener('keydown',e=>{
 window.addEventListener('keyup',e=>teclas.delete(e.key.length===1?e.key.toLowerCase():e.key));
 function soltarPantalla(){centrarPalanca();soltarEntrada();if(!viaje)destino=null}
 function interrumpir(oculta=false){
- soltarPantalla();concierto.detener();
+ soltarPantalla();if(microjuegosListos)concierto.detener();
  if(datos.voz)window.speechSynthesis?.cancel();
  if(juega&&listo&&!panel.open&&(oculta||viaje))pausar();
  else if(juega||oculta)guardar()
@@ -565,10 +569,12 @@ function interrumpir(oculta=false){
 window.addEventListener('blur',()=>interrumpir());
 window.addEventListener('pagehide',()=>interrumpir(true));
 document.addEventListener('visibilitychange',()=>{if(document.hidden)interrumpir(true)});
+window.addEventListener('online',cargarMicrojuegos);
 window.addEventListener('online',recursos.reintentar);
 window.addEventListener('resize',()=>{
  soltarPantalla();
- reajustar();bosque.reajustar();barro.reajustar();vigilantes.reajustar();conducir.reajustar();comunidad.reajustar();concierto.reajustar();fotografo.reajustar()
+ reajustar();
+ if(microjuegosListos){bosque.reajustar();barro.reajustar();vigilantes.reajustar();conducir.reajustar();comunidad.reajustar();concierto.reajustar();fotografo.reajustar()}
 });
 let anterior=0,autoT=0;
 function cuadro(ms){
@@ -584,6 +590,28 @@ function cuadro(ms){
 }
 function listoYa(){
  const sp=charSprite('danta');dantaSprite={canvas:sp.canvas,width:104,height:80};
- listo=true;resetDantaExpressions();menuInicio();reajustar();$('jugar').disabled=false;requestAnimationFrame(cuadro);precalentarDanta()
+ listo=true;resetDantaExpressions();menuInicio();reajustar();$('jugar').disabled=false;requestAnimationFrame(cuadro);precalentarDanta();
+ cargarMicrojuegos()
+}
+let microjuegosListos=false,microCargando=false,microHechos=0;
+const esperanMicro=[];
+function cargarMicrojuegos(){
+ if(microjuegosListos||microCargando)return;
+ const lista=[...document.querySelectorAll?.('script[data-diferido]')||[]].map(s=>s.getAttribute('src'));
+ const siguiente=()=>{
+  if(microHechos>=lista.length){microCargando=false;microjuegosListos=true;for(const fn of esperanMicro.splice(0))fn();return}
+  const e=document.createElement('script');e.src=lista[microHechos];
+  e.onload=()=>{microHechos++;siguiente()};
+  e.onerror=()=>{e.remove();microCargando=false;if(esperanMicro.length&&juega)aviso('Sin conexión. La actividad se abre al volver la red.',4)};
+  document.head.appendChild(e)
+ };
+ microCargando=true;siguiente()
+}
+function alListos(fn){
+ if(microjuegosListos)return fn();
+ if(juega)aviso('Un momento: preparando la actividad.',2.5);
+ else if(listo){abrir('Un momento',cerrar,'esperaMicro');parrafo('Preparando…','meta centro');const pedida=fn;fn=()=>{if(panel.open&&vista==='esperaMicro')pedida()}}
+ if(!esperanMicro.includes(fn))esperanMicro.push(fn);
+ cargarMicrojuegos()
 }
 

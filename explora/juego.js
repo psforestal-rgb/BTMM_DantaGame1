@@ -284,6 +284,8 @@ function iniciar(n=0,modoLibre=false,continuar=false){
 // Después de los tres hallazgos: el microjuego del capítulo si lo tiene y falta, y luego la decisión final.
 function cierre(){
  // En Los senderos, El fotógrafo de la naturaleza también reemplaza la pregunta final.
+ // Los microjuegos llegan después de la portada: si todavía no están, el cierre espera su llegada.
+ if(fase().microjuego&&!microjuegosListos){alListos(cierre);return}
  if(fase().microjuego==='fotografo'){if(estado.micro?.fase!=='hecho')fotografo.abrir();else completar();return}
  // En El despertar, El concierto del amanecer reemplaza la pregunta final: al terminarlo se cierra el capítulo.
  if(fase().microjuego==='concierto'){if(estado.micro?.fase!=='hecho')concierto.abrir();else completar();return}
@@ -303,7 +305,10 @@ const esVeterano=o=>libre&&!!o&&o.k==='robleVeterano'&&rutas[estado.ruta].id==='
 // En Vida libre la libreta de un lugar se abre desde su árbol: el roble del refugio de La carretera, al sur del asfalto,
 // abre ¡Ahora conducís vos!, y el roble de la salida de El poblado, Una comunidad amiga de las dantas.
 // En el Cerro el refugio de La carretera es refugioVia y el roble de la salida del poblado, robleSalida.
-const libretaDe=o=>libre&&!!o?({carretera:{espera:conducir},poblado:{roble:comunidad},parque:{refugioVia:conducir,robleSalida:comunidad}}[rutas[estado.ruta].id]?.[o.id]||null):null;
+const libretaDe=o=>{
+ const n=libre&&!!o?{carretera:{espera:'conducir'},poblado:{roble:'comunidad'},parque:{refugioVia:'conducir',robleSalida:'comunidad'}}[rutas[estado.ruta].id]?.[o.id]:null;
+ return n?{abrir:m=>alListos(()=>({conducir,comunidad})[n].abrir(m))}:null
+};
 function casa(){
  guardar();cerrar();juega=false;libre=false;restablecer();
  $('inicio').hidden=false;$('hud').hidden=true;menuInicio();escenario();pintar()
@@ -343,7 +348,7 @@ function observar(){
 }
 function inspeccion(o){
  enfocar=false;$('observar').classList.remove('activo');aviso();
- if(esVeterano(o)){dejarControl();bosque.abrir('libre');return}
+ if(esVeterano(o)){dejarControl();alListos(()=>bosque.abrir('libre'));return}
  if(libretaDe(o)){dejarControl();libretaDe(o).abrir('libre');return}
  if(esBarro(o)){barroTocado();return}
  if(!o){aviso('Probá con las hojas, las flores o un animal.');return}
@@ -368,7 +373,7 @@ function ir(px,py,tocar,objetivo=null){
  if(!juega||panel.open||espera>0)return;
  const o=tocar?(objetivo??encontrar(px,py)):null;
  if(!o&&idEscena()==='paramo'&&py<rect.y){dejarControl();if(tocar)bahiaTocada(px,py);return}
- if(!o&&tocar&&libre&&enCerro()&&bahiaCerro(px,py)){dejarControl();vigilantes.abrir('libre');return}
+ if(!o&&tocar&&libre&&enCerro()&&bahiaCerro(px,py)){dejarControl();alListos(()=>vigilantes.abrir('libre'));return}
  if(viaje){viaje=null;botonDetener()}
  if(o&&sinAcercarse(o)){dejarControl();enfocar=false;$('observar').classList.remove('activo');aviso(sinAcercarse(o),3.8);return}
  if(enfocar){inspeccion(o);return}
@@ -402,7 +407,7 @@ function llegada(o){
  if(!libre&&estado.paso===2)centrarPalanca();
  if(esVeterano(o)){
   if(p[0]===id)acertar(o);
-  bosque.abrir('libre');return
+  alListos(()=>bosque.abrir('libre'));return
  }
  if(libretaDe(o)){
   const act=libretaDe(o);
@@ -425,11 +430,11 @@ function llegada(o){
 function bahiaTocada(px,py){
  const {bahias,u}=viaParamo(),b=bahias.find(b=>Math.abs(px-b.x)<b.medio+10*u&&py>b.orilla-24*u&&py<b.fondo+12*u);
  if(!b){aviso('La danta se queda en el páramo, lejos de la carretera.',3.6);return}
- if(libre){vigilantes.abrir('libre');return}
+ if(libre){alListos(()=>vigilantes.abrir('libre'));return}
  aviso(estado.paso<3?'Desde la bahía la familia mira con binoculares. Visera te espera después de los tres hallazgos.':'Desde la bahía la familia mira con binoculares.',4.6)
 }
 function barroTocado(){
- if(libre){dejarControl();barro.abrir('libre');return}
+ if(libre){dejarControl();alListos(()=>barro.abrir('libre'));return}
  aviso('Este barro guarda huellas. Lo vas a mirar con la guardaparque después de los tres hallazgos.',4.6)
 }
 function acertar(o){
@@ -636,7 +641,7 @@ window.addEventListener('keyup',e=>teclas.delete(e.key.length===1?e.key.toLowerC
 // La entrada manual pertenece a la pantalla anterior. La ruta está en coordenadas del mundo.
 function soltarPantalla(){centrarPalanca();soltarEntrada();if(!viaje)destino=null}
 function interrumpir(oculta=false){
- soltarPantalla();concierto.detener();
+ soltarPantalla();if(microjuegosListos)concierto.detener();
  if(datos.voz)window.speechSynthesis?.cancel();
  // El foco y la visibilidad pueden cambiar en cualquier orden. Se conserva el panel que ya esté abierto.
  if(juega&&listo&&!panel.open&&(oculta||viaje))pausar();
@@ -645,10 +650,12 @@ function interrumpir(oculta=false){
 window.addEventListener('blur',()=>interrumpir());
 window.addEventListener('pagehide',()=>interrumpir(true));
 document.addEventListener('visibilitychange',()=>{if(document.hidden)interrumpir(true)});
+window.addEventListener('online',cargarMicrojuegos);
 window.addEventListener('online',recursos.reintentar);
 window.addEventListener('resize',()=>{
  soltarPantalla();
- reajustar();bosque.reajustar();barro.reajustar();vigilantes.reajustar();conducir.reajustar();comunidad.reajustar();concierto.reajustar();fotografo.reajustar()
+ reajustar();
+ if(microjuegosListos){bosque.reajustar();barro.reajustar();vigilantes.reajustar();conducir.reajustar();comunidad.reajustar();concierto.reajustar();fotografo.reajustar()}
 });
 let anterior=0,autoT=0;
 function cuadro(ms){
@@ -665,6 +672,33 @@ function cuadro(ms){
 }
 function listoYa(){
  const sp=charSprite('danta');dantaSprite={canvas:sp.canvas,width:104,height:80};
- listo=true;resetDantaExpressions();menuInicio();reajustar();$('jugar').disabled=false;requestAnimationFrame(cuadro);precalentarDanta()
+ listo=true;resetDantaExpressions();menuInicio();reajustar();$('jugar').disabled=false;requestAnimationFrame(cuadro);precalentarDanta();
+ cargarMicrojuegos()
+}
+/* Los ocho guiones de los microjuegos (libreta.js y las siete actividades) no frenan la portada: index.html los nombra
+   con data-diferido y se piden aquí, uno tras otro en ese orden, apenas la portada está lista. Si alguien abre una
+   actividad antes de que lleguen, la acción espera y se avisa. Si falla la red, se sigue desde el que faltó al volver
+   la conexión, sin repetir los que ya se ejecutaron. */
+let microjuegosListos=false,microCargando=false,microHechos=0;
+const esperanMicro=[];
+function cargarMicrojuegos(){
+ if(microjuegosListos||microCargando)return;
+ const lista=[...document.querySelectorAll?.('script[data-diferido]')||[]].map(s=>s.getAttribute('src'));
+ const siguiente=()=>{
+  if(microHechos>=lista.length){microCargando=false;microjuegosListos=true;for(const fn of esperanMicro.splice(0))fn();return}
+  const e=document.createElement('script');e.src=lista[microHechos];
+  e.onload=()=>{microHechos++;siguiente()};
+  e.onerror=()=>{e.remove();microCargando=false;if(esperanMicro.length&&juega)aviso('Sin conexión. La actividad se abre al volver la red.',4)};
+  document.head.appendChild(e)
+ };
+ microCargando=true;siguiente()
+}
+function alListos(fn){
+ if(microjuegosListos)return fn();
+ if(juega)aviso('Un momento: preparando la actividad.',2.5);
+ // Desde un menú se muestra la espera; si la persona la cierra, no se abre nada después.
+ else if(listo){abrir('Un momento',cerrar,'esperaMicro');parrafo('Preparando…','meta centro');const pedida=fn;fn=()=>{if(panel.open&&vista==='esperaMicro')pedida()}}
+ if(!esperanMicro.includes(fn))esperanMicro.push(fn);
+ cargarMicrojuegos()
 }
 

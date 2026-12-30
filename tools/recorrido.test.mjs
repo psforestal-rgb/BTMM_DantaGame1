@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import vm from 'node:vm';
 const leer=n=>readFileSync(new URL('../explora/'+n,import.meta.url),'utf8');
 const html=leer('index.html');
-const scripts=[...html.matchAll(/<script defer src="([^"?]+\.js)/g)].map(m=>m[1]);
+const scripts=[...html.matchAll(/<script (?:defer|type="text\/plain" data-diferido) src="([^"?]+\.js)/g)].map(m=>m[1]);
 const entrada=html.split('<section id="inicio"')[1].split('</section>')[0];
 const controles=[...entrada.matchAll(/<button [^>]*?id="([^"]+)"/g)].map(m=>m[1]);
 test('La portada tiene un solo control de cada tipo',()=>{
@@ -52,6 +52,7 @@ function juego(ancho=390,alto=844,almacen={},hash=''){
   requestAnimationFrame:fn=>eventos.push(fn),cancelAnimationFrame:nada,console});
  const run=c=>vm.runInContext(c,contexto);
  for(const n of scripts)vm.runInContext(leer(n),contexto,{filename:n});
+ vm.runInContext('microjuegosListos=true',contexto);
  run(`
   listoYa=()=>{listo=true;menuInicio()};
   pintar=escenario=prepararSonido=croquisCerro=efecto=()=>{};

@@ -7,7 +7,7 @@ import {join} from 'node:path';
 import vm from 'node:vm';
 import {portada} from './publicar-explora.mjs';
 const dir=process.env.EXPLORA_DIR||fileURLToPath(new URL('../explora/',import.meta.url));
-const guiones=[...readFileSync(join(dir,'index.html'),'utf8').matchAll(/<script defer src="([^"?]+)\.js/g)].map(m=>m[1]);
+const guiones=[...readFileSync(join(dir,'index.html'),'utf8').matchAll(/<script (?:defer|type="text\/plain" data-diferido) src="([^"?]+)\.js/g)].map(m=>m[1]);
 // registro: entradas que se agregan a recursosArte antes de construir las escenas (arte simulado, solo en pruebas).
 function mundo(W,H,datos={},{registro}={}){
  const listeners={},nodemap={};
@@ -38,6 +38,8 @@ function mundo(W,H,datos={},{registro}={}){
   if(n.endsWith('paneles'))codigo=codigo.split('for(const b of document.querySelectorAll')[0]+codigo.match(/const primeraPendiente=.*\n/)[0];
   vm.runInContext(codigo,ctx,{filename:n+'.js'})
  }
+ // En la página los microjuegos llegan después de la portada; aquí se cargaron en el mismo orden.
+ vm.runInContext('microjuegosListos=true',ctx);
  run(`
   function silenciar(){}
   let preguntas=0,detalles=0;const abrirReal=abrir;
@@ -4195,4 +4197,24 @@ test('Empezar de nuevo borra solo lo elegido, conserva los ajustes y no deja que
   borrarProgreso('libre');assert.ok(!juega);assert.equal(datos.paseo,null);guardar();assert.equal(datos.paseo,null);
   assert.equal(JSON.parse(localStorage.getItem(KEY)).paseo,null)
  `)
+});
+test('Los microjuegos se piden después de la portada: en orden, una vez, con espera y reintento sin conexión',()=>{
+ mundo(390,844).run(`
+  const puestos=[];document.head={appendChild:e=>puestos.push(e)};
+  document.querySelectorAll=s=>s==='script[data-diferido]'?['a.js','b.js','c.js'].map(src=>({getAttribute:()=>src})):[];
+  microjuegosListos=false;microCargando=false;microHechos=0;
+  let abiertos=0;const abrirla=()=>abiertos++;
+  // Pedir la actividad antes de tiempo la deja esperando, una sola vez, y empieza la carga.
+  alListos(abrirla);alListos(abrirla);
+  assert.equal(abiertos,0);assert.equal(puestos.length,1);assert.equal(puestos[0].src,'a.js');
+  puestos[0].onload();assert.equal(puestos[1].src,'b.js');
+  // Sin conexión falla b: al volver la red se sigue desde b, sin volver a pedir a.
+  puestos[1].remove=()=>{};puestos[1].onerror();assert.equal(microCargando,false);assert.equal(abiertos,0);
+  cargarMicrojuegos();assert.equal(puestos[2].src,'b.js');
+  puestos[2].onload();assert.equal(puestos[3].src,'c.js');puestos[3].onload();
+  assert.ok(microjuegosListos);assert.equal(abiertos,1,'la actividad pedida se abre una sola vez');
+  alListos(abrirla);assert.equal(abiertos,2);cargarMicrojuegos();assert.equal(puestos.length,4,'no se piden otra vez')
+ `);
+ // Al volver la red se sigue la carga (el mundo simulado guarda un solo oyente por evento).
+ assert.match(readFileSync(join(dir,'juego.js'),'utf8'),/addEventListener\('online',cargarMicrojuegos\)/)
 });
