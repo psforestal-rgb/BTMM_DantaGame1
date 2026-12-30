@@ -40,15 +40,17 @@ function muestra(k){
 }
 // Mundo y cámara. Un capítulo con mundo.ancho mayor que 1 es más ancho que la pantalla y la cámara sigue a la danta.
 // Las abscisas van de 0 a 100 sobre todo el mundo, salvo en el de Vida libre, que va de 0 a 260 (mundo.escala, ver
-// corredor.js): en el parque y en Vida libre una unidad mide lo mismo, la vigésima parte del ancho de la zona de juego.
+// corredor.js). En el parque y en Vida libre una unidad mide 30 S de ancho y 14 S de alto en cualquier pantalla.
 const cam={x:0,y:0};
 const mundoActual=()=>juega?terreno().mundo:null;
 function anchoMundo(){return mundoActual()?.ancho||1}
 function altoMundo(){return mundoActual()?.alto||1}
 function escalaX(){return mundoActual()?.escala||100}
 const mundoGrande=()=>anchoMundo()>1||altoMundo()>1;
-function mundoW(){return rect.w*anchoMundo()}
-function mundoH(){return rect.h*altoMundo()}
+// El parque y Vida libre tienen medida fija en S (mundo.sx y mundo.sy por unidad), igual en vertical, en horizontal y en tableta:
+// los caminos, el claro y las distancias guardan su proporción con las personas al girar el teléfono.
+function mundoW(){const m=mundoActual();return m?.sx?m.sx*S*escalaX():rect.w*anchoMundo()}
+function mundoH(){const m=mundoActual();return m?.sy?m.sy*S*100:rect.h*altoMundo()}
 // Píxeles por unidad del terreno en cada eje.
 function uX(){return mundoW()/escalaX()}
 function uY(){return mundoH()/100}
@@ -483,7 +485,7 @@ const capasProvisionales={
  camino(g,e,c){camino(g,e.home,c.fase??e.i)},
  pradera(g,e){
   // En Vida libre la pradera cubre solo el parque, con el mismo ancho y el mismo azar que en el capítulo 2.
-  const Wp=enCerro()?W-(anchoMundo()-5)*rect.w:W;
+  const Wp=enCerro()?W-mundoW()+uX()*100:W;
   const pc=Math.min(430,Math.floor(Wp*H/(S*S*900))),rng=e.rng,inicio=e.inicio;
   for(let j=0;j<pc;j++){
    // Se consume el mismo azar aunque la mata quede fuera de la tesela que se compone.
@@ -906,9 +908,15 @@ function seguirEje(eje,pos,centro,lado,max,dt,deslizar){
  }
 }
 // deslizar calcula el encuadre de la cámara que se desliza aunque esté activo Reducir el movimiento (con un dt largo, de un salto).
+// En una parada del paseo con mira [u, v, alto en S], la danta baja en la pantalla lo justo para que esa pieza quepa
+// entera desde el 16 % del alto, mientras llega y mientras espera. Cerca de la Casa de Guardaparques pasa lo mismo con
+// su techo, que queda bajo la cabecera con la tarea.
 function centrarCamara(dt,deslizar){
+ const e=viaje?.guiado&&viaje.etapas[viaje.parada>0?viaje.i-1:viaje.i],c=terreno().claro;let cy=rect.y+rect.h*.55;
+ let m=e?.mira;if(!m&&c?.techo&&mundoGrande()&&Math.abs(estado.x-c.cesped[0])<c.cesped[2]&&estado.y<c.techo+21)m=[c.cesped[0],c.techo,0];
+ if(m){const [u,v,a]=m;cy=Math.min(e?.mira?H-40*S:rect.y+rect.h,Math.max(cy,H*(e?.mira?.16:.19)+mundoH()*(estado.y-v-transversalCerro(u))/100+a*S))}
  seguirEje('x',rect.x+uX()*estado.x,W/2,W,camMax(),dt,deslizar);
- seguirEje('y',rect.y+mundoH()*estado.y/100,rect.y+rect.h*.55,rect.h,camMaxY(),dt,deslizar)
+ seguirEje('y',rect.y+mundoH()*estado.y/100,cy,rect.h,camMaxY(),dt,deslizar)
 }
 recursos.alCambiar(()=>{if(listo){escenario();pintar()}});
 function floraPortada(g){

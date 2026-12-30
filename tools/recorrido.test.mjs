@@ -303,7 +303,7 @@ test('Continuidad · una recarga recupera el viaje en pausa, con la parada corre
   assert.equal(otro.run('vista'),'pausa');assert.equal(destinoActivo(otro),id);assert.equal(posicionActual(otro),p);
   assert.equal(otro.run('viaje.etapas.length'),prev?12:11);
   assert.equal(otro.run('viaje.etapas.at(-2).x'),horizontal?23.8:21.3);
-  assert.equal(otro.run('viaje.etapas[viaje.i].x'),[1,5].includes(indice)?(indice===1?159:167.4):indice===9?(horizontal?23.8:21.3):79);
+  assert.equal(otro.run('viaje.etapas[viaje.i].x'),[1,5].includes(indice)?(indice===1?159.7:166.7):indice===9?(horizontal?23.8:21.3):79);
   assert(otro.run('pistasVistas.has("turbera")'));
   otro.run('avanzar(1)');assert.equal(posicionActual(otro),p);
   botonPaseo(otro,'Seguir el paseo');otro.run('avanzar(.25)');assert.equal(otro.run('viaje.parada'),1)

@@ -218,7 +218,7 @@ const altoParqueo=()=>(terreno().claro.altoParqueo??84)*S;
 // Vehículo del camino a Providencia: a escala de los estacionados y, de frente, nunca más ancho que el 85 % del lastre.
 function altoVehiculoCamino(v){
  const [p0,p1]=terreno().providencia;
- return Math.min(56*S,(X(p1)-X(p0))*.85*224/256)*(.85+v.y*.002)
+ return Math.min(62*S,(X(p1)-X(p0))*.85*224/256)*(.85+v.y*.002)
 }
 function claroPuesto(g){
  // Pasto cortado alrededor del puesto, paseo del claro y estacionamiento de lastre junto al camino a Providencia.
@@ -244,6 +244,12 @@ function claroPuesto(g){
    g.fillRect(inicio,y-15*S,fin-inicio,30*S);g.restore()
   }
   arte(g,'estacionamientoParque',x,y,alto);
+  // Carros de frente y de espalda, como entran a las plazas, con las vistas del camino a Providencia si ya llegaron.
+  if(recursos.imagen('vehiculoFrente1')&&recursos.imagen('vehiculoEspalda2')&&recursos.imagen('vehiculoFrente3')){
+   const hf=alto*.344;
+   arte(g,'vehiculoFrente1',x-ancho*.2,y-alto*.04,hf);arte(g,'vehiculoEspalda2',x+ancho*.2,y-alto*.04,hf);
+   arte(g,'vehiculoFrente3',x,y+alto*.38,hf);return
+  }
   arte(g,'veh_suv',x-ancho*.2,y-alto*.06,h);
   arte(g,'veh_car_red',x+ancho*.2,y-alto*.06,h,true);
   arte(g,'veh_sinac_r',x,y+alto*.34,h);

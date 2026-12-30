@@ -453,7 +453,7 @@ const escenas={
     Mide cinco pantallas de ancho y tres zonas de juego de alto. Las capas lejanas se desplazan menos que el suelo
     (profundidad 0,3 y 0,6; ver docs/contrato-arte.md, sección 13). Todas las coordenadas del terreno están en
     porcentajes del mundo: abscisas de oeste a este y ordenadas desde la Interamericana hacia el sur. */
- parque:{horizonte:.245,semilla:103,mundo:{ancho:5,alto:3},
+ parque:{horizonte:.245,semilla:103,mundo:{ancho:5,alto:3,sx:30,sy:14},
   // Paleta C · Explorador naturalista (docs/identidad-visual): los seis tonos que usa el motor salen de los cinco
   // colores de referencia. Cielo: bruma arriba y ámbar con 60 % de papel #fffbed abajo. Suelo, de claro a oscuro:
   // follaje con 20 % de papel, follaje con 15 % y 50 % de bosque, y bosque con 30 % de sombra.
@@ -481,14 +481,16 @@ const escenas={
   // Los ambientes cambian de nombre en la pantalla sin pausa: hasta qué abscisa llega cada uno.
   ambientes:[{id:'robledal',nombre:'El robledal',hasta:30},{id:'senderos',nombre:'Los senderos',hasta:71},{id:'puesto',nombre:'El puesto',hasta:101}],
   // parqueo: rectángulo del lastre en el terreno; el dibujo se centra en él y mide altoParqueo × 2·altoParqueo en S.
-  claro:{cesped:[79,34,9,22],parqueo:[73,85.8,47,61],altoParqueo:180},
+  // techo: ordenada del techo de la Casa (base 26, 224 S): cerca de la Casa la cámara lo deja bajo la cabecera.
+  claro:{cesped:[79,37,9,21],parqueo:[73,85.8,47,61],altoParqueo:180,techo:10.5},
   // Trazados donde pueden estar las personas: la red de senderos y el paseo del claro. Las visitas nunca salen de ellos.
   trazados:{
    senderos:[
     [[71,30],[63,26],[54,32],[45,27],[36,33],[27,38],[16,44]],
     [[71,64],[63,70],[54,64],[45,74],[36,66],[27,58],[16,44]],
     [[45,74],[49,95]]],
-   claro:[[[86,36],[80,30],[74,31],[71,30]]]
+   // El paseo del claro sale de los senderos, pasa frente a las gradas de la Casa y llega al estacionamiento.
+   claro:[[[71,30],[75,31],[80.5,28.5],[84.5,35],[83,45]]]
   },
   // respeta: se queda en su trazado y toma fotos de lejos. alimenta: intenta darle comida desde el sendero.
   visitantes:[

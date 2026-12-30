@@ -973,10 +973,12 @@ test('El arte se descarga una vez, se guarda con su versión y vuelve a lo provi
 test('El parque: la cámara sigue a la danta y los demás capítulos siguen midiendo una pantalla',()=>{
  for(const [w,h] of [[390,844],[844,390]])mundo(w,h).run(`
   for(const r of rutas)if(escenaDe(r)!=='parque'){iniciar(rutas.indexOf(r));assert.equal(anchoMundo(),1);assert.equal(cam.x,0);assert.equal(cam.y,0)}
-  // El capítulo 2 mide cinco pantallas y Vida libre, el Cerro completo, trece. Una unidad mide lo mismo en los dos.
-  iniciar(R('senderos'));assert.equal(anchoMundo(),5);assert.equal(escalaX(),100);const unidad=uX();
+  // El capítulo 2 y Vida libre tienen medida fija: 30 S por unidad de abscisa y 14 S por unidad de ordenada en cualquier
+  // pantalla. El parque mide 3 000 × 1 400 S y el Cerro completo 7 800 × 1 400 S; una unidad mide lo mismo en los dos.
+  iniciar(R('senderos'));assert.equal(anchoMundo(),5);assert.equal(escalaX(),100);assert.ok(Math.abs(mundoW()-3000*S)<1e-9);
   iniciar(R('parque'),true);assert.equal(anchoMundo(),13);assert.equal(altoMundo(),3);assert.equal(escalaX(),260);
-  assert.ok(Math.abs(mundoW()-13*rect.w)<1e-9&&camMax()>0&&camMaxY()>0&&Math.abs(uX()-unidad)<1e-9);
+  assert.ok(Math.abs(mundoW()-7800*S)<1e-9&&Math.abs(mundoH()-1400*S)<1e-9&&camMax()>0&&camMaxY()>0);
+  assert.ok(Math.abs(uX()-30*S)<1e-9&&Math.abs(uY()-14*S)<1e-9);
   estado.x=95;estado.y=95;centrarCamara();
   assert.ok(cam.x>0&&cam.x<=camMax()+1e-9&&cam.y>0&&cam.y<=camMaxY()+1e-9);
   assert.ok(X(estado.x)>0&&X(estado.x)<W&&Y(estado.y)>0&&Y(estado.y)<H,'la danta queda en pantalla');
@@ -1607,7 +1609,7 @@ test('La Casa de Guardaparques, el parqueo y los carros tienen la escala de las 
   assert.ok(Math.min(46*S,(Y(b)-Y(a))*1.6)<=estacionado+1e-9);
   // El carro del camino a Providencia cabe de frente en el lastre.
   const [p0,p1]=terreno().providencia;
-  for(const y of [10,50,100]){const k=.85+y*.002,hv=altoVehiculoCamino({y});assert.ok(hv*256/224<=(X(p1)-X(p0))*.85*k+1e-6&&hv<=56*S*k+1e-6,'carro del camino')}
+  for(const y of [10,50,100]){const k=.85+y*.002,hv=altoVehiculoCamino({y});assert.ok(hv*256/224<=(X(p1)-X(p0))*.85*k+1e-6&&hv<=62*S*k+1e-6,'carro del camino')}
   // Nada del claro queda sobre el lastre ni el lastre sobre el camino a Providencia o la Interamericana.
   const [a0,b0,c0,d0]=terreno().claro.parqueo,x=(X(a0)+X(b0))/2,y=(Y(c0)+Y(d0))/2,P=[x-alto,y-alto/2,2*alto,alto];
   assert.ok(P[0]+P[2]<=X(p0)+1e-6,'el lastre no entra al camino');
@@ -2339,6 +2341,17 @@ test('La persona adulta del aviso del páramo es la vecina del poblado en sus tr
  assert.match(p,/vecinaPoblado:'tour_wave'/,'sin el WebP se dibuja la visita del atlas');
 });
 
+test('Con la medida fija, la Casa de Guardaparques queda bajo la Interamericana y su rótulo bajo la cabecera en todas las pantallas',()=>{
+ for(const [w,h] of [[320,568],[390,844],[568,320],[844,390],[1024,768]])mundo(w,h).run(`(()=>{
+  iniciar(R('parque'),true);estado.x=78;estado.y=30;centrarCamara();
+  const c=objetos().find(o=>o.id==='casa'),t=terreno();
+  assert.ok(c.y-c.h>Y(t.interamericana[1]),'la Casa no toca la vía en ${w} × ${h}');
+  // El rótulo empieza a una quinta parte del alto del dibujo, bajo la antena.
+  assert.ok(c.y-c.h*.8>=H*.17,'el rótulo queda bajo la cabecera en ${w} × ${h}');
+  assert.ok(Y(estado.y)<=rect.y+rect.h+1e-6&&Y(estado.y)>c.y,'la danta sigue a la vista, frente a la Casa');
+ })()`)
+});
+
 /* Capítulo 6: La carretera y ¡Ahora conducís vos! */
 test('¡Ahora conducís vos!: tres decisiones tras los hallazgos, la de la velocidad cierra el capítulo sin repetirse',()=>{
  for(const peques of [true,false])for(const [w,h] of [[320,568],[568,320],[844,390]])mundo(w,h).run(fixturaVigia+`(()=>{
@@ -2892,7 +2905,7 @@ test('El fotógrafo de la naturaleza: tres tomas desde el sendero, una indicaci�
  for(const peques of [true,false])for(const [w,h] of [[320,568],[844,390]])mundo(w,h).run(fixturaFoto+`(()=>{
   datos.peques=${peques};datos.mando='tocar';
   const r=rutas[R('senderos')];assert.equal(r.microjuego,'fotografo');assert.equal(r.aventura,2);assert.equal(r.escena,'parque');
-  assert.deepEqual(r.inicio,[73,36]);assert.deepEqual(r.limites,[20,97]);assert.deepEqual(r.pasos.map(p=>p[0]),['macolla','baya','hoja']);
+  assert.deepEqual(r.inicio,[53,42]);assert.deepEqual(r.limites,[20,97]);assert.deepEqual(r.pasos.map(p=>p[0]),['macolla','baya','hoja']);
   assert.ok(!r.provisional);assert.equal(fotografoNaturaleza.guarda,'guarda');assert.equal(guardas.guarda.clave,'gp_2_rubia');
   assert.equal(guardas.guarda.gesto,'Acomodarse los lentes');
   assert.deepEqual(OBJ.map(o=>o.id),['colibri','quetzal','danta']);
@@ -3499,7 +3512,7 @@ test('El Cerro de día y de noche, en Peques y en Grandes, y con Reducir el movi
   assert.ok(irA('carretera'));for(let n=0;n<60*80&&viaje;n++)avanzar(1/60);assert.equal(nombreLugar(),'La carretera');datos.reducir=false;
   // Los capítulos de Aventura siguen con su encuadre: el 2 mide cinco pantallas y los demás, una.
   for(const r of aventura){iniciar(rutas.indexOf(r));assert.equal(anchoMundo(),r.id==='senderos'?5:1,r.id);assert.equal(escalaX(),100);
-   assert.equal(nombreLugar(),r.id==='senderos'?'El puesto':r.nombre)}
+   assert.equal(nombreLugar(),r.id==='senderos'?'Los senderos':r.nombre)}
   iniciar(R('senderos'));teclas.add('ArrowRight');sim(20);teclas.clear();assert.ok(estado.x<=97+1e-9,'el capítulo 2 conserva su límite este')
  })()`)
 });
@@ -3511,7 +3524,7 @@ test('El mapa del Cerro muestra los siete ambientes y la posición real, y abrir
   const antes=JSON.stringify([estado.x,estado.y,estado.dir]);
   plano();
   assert.ok(textos.some(t=>/Estás en la carretera/.test(t)));
-  assert.deepEqual(botones.slice(0,7).map(b=>b[0]),ambientesCerro.map((a,i)=>(i+1)+' · '+a.nombre));
+  assert.deepEqual(botones.slice(0,7).map(b=>b[0]),ambientesCerro.map(a=>a.nombre),'el mapa nombra los lugares sin los números de los capítulos');
   assert.ok(botones.some(b=>b[0]==='Paseo guiado'));
   assert.equal(JSON.stringify([estado.x,estado.y,estado.dir]),antes);
   // Elegir el robledal: se cierra el mapa y la danta camina hacia el oeste.

@@ -54,7 +54,7 @@ const creditos={
 // alto de una guardaparques y los carros del parqueo, unos seis décimos. La segunda dalia crece al oeste del
 // estacionamiento y el pizote busca comida al sur, fuera del lastre, en vertical y en horizontal.
 const lugaresParque=[
- ['casa','cabin',79,17,224,'guarda'],['flor','dalia',71,44,98,'dalia'],['otra','dalia2',67,58,87,'colibri'],
+ ['casa','cabin',79,26,224,'guarda'],['flor','dalia',71,44,98,'dalia'],['otra','dalia2',67,58,87,'colibri'],
  ['pizote','coati',73,80,54,'pizote'],['mata','hojas',86,78,64],
  ['macolla','bambu',49,46,78,'bambu'],['baya','bayas',59,88,68,'frutos'],['helecho','fern1',38,90,50],['arbusto','arbusto',64,48,58],
  ['hoja','hoja',23,48,55,'roble'],['arbol','robleVeterano',12,30,180,'roble'],['ave','quetzal',19,15,46,'quetzal'],
@@ -74,7 +74,7 @@ const rutas=[
  // Capítulo 2: los senderos del parque, en el mismo terreno que Vida libre. Microjuego: El fotógrafo de la naturaleza
  // (explora/fotografo.js). Como en el capítulo 1, la actividad reemplaza la pregunta final y cierra el capítulo.
  {id:'senderos',aventura:2,escena:'parque',limites:[20,97],microjuego:'fotografo',rasgos:['colibri','interamericana','providencia','visitantes'],
- nombre:'Los senderos del parque',arte:'tour_cam',luz:'mañana',inicio:[73,36],objetos:lugaresParque,
+ nombre:'Los senderos del parque',arte:'tour_cam',luz:'mañana',inicio:[53,42],objetos:lugaresParque,
  pasos:[
  ['macolla','Buscá la chusquea','Encontrá el bambú de montaña entre los senderos','Buscá tallos delgados con nudos y manojos de hojas angostas.','¡Chusquea! Es un bambú de montaña.'],
  ['baya','Buscá el arbusto con frutos','Encontrá el arbusto de altura junto al sendero del sur','Entre hojas pequeñas hay frutos redondos. Miralos sin comerlos.','Son frutos de un arbusto de altura.'],
@@ -147,7 +147,7 @@ const rutas=[
  ['retoño','Buscá la plantita que nació','¿Dónde germinó una semilla?','Buscá dos hojas pequeñas en un tallo recién nacido.','¡Una germinó! Otras quedaron en el suelo.']],
  final:['semilla','Una semilla viajera','Una danta comió un fruto. ¿Qué puede pasar con sus semillas?','Algunas pueden viajar y germinar.','Cada bocado se convierte en una flor.','Comer hojas no deposita semillas. Y algunas semillas nunca brotan.','La dispersión es un viaje posible. En Talamanca las dantas también comen muchos brotes y hojas.']},
  // Solo Vida libre: el parque completo, sin pasos ni pregunta final.
- {id:'parque',soloLibre:true,rasgos:['colibri','interamericana','providencia','visitantes'],nombre:'El parque',arte:'cabin',luz:'mañana',inicio:[78,32],objetos:lugaresParque,pasos:[],final:null}
+ {id:'parque',soloLibre:true,rasgos:['colibri','interamericana','providencia','visitantes'],nombre:'El parque',arte:'cabin',luz:'mañana',inicio:[78,30],objetos:lugaresParque,pasos:[],final:null}
 ];
 // Orden de Aventura y búsqueda por id.
 const aventura=rutas.filter(r=>r.aventura).sort((a,b)=>a.aventura-b.aventura);

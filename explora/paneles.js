@@ -158,12 +158,13 @@ function planoCerro2(volver){
  ver.width=Math.round(ancho*dens);ver.height=Math.round(alto*dens);ver.className='plano';ver.style.width='100%';ver.setAttribute('role','img');
  croquisCerro(ver,ancho,alto,dens,{x:estado.x,y:estado.y});
  const lugar=ambienteActual();
- ver.setAttribute('aria-label','Mapa del Cerro, de oeste a este: '+ambientesCerro.map((a,i)=>(i+1)+' '+a.nombre).join(', ')+'. La danta está en '+lugar.nombre.toLowerCase()+'.');
+ ver.setAttribute('aria-label','Mapa del Cerro, de oeste a este: '+ambientesCerro.map(a=>a.nombre).join(', ')+'. La danta está en '+lugar.nombre.toLowerCase()+'.');
  $('contenido')?.appendChild?.(ver);
  parrafo('Estás en '+lugar.nombre.toLowerCase()+'. Elegí un lugar y la danta camina hasta allí. Podés tomar el control cuando quieras.','meta centro');
  const lista=nodo('div','lista dos destinos');
  ambientesCerro.forEach((a,i)=>{
-  const b=boton((i+1)+' · '+a.nombre,()=>{cerrar();irA(a.id)},a.id===lugar.id?'suave actual':'suave',lista);
+  // Sin números: en Aventura los capítulos van del puesto al poblado y el mapa, de oeste a este.
+  const b=boton(a.nombre,()=>{cerrar();irA(a.id)},a.id===lugar.id?'suave actual':'suave',lista);
   b?.setAttribute('aria-label','Ir caminando a '+a.nombre.toLowerCase()+(a.id===lugar.id?', donde estás ahora':''))
  });
  boton('Paseo guiado',()=>{cerrar();paseoGuiado()},'principal',undefined,'map');

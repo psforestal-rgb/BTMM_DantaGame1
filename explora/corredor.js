@@ -15,7 +15,7 @@
 const ambientesCerro=[
  {id:'robledal',nombre:'El robledal',desde:0,hasta:30,x:15,y:43,pista:'Buscá el quetzal en la rama del aguacatillo.'},
  {id:'senderos',nombre:'Los senderos',desde:30,hasta:71,x:49,y:54,pista:'Las visitas caminan solo por los senderos.'},
- {id:'puesto',nombre:'El puesto',desde:71,hasta:100,x:79,y:36,pista:'El camino de lastre va a Providencia. Si viene un carro, esperá en la orilla.'},
+ {id:'puesto',nombre:'El puesto',desde:71,hasta:100,x:79,y:30.5,pista:'El camino de lastre va a Providencia. Si viene un carro, esperá en la orilla.'},
  {id:'turbera',nombre:'La turbera',desde:100,hasta:140,x:131.6,y:76,pista:'Solo la charca del este moja a la danta. El barro guarda huellas.'},
  {id:'paramo',nombre:'El páramo',desde:140,hasta:180,x:162,y:27,pista:'Las visitas miran desde las bahías. La torre queda lejos y no tiene camino.'},
  {id:'carretera',nombre:'La carretera',desde:180,hasta:220,x:199,y:27,pista:'La danta se queda del lado del bosque. La Interamericana no se cruza.'},
@@ -163,10 +163,12 @@ function etapasPaseo(x,previa,horizontal=ancho){
  // Durante el paseo la cámara sigue a la danta. Desde cada lado se ve la torre junto a la bahía
  // opuesta, con la danta en la vegetación. El mapa conserva sus destinos de siempre.
  const paramo=a('paramo');
- const ida=[a('turbera'),{...paramo,x:159,y:16},a('carretera'),a('poblado')];
+ // Con la medida fija del mundo, cada parada queda a 3,5 unidades de la torre y la cámara baja a la danta lo justo
+ // para que la torre (mira) quepa entera bajo la cabecera también en horizontal.
+ const ida=[a('turbera'),{...paramo,x:159.7,y:16,mira:planoCerro.torre},a('carretera'),a('poblado')];
  // En el robledal hay un claro distinto en cada encuadre por el tamaño de las copas en pantalla.
  const roble={...a('robledal'),x:horizontal?23.8:21.3,y:horizontal?25:20};
- const vuelta=[a('carretera'),{...paramo,x:167.4,y:16},a('turbera'),a('puesto'),a('senderos'),roble,a('puesto')];
+ const vuelta=[a('carretera'),{...paramo,x:166.7,y:16,mira:planoCerro.torre},a('turbera'),a('puesto'),a('senderos'),roble,a('puesto')];
  const lejos=previa??(Math.abs(x-a('puesto').x)>4);
  return [...(lejos?[a('puesto')]:[]),...ida,...vuelta]
 }
@@ -193,7 +195,7 @@ function recuperarViaje(t){
  ruta.nombre='El Cerro';
  ruta.objetos=[...lugaresParque,...lugaresCerro];
  ruta.limites=[2,CERRO.ancho-2];ruta.toque=[3,CERRO.ancho-3];
- ruta.terreno={...p,cerro:true,mundo:{ancho:CERRO.pantallas,alto:3,escala:CERRO.ancho},
+ ruta.terreno={...p,cerro:true,mundo:{ancho:CERRO.pantallas,alto:3,escala:CERRO.ancho,sx:30,sy:14},
   ambientes:ambientesCerro.map((a,i,l)=>({...a,hasta:i===l.length-1?Infinity:a.hasta})),
   trazados:{...p.trazados,...trazadosCerro},visitantes:[...p.visitantes,...visitantesCerro],curva:transversalCerro}
 })();
