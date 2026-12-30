@@ -2911,7 +2911,7 @@ test('El fotÃ³grafo de la naturaleza: tres tomas desde el sendero, una indicaciÃ
  for(const peques of [true,false])for(const [w,h] of [[320,568],[844,390]])mundo(w,h).run(fixturaFoto+`(()=>{
   datos.peques=${peques};datos.mando='tocar';
   const r=rutas[R('senderos')];assert.equal(r.microjuego,'fotografo');assert.equal(r.aventura,2);assert.equal(r.escena,'parque');
-  assert.deepEqual(r.inicio,[53,42]);assert.deepEqual(r.limites,[20,97]);assert.deepEqual(r.pasos.map(p=>p[0]),['macolla','baya','hoja']);
+  assert.deepEqual(r.inicio,[52,35]);assert.deepEqual(r.limites,[20,97]);assert.deepEqual(r.pasos.map(p=>p[0]),['macolla','baya','hoja']);
   assert.ok(!r.provisional);assert.equal(fotografoNaturaleza.guarda,'guarda');assert.equal(guardas.guarda.clave,'gp_2_rubia');
   assert.equal(guardas.guarda.gesto,'Acomodarse los lentes');
   assert.deepEqual(OBJ.map(o=>o.id),['colibri','quetzal','danta']);

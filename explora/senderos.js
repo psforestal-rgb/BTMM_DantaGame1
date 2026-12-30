@@ -73,8 +73,9 @@ const rutas=[
  final:['turistas','Ahora sos visitante','Viste una danta en el claro. ¿Qué hacés para verla sin asustarla?','Observo con binoculares desde lejos.','Me acerco para tomar la foto.','Si te acercás, podés interrumpir su camino.','Escuchaste y miraste desde lejos. Las aves siguieron cantando y la danta siguió hacia los robles.']},
  // Capítulo 2: los senderos del parque, en el mismo terreno que Vida libre. Microjuego: El fotógrafo de la naturaleza
  // (explora/fotografo.js). Como en el capítulo 1, la actividad reemplaza la pregunta final y cierra el capítulo.
+ // Empieza en el claro bajo el sendero alto, fuera de los robles, con la chusquea a la vista en todas las pantallas.
  {id:'senderos',aventura:2,escena:'parque',limites:[20,97],microjuego:'fotografo',rasgos:['colibri','interamericana','providencia','visitantes'],
- nombre:'Los senderos del parque',arte:'tour_cam',luz:'mañana',inicio:[53,42],objetos:lugaresParque,
+ nombre:'Los senderos del parque',arte:'tour_cam',luz:'mañana',inicio:[52,35],objetos:lugaresParque,
  pasos:[
  ['macolla','Buscá la chusquea','Encontrá el bambú de montaña entre los senderos','Buscá tallos delgados con nudos y manojos de hojas angostas.','¡Chusquea! Es un bambú de montaña.'],
  ['baya','Buscá el arbusto con frutos','Encontrá el arbusto de altura junto al sendero del sur','Entre hojas pequeñas hay frutos redondos. Miralos sin comerlos.','Son frutos de un arbusto de altura.'],
