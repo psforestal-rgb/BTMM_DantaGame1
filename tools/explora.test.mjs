@@ -35,7 +35,7 @@ function mundo(W,H,datos={},{registro}={}){
  for(const n of guiones) {
   let codigo=readFileSync(join(dir,n+'.js'),'utf8');
   if(n==='escenas'&&registro)codigo=codigo.replace('const recursosArte={','const recursosArte={...'+JSON.stringify(registro)+',');
-  if(n==='paneles')codigo=codigo.split('for(const b of document.querySelectorAll')[0]+codigo.match(/const primeraPendiente=.*\n/)[0];
+  if(n.endsWith('paneles'))codigo=codigo.split('for(const b of document.querySelectorAll')[0]+codigo.match(/const primeraPendiente=.*\n/)[0];
   vm.runInContext(codigo,ctx,{filename:n+'.js'})
  }
  run(`

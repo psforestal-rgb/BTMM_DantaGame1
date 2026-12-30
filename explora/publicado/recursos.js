@@ -1,0 +1,141 @@
+const recursos=(()=>{
+ const PROTEGIDAS=new Set(['danta','gp_1_visera','gp_2_rubia','gp_3_rizada','gp_4_gorro']);
+ const CACHE='explora-arte-1';
+ const cargas=new Map(),avisos=new Set();
+ const retenidas=new Map();
+ const cambios=new Set();
+ let alCambiar=null,enUso=new Set(),actuales=enUso;
+ function entrada(k){
+  if(PROTEGIDAS.has(k)||!Object.hasOwn(recursosArte,k))return null;
+  return recursosArte[k]
+ }
+ const direccion=e=>e.src+(e.version?'?v='+e.version:'');
+ function imagen(k){
+  const c=cargas.get(k);
+  return c&&c.estado==='lista'&&entrada(k)?c.img:null
+ }
+ function avisar(k){
+  if(!alCambiar||!actuales.has(k))return;
+  const pendiente=cambios.size;
+  cambios.add(k);
+  if(pendiente)return;
+  const fn=()=>{
+   const vigente=[...cambios].some(k=>actuales.has(k)&&imagen(k));
+   cambios.clear();if(vigente)alCambiar?.()
+  };
+  if(typeof requestAnimationFrame==='function')requestAnimationFrame(fn);else Promise.resolve().then(fn)
+ }
+ async function desdeCache(url){
+  if(typeof caches==='undefined'||typeof fetch!=='function')return null;
+  try{
+   const cache=await caches.open(CACHE);
+   let r=await cache.match(url);
+   if(!r){
+    r=await fetch(url);
+    if(!r.ok)throw Error(url+' '+r.status);
+    try{await cache.put(url,r.clone())}catch{}
+   }
+   const blob=await r.blob();
+   if(typeof createImageBitmap==='function')return await createImageBitmap(blob);
+   return await new Promise((ok,mal)=>{
+    const im=new Image(),u=URL.createObjectURL(blob);
+    im.onload=()=>{URL.revokeObjectURL(u);ok(im)};im.onerror=()=>{URL.revokeObjectURL(u);mal(Error(url))};im.src=u
+   })
+  }catch{return null}
+ }
+ function directa(url){
+  return new Promise((ok,mal)=>{
+   const im=new Image();im.decoding='async';
+   im.onload=()=>{(im.decode?im.decode().catch(()=>{}):Promise.resolve()).then(()=>ok(im))};
+   im.onerror=()=>mal(Error(url));im.src=url
+  })
+ }
+ function cargar(k){
+  const e=entrada(k);
+  if(!e)return Promise.resolve(null);
+  const url=direccion(e),previa=cargas.get(k);
+  if(previa&&previa.url===url)return previa.promesa;
+  const c={url,estado:'cargando',img:null};
+  c.promesa=desdeCache(url).then(img=>img||directa(url)).then(img=>{
+   if(cargas.get(k)!==c){img?.close?.();return null}
+   c.img=img;c.estado='lista';avisar(k);return img
+  },()=>{
+   c.estado='error';
+   if(!avisos.has(k)){avisos.add(k);console.warn('Arte no disponible, se usa el provisional: '+k)}
+   return null
+  });
+  cargas.set(k,c);return c.promesa
+ }
+ const usaCapitulo=(e,id)=>!e.capitulos||e.capitulos.includes(id);
+ function clavesDe(id,anticipo){
+  const set=new Set();
+  for(const k of Object.keys(recursosArte))if(entrada(k)&&usaCapitulo(recursosArte[k],id))set.add(k);
+  if(anticipo&&escenas[id]?.anticipar===false)return set;
+  for(const k of escenas[id]?.piezas||[]){
+   const e=entrada(k);
+   if(e&&(!anticipo||e.anticipar!==false))set.add(k)
+  }
+  for(const c of escenas[id]?.capas||[]){
+   if(anticipo&&c.anticipar===false)continue;
+   if(c.src&&entrada(c.src))set.add(c.src);
+   for(const k of c.claves||[])if(entrada(k))set.add(k)
+  }
+  return set
+ }
+ function liberar(){
+  for(const k of [...cargas.keys()])if(!enUso.has(k)&&!retenidas.has(k)){
+   const img=cargas.get(k).img;img?.close?.();cargas.delete(k)
+  }
+ }
+ function preparar(id,siguiente){
+  actuales=clavesDe(id);
+  const usar=new Set([...actuales,...(siguiente?clavesDe(siguiente,true):[])]);
+  enUso=usar;liberar();
+  return Promise.all([...usar].map(cargar))
+ }
+ function usar(claves){
+  actuales=enUso=new Set([...claves].filter(k=>entrada(k)));liberar();
+  return Promise.all([...enUso].map(cargar))
+ }
+ function reintentar(){
+  for(const k of actuales)if(cargas.get(k)?.estado==='error'){cargas.delete(k);cargar(k)}
+ }
+ function pedir(claves){
+  for(const k of claves)if(entrada(k))retenidas.set(k,(retenidas.get(k)||0)+1);
+  return Promise.all(claves.map(cargar))
+ }
+ function soltar(claves){
+  for(const k of claves){
+   const n=(retenidas.get(k)||0)-1;
+   if(n>0)retenidas.set(k,n);else retenidas.delete(k)
+  }
+  liberar()
+ }
+ function celda(e,t,quieto,estado){
+  const f=e.fotogramas;
+  if(!f)return [0,0,e.ancho,e.alto];
+  const n=Math.max(1,f.n|0),col=Math.max(1,f.columnas|0),w=e.ancho/col,h=e.alto/Math.ceil(n/col);
+  const rango=estado&&f.estados?.[estado];
+  let i;
+  if(rango){const [a,b=a]=rango,largo=b-a+1;i=a+(quieto?0:((Math.floor(t*(f.fps||8))%largo)+largo)%largo)}
+  else{i=quieto?(f.reposo|0):Math.floor(t*(f.fps||8));i=f.bucle===false?Math.min(i,n-1):((i%n)+n)%n}
+  i=clampCelda(i,n);
+  return [(i%col)*w,Math.floor(i/col)*h,w,h]
+ }
+ function clampCelda(i,n){return Math.min(n-1,Math.max(0,i|0))}
+ function proporcion(k){
+  const e=imagen(k)&&entrada(k);
+  if(!e)return null;
+  const [, ,w,h]=celda(e,0,true);return w/h
+ }
+ function dibujar(g,k,h,t,quieto,estado){
+  const img=imagen(k);
+  if(!img)return false;
+  const e=entrada(k),[sx,sy,sw,sh]=celda(e,t,quieto,estado),w=h*sw/sh,[ax,ay]=e.ancla||[.5,1];
+  g.drawImage(img,sx,sy,sw,sh,-w*ax,-h*ay,w,h);return true
+ }
+ return {
+  entrada,imagen,cargar,preparar,usar,reintentar,enUso:()=>new Set(enUso),pedir,soltar,retenida:k=>retenidas.has(k),clavesDe,celda,proporcion,dibujar,protegida:k=>PROTEGIDAS.has(k),
+  alCambiar(fn){alCambiar=fn}
+ }
+})();

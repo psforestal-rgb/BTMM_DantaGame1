@@ -1,0 +1,428 @@
+const SECTOR=Object.freeze({
+ cadaVehiculo:[25,40],       // segundos entre vehículos por el camino a Providencia
+ velocidadVehiculo:9,        // porcentaje del alto del mundo por segundo
+ alimentaSeAcerca:180,       // unidades S: quien da comida camina por su sendero hacia la danta
+ alimentaJunto:110,          // unidades S: solo si la danta está así de cerca del trazado (si se interna en el bosque, nadie la sigue)
+ alimentaContacto:70,        // unidades S: ofrece comida y resta puntos
+ fotoMin:150,fotoMax:350,    // unidades S: distancia de una foto respetuosa
+ fotoEspera:1.5,             // segundos dentro de esa distancia antes de la foto
+ restaComida:10,sumaFoto:5,
+ enfriarComida:10,enfriarFoto:20,
+ pasoVisitante:26,           // unidades S por segundo al caminar
+ acercarse:45,retroceso:70   // unidades S por segundo al acercarse o al retroceder, siempre sobre el trazado
+});
+const terreno=()=>(juega&&rutas[estado.ruta]?.terreno)||escenas[idEscena()]||{};
+const orillaCamino=()=>{const [a,b]=terreno().providencia||[0,0];return [a-.5,b+.5]};
+const enCamino=x=>{const [a,b]=orillaCamino();return x>a&&x<b};
+let vehiculoCamino=null,esperaCamino=12,avisoCaminoT=0;
+let visitantes=[];
+const caminoOcupado=()=>!!vehiculoCamino;
+const azarEntre=(a,b)=>a+(b-a)*Math.random();
+function largoTramo(a,b){return Math.hypot((b[0]-a[0])*uX(),(b[1]-a[1])*uY())}
+function puntoSendero(linea,s){
+ for(let i=0;i<linea.length-1;i++){
+  const l=largoTramo(linea[i],linea[i+1]);
+  if(s<=l||i===linea.length-2){const q=l?clamp(s/l,0,1):0;return [lerp(linea[i][0],linea[i+1][0],q),lerp(linea[i][1],linea[i+1][1],q),Math.sign(linea[i+1][0]-linea[i][0])||1,i,q]}
+  s-=l
+ }
+ return [...linea[0],1,0,0]
+}
+function largoSendero(linea){let l=0;for(let i=0;i<linea.length-1;i++)l+=largoTramo(linea[i],linea[i+1]);return l}
+function proyectarEnSendero(linea,px,py){
+ let mejor={s:0,d:Infinity},acum=0;
+ for(let i=0;i<linea.length-1;i++){
+  const ax=X(linea[i][0]),ay=Y(linea[i][1]),bx=X(linea[i+1][0]),by=Y(linea[i+1][1]),dx=bx-ax,dy=by-ay,l2=dx*dx+dy*dy;
+  const q=l2?clamp(((px-ax)*dx+(py-ay)*dy)/l2,0,1):0,d=Math.hypot(px-ax-q*dx,py-ay-q*dy);
+  if(d<mejor.d)mejor={s:acum+q*Math.sqrt(l2),d};
+  acum+=Math.sqrt(l2)
+ }
+ return mejor
+}
+function reiniciarSector(){
+ vehiculoCamino=null;esperaCamino=12;avisoCaminoT=0;visitantes=[];
+ if(!rasgo('visitantes'))return;
+ const t=terreno();
+ for(const v of t.visitantes||[]){
+  const linea=t.trazados[v.trazado][v.n],largo=largoSendero(linea);
+  visitantes.push({tipo:v.tipo,trazado:v.trazado,figura:v.figura||(v.tipo==='respeta'?'visitanteCamara':'visitanteComida'),linea,tramo:0,q:0,s:largo*v.inicio,
+   dir:v.inicio<.5?1:-1,pausa:0,estado:'camina',t:0,enfriar:0,cerca:0,mirada:1,x:0,y:0})
+ }
+ for(const v of visitantes)v.mirada=ubicar(v)*v.dir
+}
+function ubicar(v){
+ const [x,y,sentido,tramo,q]=puntoSendero(v.linea,v.s);
+ v.x=x;v.y=y;v.tramo=tramo;v.q=q;return sentido
+}
+function reubicarVisitantes(){
+ for(const v of visitantes){
+  let s=0;for(let i=0;i<v.tramo;i++)s+=largoTramo(v.linea[i],v.linea[i+1]);
+  v.s=s+v.q*largoTramo(v.linea[v.tramo],v.linea[v.tramo+1]);ubicar(v)
+ }
+}
+function sumarPuntos(n,texto){
+ const antes=datos.puntos;datos.puntos=Math.max(0,datos.puntos+n);
+ aviso(texto,3.2);efecto(n>0?'foto':'resta');actualizarMeta();guardar();
+ return datos.puntos-antes
+}
+function avanzarVehiculo(dt){
+ const via=terreno().interamericana;
+ if(vehiculoCamino){
+  vehiculoCamino.y+=vehiculoCamino.dir*SECTOR.velocidadVehiculo*dt;
+  if(vehiculoCamino.y<via[1]-2||vehiculoCamino.y>110)vehiculoCamino=null;
+  return
+ }
+ if((esperaCamino-=dt)>0||enCamino(estado.x))return;
+ const dir=Math.random()<.5?1:-1;
+ vehiculoCamino={dir,y:dir>0?via[1]:108,tipo:Math.floor(Math.random()*3)};
+ esperaCamino=azarEntre(...SECTOR.cadaVehiculo)
+}
+function avanzarVisitante(v,dt){
+ const px=X(estado.x),py=Y(estado.y),dx=(px-X(v.x))/S,dy=(py-Y(v.y))/S,d=Math.hypot(dx,dy);
+ v.enfriar=Math.max(0,v.enfriar-dt);
+ if(v.estado!=='camina'&&v.estado!=='acerca'&&(v.t-=dt)<=0)v.estado='camina';
+ const ocupado=v.estado==='ofrece'||v.estado==='foto';
+ if(v.tipo==='alimenta'){
+  const junto=proyectarEnSendero(v.linea,px,py);
+  if(!ocupado&&v.enfriar<=0&&d<SECTOR.alimentaSeAcerca&&junto.d<SECTOR.alimentaJunto*S){
+   v.estado='acerca';
+   const falta=junto.s-v.s,paso=SECTOR.acercarse*S*dt;
+   v.vel=Math.abs(falta)>1?1:0;
+   if(v.vel){v.dir=Math.sign(falta);avanzarPorSendero(v,Math.min(paso,Math.abs(falta)))}
+   v.mirada=dx>=0?1:-1
+  }else if(v.estado==='acerca')v.estado='camina';
+  if(d<SECTOR.alimentaContacto&&v.enfriar<=0&&!ocupado){
+   v.estado='ofrece';v.t=1.6;v.enfriar=SECTOR.enfriarComida;v.mirada=dx>=0?1:-1;
+   sumarPuntos(-SECTOR.restaComida,'Le ofrecieron comida. La comida humana le hace daño a la danta. −'+SECTOR.restaComida+' puntos')
+  }
+  if(v.estado==='camina')caminarVisitante(v,dt)
+ }else{
+  if(d<SECTOR.fotoMin&&v.estado==='camina'){v.estado='retrocede';v.t=1.2;v.cerca=0}
+  if(v.estado==='retrocede'){
+   const [ax,ay]=puntoSendero(v.linea,Math.max(0,v.s-4)),[bx,by]=puntoSendero(v.linea,v.s+4);
+   v.dir=Math.hypot(X(bx)-px,Y(by)-py)>=Math.hypot(X(ax)-px,Y(ay)-py)?1:-1;
+   avanzarPorSendero(v,SECTOR.retroceso*S*dt);v.mirada=dx>=0?1:-1
+  }else if(v.estado==='camina'){
+   if(d<=SECTOR.fotoMax&&v.enfriar<=0){
+    v.mirada=dx>=0?1:-1;
+    if((v.cerca+=dt)>=SECTOR.fotoEspera){
+     v.estado='foto';v.t=1;v.cerca=0;v.enfriar=SECTOR.enfriarFoto;
+     sumarPuntos(SECTOR.sumaFoto,'¡Te tomaron una foto de lejos! +'+SECTOR.sumaFoto+' puntos')
+    }
+   }else{v.cerca=0;caminarVisitante(v,dt)}
+  }
+ }
+ ubicar(v)
+}
+function avanzarPorSendero(v,paso){
+ const largo=largoSendero(v.linea);
+ v.s+=v.dir*paso;
+ if(v.s<=0||v.s>=largo){v.s=clamp(v.s,0,largo);v.dir=-v.dir;return true}
+ return false
+}
+function caminarVisitante(v,dt){
+ if(v.pausa>0){v.pausa-=dt;return}
+ if(avanzarPorSendero(v,SECTOR.pasoVisitante*S*dt))v.pausa=2;
+ v.mirada=puntoSendero(v.linea,v.s)[2]*v.dir
+}
+function avanzarSector(dt){
+ avisoCaminoT=Math.max(0,avisoCaminoT-dt);
+ if(rasgo('providencia'))avanzarVehiculo(dt);
+ if(rasgo('visitantes'))for(const v of visitantes)avanzarVisitante(v,dt)
+}
+function frenarEnCamino(xAntes){
+ if(!rasgo('providencia')||!caminoOcupado()||!enCamino(estado.x)||enCamino(xAntes))return false;
+ estado.x=xAntes;destino=null;
+ if(avisoCaminoT<=0){aviso('Viene un carro por el camino. Esperá en la orilla.',3);avisoCaminoT=4}
+ return true
+}
+
+function cocheFrontal(g,x,y,h,dir,tipo){
+ const w=h*1.15,c=['#e9c64a','#e2584d','#79b6d9'][tipo%3];
+ g.save();g.translate(x,y);
+ oval(g,0,0,w*.55,h*.12,'#29594355');
+ trazo(g,`M${-w/2} ${-h*.18} Q${-w/2} ${-h*.62} ${-w*.36} ${-h*.66} L${w*.36} ${-h*.66} Q${w/2} ${-h*.62} ${w/2} ${-h*.18} Z`,c,ART.ink,2);
+ trazo(g,`M${-w*.34} ${-h*.66} L${-w*.26} ${-h} L${w*.26} ${-h} L${w*.34} ${-h*.66} Z`,c,ART.ink,2);
+ trazo(g,`M${-w*.27} ${-h*.69} L${-w*.21} ${-h*.94} L${w*.21} ${-h*.94} L${w*.27} ${-h*.69} Z`,dir>0?'#bfe6f2':'#9cc7d6',ART.ink,1.5);
+ for(const s of [-1,1]){
+  oval(g,s*w*.36,-h*.1,w*.09,h*.11,'#3d3a46');
+  oval(g,s*w*.32,-h*.36,w*.07,h*.05,dir>0?'#fff6c2':'#e8574a',ART.ink,1)
+ }
+ g.restore()
+}
+function patron(g,k){
+ const img=recursos.imagen(k);if(!img)return null;
+ const p=g.createPattern(img,'repeat');
+ if(p?.setTransform&&typeof DOMMatrix!=='undefined')p.setTransform(new DOMMatrix().scale(.5));
+ return p
+}
+function interamericana(g){
+ const [a,b]=terreno().interamericana.map(Y),m=(a+b)/2;
+ const curva=terreno().curva;
+ if(curva){
+  const u0=Math.max(0,(-rect.x)/uX()-2),u1=(W-rect.x)/uX()+2,paso=.5;
+  g.save();g.beginPath();g.rect(0,a-20*S,Math.max(0,X(100)),b-a+40*S);g.clip();viaRecta(g,a,b,m);g.restore();
+  for(let u=Math.max(100,Math.floor(u0/paso)*paso);u<u1;u+=paso){
+   const x0=X(u),x1=X(u+paso),dy=curva(u+paso/2)*uY();
+   if(zonaTesela&&(x1<zonaTesela[0]||x0>zonaTesela[2]))continue;
+   g.save();g.beginPath();g.rect(x0,a+dy-20*S,x1-x0+.6,b-a+40*S);g.clip();g.translate(0,dy);viaRecta(g,a,b,m);g.restore()
+  }
+  return
+ }
+ viaRecta(g,a,b,m)
+}
+function viaRecta(g,a,b,m){
+ const tramo=recursos.imagen('interamericanaTramo');
+ if(tramo){
+  const e=recursos.entrada('interamericanaTramo'),escala=(b-a)/e.alto;
+  g.save();g.translate(0,a);g.scale(escala,escala);
+  g.fillStyle=g.createPattern(tramo,'repeat-x');g.fillRect(0,0,W/escala,e.alto);
+  g.restore();return
+ }
+ g.fillStyle='#817d86';g.fillRect(0,a,W,b-a);g.fillStyle='#dedbbd';
+ for(let y of [a,b]){g.fillRect(0,y-S*2,W,4*S);linea(g,0,y+(m-y)*.25,W,y+(m-y)*.25,'#ffffec',1.9*S)}
+ g.setLineDash([14*S,13*S]);linea(g,0,m,W,m,'#ffdf7a',2.7*S);g.setLineDash([])
+}
+function caminoProvidencia(g){
+ const t=terreno(),x0=X(t.providencia[0]),x1=X(t.providencia[1]),y0=Y(t.interamericana[1])-S;
+ const rng=semillaAzar(611);
+ const yw=y=>y-Y(0),borde=(lado,y)=>(lado<0?x0-6*S:x1+6*S)+lado*12*S*(y-y0)/(H-y0||1)+2.5*S*Math.sin(yw(y)/(9*S)+lado*2)*Math.sin(yw(y)/(23*S));
+ g.save();g.beginPath();g.moveTo(borde(-1,y0),y0);
+ for(let y=y0;y<H+24*S;y+=24*S)g.lineTo(borde(1,y),y);
+ for(let y=y0+Math.ceil((H-y0)/(24*S))*24*S;y>=y0;y-=24*S)g.lineTo(borde(-1,y),y);g.closePath();
+ const lastre=patron(g,'lastreProvidencia');
+ g.fillStyle=lastre||degradado(g,y0,H,'#d8c59b','#c9b083','#b99a6c');g.fill();g.strokeStyle='#8f7752';g.lineWidth=2*S;g.stroke();g.clip();
+ const m=(x0+x1)/2;for(const [dx,a,c] of [[-.26,5,'#6f5a3e4d'],[.26,5,'#6f5a3e4d'],[0,3.5,'#7f9a5a47']])linea(g,m+dx*(x1-x0),y0,m+dx*(x1-x0),H,c,a*S);
+ if(lastre){g.restore();return}
+ for(let i=0;i<260;i++){const x=lerp(x0-18*S,x1+18*S,rng()),y=lerp(y0,H,rng());oval(g,x,y,(1+rng()*2.4)*S,(.8+rng())*S,rng()<.6?'#8e75533d':'#fff3d466')}
+ g.restore()
+}
+const altoParqueo=()=>(terreno().claro.altoParqueo??84)*S;
+function altoVehiculoCamino(v){
+ const [p0,p1]=terreno().providencia;
+ return Math.min(62*S,(X(p1)-X(p0))*.85*224/256)*(.85+v.y*.002)
+}
+function claroPuesto(g){
+ const {cesped:[cx,cy,rx,ry],parqueo:[a0,b0,c0,d0]}=terreno().claro;
+ g.save();g.globalAlpha=.55;oval(g,X(cx),Y(cy),X(cx+rx)-X(cx),Y(cy+ry)-Y(cy),'#c8e08f');g.restore();
+ g.save();g.lineCap=g.lineJoin='round';
+ const tierra=patron(g,'senderoTierra');
+ for(const [ancho,color] of [[15,terreno().colores?.borde||'#c9b48a'],[11,tierra||'#ecdcb2']]){
+  g.lineWidth=ancho*S;g.strokeStyle=color;
+  for(const l of terreno().trazados.claro){g.beginPath();l.forEach(([x,y],i)=>i?g.lineTo(X(x),Y(y)):g.moveTo(X(x),Y(y)));g.stroke()}
+ }
+ g.restore();
+ const a=X(a0),b=X(b0),c=Y(c0),d=Y(d0);
+ const alto=altoParqueo();
+ if(recursos.imagen('estacionamientoParque')){
+  const x=(a+b)/2,y=(c+d)/2,ancho=alto*2,h=alto*.29;
+  const inicio=x+ancho*.45,fin=X(terreno().providencia[0]);
+  if(fin>inicio){
+   g.save();g.fillStyle=patron(g,'lastreProvidencia')||'#c9b083';g.beginPath();
+   g.moveTo(inicio,y-20*S);g.quadraticCurveTo(fin-12*S,y-20*S,fin+2*S,y-32*S);g.lineTo(fin+2*S,y+32*S);
+   g.quadraticCurveTo(fin-12*S,y+20*S,inicio,y+20*S);g.fill();g.restore()
+  }
+  arte(g,'estacionamientoParque',x,y,alto);
+  if(recursos.imagen('vehiculoFrente1')&&recursos.imagen('vehiculoEspalda2')&&recursos.imagen('vehiculoFrente3')){
+   const hf=alto*.344;
+   arte(g,'vehiculoFrente1',x-ancho*.2,y-alto*.04,hf);arte(g,'vehiculoEspalda2',x+ancho*.2,y-alto*.04,hf);
+   arte(g,'vehiculoFrente3',x,y+alto*.38,hf);return
+  }
+  arte(g,'veh_suv',x-ancho*.2,y-alto*.06,h);
+  arte(g,'veh_car_red',x+ancho*.2,y-alto*.06,h,true);
+  arte(g,'veh_sinac_r',x,y+alto*.34,h);
+  return
+ }
+ g.save();g.fillStyle='#ddd0a8';g.strokeStyle='#a68e63';g.lineWidth=2*S;
+ g.beginPath();g.roundRect?g.roundRect(a,c,b-a,d-c,10*S):g.rect(a,c,b-a,d-c);g.fill();g.stroke();
+ for(let i=1;i<5;i++){const x=lerp(a,b,i/5);linea(g,x,c+6*S,x,c+(d-c)*.45,'#fffbe8',2*S);linea(g,x,d-6*S,x,d-(d-c)*.45,'#fffbe8',2*S)}
+ g.restore()
+ const h=Math.min(alto*.29,(d-c)*.8);
+ arte(g,'veh_suv',lerp(a,b,.3),lerp(c,d,.44),h);arte(g,'veh_car_red',lerp(a,b,.7),lerp(c,d,.44),h,true);
+ arte(g,'veh_sinac_r',lerp(a,b,.5),d-4*S,h)
+}
+const orillasParque=[
+ [
+  [[.29,3,-21],[.67,6,26,4]],
+  [[.14,0,21],[.46,10,-31],[.79,1,19,2]],
+  [[.22,7,-29,1],[.59,11,33],[.71,3,-18,5]],
+  [[.14,2,24],[.33,6,-26,3],[.78,9,39],[.88,3,16,7]],
+  [[.13,1,-19],[.38,8,-42],[.47,10,-20,5],[.56,4,22,1],[.86,0,23,5]],
+  [[.11,10,30],[.29,5,-24,2],[.47,2,22],[.66,0,-18,7],[.74,9,-38]]
+ ],
+ [
+  [[.18,10,-28,2],[.6,1,21],[.84,3,-18]],
+  [[.26,7,27],[.44,11,-31,1],[.78,2,22,5]],
+  [[.19,6,-24],[.51,0,22],[.68,3,17,3]],
+  [[.24,11,32],[.56,1,-22],[.85,10,27,1]],
+  [[.13,8,37],[.22,6,18,4],[.28,5,-22],[.63,2,25,3],[.88,4,-19]],
+  [[.13,7,27,1],[.35,9,-38],[.51,0,-20,4],[.79,4,22]]
+ ],
+ [
+  [[.27,3,-20],[.56,6,26],[.79,1,-19,3]]
+ ]
+];
+let ultimoPlanOrillas;
+function planOrillas(e){
+ const red=terreno().trazados.senderos,w=uX()*100,h=mundoH(),p=ultimoPlanOrillas;
+ if(p&&p.red===red&&p.entrada===e&&p.w===w&&p.h===h&&p.escala===S)return p.lista;
+ const lista=[],cw=e.ancho/e.columnas,ch=e.alto/e.filas;
+ red.forEach((linea,n)=>{
+  const c=linea.control||linea,largo=l=>{const r=[0];for(let i=1;i<l.length;i++)r.push(r[i-1]+Math.hypot((l[i][0]-l[i-1][0])*w,(l[i][1]-l[i-1][1])*h));return r};
+  const lc=largo(c),ll=largo(linea);
+  for(let i=0;i<c.length-1;i++){
+   for(const [q,celda,tam,extra=0] of orillasParque[n]?.[i]||[]){
+    const s=(lc[i]+q*(lc[i+1]-lc[i]))/lc.at(-1)*ll.at(-1);let j=0;while(j<linea.length-2&&ll[j+1]<s)j++;
+    const a=linea[j],b=linea[j+1],dx=(b[0]-a[0])*w,dy=(b[1]-a[1])*h,f=ll[j+1]>ll[j]?(s-ll[j])/(ll[j+1]-ll[j]):0;
+    const angulo=dx<0?Math.atan2(-dy,-dx):Math.atan2(dy,dx);
+    const ancho=Math.abs(tam)*S,alto=ancho*ch/cw,d=Math.sign(tam)*((8+extra)*S+alto*.43);
+    lista.push({u:lerp(a[0],b[0],f),v:lerp(a[1],b[1],f),angulo,ancho,alto,
+     sx:celda%e.columnas*cw,sy:Math.floor(celda/e.columnas)*ch,radio:Math.hypot(ancho,alto)/2,
+     ox:-Math.sin(angulo)*d,oy:Math.cos(angulo)*d})
+   }
+  }
+ });
+ ultimoPlanOrillas={red,entrada:e,w,h,escala:S,lista};return lista
+}
+function pintarOrillas(g){
+ if(g===lienzoNulo)return;
+ const k='orillasSenderos',img=recursos.imagen(k);
+ if(!img)return;
+ const e=recursos.entrada(k),cw=e.ancho/e.columnas,ch=e.alto/e.filas,z=zonaTesela;
+ for(const p of planOrillas(e)){
+  const x=X(p.u)+p.ox,y=Y(p.v)+p.oy,r=p.radio;
+  if(z&&(x+r<z[0]||x-r>z[2]||y+r<z[1]||y-r>z[3]))continue;
+  g.save();g.translate(x,y);g.rotate(p.angulo);
+  g.drawImage(img,p.sx,p.sy,cw,ch,-p.ancho*e.ancla[0],-p.alto*e.ancla[1],p.ancho,p.alto);
+  g.restore()
+ }
+}
+function redSenderos(g){
+ pintarOrillas(g);
+ g.save();g.lineCap=g.lineJoin='round';
+ const tierra=patron(g,'senderoTierra');
+ for(const borde of [1,0]){
+  g.strokeStyle=borde?terreno().colores?.borde||'#c9a96e':tierra||'#efd8a2';
+  terreno().trazados.senderos.forEach((l,n)=>{for(let i=1;i<l.length;i++){
+   const c=17+2*Math.sin(i*.7+n*2.1),b=borde?4+1.2*Math.sin(i*1.9+n):0;
+   g.lineWidth=(c+b)*S;g.beginPath();g.moveTo(X(l[i-1][0]),Y(l[i-1][1]));g.lineTo(X(l[i][0]),Y(l[i][1]));g.stroke()}})
+ }
+ g.restore()
+}
+function marcoReferencia(w,h,m){
+ const an=w/h>=1.2,s=an?Math.min(h/477,w/740):Math.min(w/421,h/730),rw=Math.min(.954*w,h*1.76),rh=h*(an?.461:.516);
+ return {S:s,X:u=>rw*m.ancho*u/(m.escala||100),Y:v=>rh*m.alto*v/100}
+}
+function tramoEn(f,px,py,a,b){
+ const ax=f.X(a[0]),ay=f.Y(a[1]),dx=f.X(b[0])-ax,dy=f.Y(b[1])-ay,l=dx*dx+dy*dy;
+ const q=l?clamp(((px-ax)*dx+(py-ay)*dy)/l,0,1):0;return Math.hypot(px-ax-q*dx,py-ay-q*dy)
+}
+const planesBosque=new Map();
+function planBosque(){
+ const t=terreno(),clave=idEscena()+'|'+fase().id;
+ if(planesBosque.has(clave))return planesBosque.get(clave);
+ const m=t.mundo||{ancho:1,alto:1},marcos=[marcoReferencia(873,393,m),marcoReferencia(393,873,m)];
+ const red=t.trazados.senderos,objs=fase().objetos,[c0,c1]=[t.claro.cesped[0]-t.claro.cesped[2],t.providencia[1]];
+ const plan=[];
+ for(const franja of t.bosque){
+  const rng=semillaAzar(franja.semilla),[x0,x1]=franja.x;
+  for(const [grande,cuantos] of [[true,franja.grandes],[false,franja.chicos]]){
+   for(let k=0,n=0;k<cuantos*14&&n<cuantos;k++){
+    const u=x0+rng()*(x1-x0),v=14+rng()*84,azar=rng(),flip=rng()<.5;
+    if(u>c0&&u<c1)continue;
+    const roble=!grande?null:franja.joven&&u>=franja.joven[0]&&u<franja.joven[1]?'robleJoven':franja.roble||null;
+    const lejos=.82+.18*clamp((v-14)/60,0,1);
+    let hS=roble==='robleJoven'?112*lejos:roble==='robleAdulto'?153*lejos:grande?95+azar*60:34+azar*26;
+    for(const f of marcos)hS=Math.min(hS,(f.Y(v)-f.Y(t.interamericana[1]+1))/.95/f.S);
+    if(hS<(grande?60:22))continue;
+    const alturas=grande?[0,.35,.7]:[0,.5];
+    const libre=marcos.every(f=>{
+     const x=f.X(u),y=f.Y(v),h=hS*f.S;
+     return red.every(l=>l.slice(1).every((p,i)=>alturas.every(q=>tramoEn(f,x,y-h*q,l[i],p)>(grande?h*.3:16*f.S))))&&
+      objs.every(o=>Math.hypot(f.X(o[2])-x,f.Y(o[3])-y)>(grande?Math.max(70,o[4]*.62,o[1]==='quetzal'?120:0):o[1]==='quetzal'?90:36)*f.S&&
+      (o[1]!=='quetzal'||Math.hypot(f.X(o[2])-66*f.S-x,f.Y(o[3])+18*f.S-y)>70*f.S))&&
+      plan.every(p=>Math.hypot(f.X(p.u)-x,f.Y(p.v)-y)>(p.grande&&grande?60:24)*f.S)
+    });
+    if(libre){plan.push({u,v,hS,grande,flip,roble});n++}
+   }
+  }
+ }
+ plan.sort((a,b)=>a.v-b.v);
+ planesBosque.set(clave,plan);return plan
+}
+function bosqueSenderos(g){
+ for(const p of planBosque()){
+  if(p.grande)continue;
+  const x=X(p.u),y=Y(p.v),h=p.hS*S;
+  if(x<-h*1.2||x>W+h*1.2||fueraDeZona(x,y,h*1.2))continue;
+  arte(g,p.flip?'shrub1':'fern2',x,y,h,p.flip)
+ }
+}
+const claveArbol=p=>p.roble&&recursos.imagen(p.roble)?p.roble:p.flip?'oak1':'oak2';
+function pintarArbolBosque(g,p,x,y,h){
+ const k=claveArbol(p),r=recursos.proporcion(k)??(atlas[k][2]/atlas[k][3]);
+ sombra(g,x+(.5-(recursos.imagen(k)?recursos.entrada(k).ancla?.[0]??.5:.5))*h*r*(p.flip?-1:1),y,h*Math.min(.43,r*.5),1,terreno().colores?.sombra);
+ arte(g,k,x,y,h,p.flip)
+}
+function arbolesBosque(g){
+ if(!terreno().bosque)return;
+ for(const p of planBosque())if(p.grande)pintarArbolBosque(g,p,X(p.u),Y(p.v),p.hS*S)
+}
+Object.assign(capasProvisionales,{interamericana,providencia:caminoProvidencia,claro:claroPuesto,senderos:redSenderos,bosque:bosqueSenderos});
+function traficoSector(t){
+ const v=datos.reducir?5:t,ancho=mundoW()+200*S,[a,b]=terreno().interamericana,h=Math.min(46*S,(Y(b)-Y(a))*1.6);
+ const curva=terreno().curva,n=curva?4*Math.ceil(anchoMundo()/5):4;
+ for(let k=0;k<n;k++){
+  const ida=k%2,x=((v*(ida?110:90)*S+k*ancho/n)%ancho)-100*S;
+  const name=['veh_car_blue','veh_car_yellow','veh_suv','veh_car_red'][k%4];
+  const px=ida?X(0)+x:X(escalaX())-x;
+  if(px<-120*S||px>W+120*S)continue;
+  let y=Y(lerp(a,b,ida?.92:.5)),giro=0;
+  if(curva){const u=(px-X(0))/uX();y+=curva(u)*uY();giro=Math.atan((curva(u+.5)-curva(u-.5))*uY()/uX())*(ida?1:-1)}
+  arte(ctx,name,px,y,h,!ida,giro)
+ }
+}
+function pintarVisitante(v){
+ const x=X(v.x),y=Y(v.y),h=90*S;
+ if(x<-h||x>W+h)return;
+ sombra(ctx,x,y,h*.3,.6);
+ const accion=v.estado==='foto'||v.estado==='ofrece';
+ const quieto=!accion&&(datos.reducir||v.pausa>0||(v.estado==='camina'&&v.cerca>0)||(v.estado==='acerca'&&!v.vel));
+ const pose=quieto?'reposo':v.estado==='acerca'?'camina':v.estado;
+ arte(ctx,v.figura,x,y,h,v.mirada<0,0,pose);
+ if(v.estado==='foto'){
+  const cx=x,cy=y-h*1.12;
+  if(recursos.imagen('iconoFoto')){arte(ctx,'iconoFoto',cx,cy,26*S);return}
+  oval(ctx,cx,cy,13*S,11*S,'#fffbed',ART.ink,1.6*S);
+  trazo(ctx,`M${cx-7*S} ${cy-3*S} h${4*S} l${2*S} ${-2.5*S} h${3*S} l${2*S} ${2.5*S} h${3*S} v${8*S} h${-14*S}Z`,'#4b5563',ART.ink,1);
+  oval(ctx,cx+S,cy+1.4*S,2.6*S,2.6*S,'#bfe6f2',ART.ink,1)
+ }else if(v.estado==='ofrece'){
+  if(recursos.imagen('comidaVisitante'))arte(ctx,'comidaVisitante',x+v.mirada*h*.34,y-h*.5,12*S);
+  else oval(ctx,x+v.mirada*h*.34,y-h*.5,7*S,5*S,'#e7b56b',ART.ink,1.4*S)
+ }
+}
+function pintarVehiculoCamino(){
+ const v=vehiculoCamino,[p0,p1]=terreno().providencia,x=X((p0+p1)/2),y=Y(v.y),h=altoVehiculoCamino(v);
+ if(x<-h*1.2||x>W+h*1.2)return;
+ const clave=(v.dir>0?'vehiculoFrente':'vehiculoEspalda')+(v.tipo+1);
+ if(recursos.imagen(clave)){sombra(ctx,x,y,h*.6,.7);arte(ctx,clave,x,y,h)}else cocheFrontal(ctx,x,y,h,v.dir,v.tipo)
+}
+function dibujablesSector(){
+ const lista=[];
+ if(terreno().bosque){
+  const px=X(estado.x),py=Y(estado.y);
+  for(const p of planBosque()){
+   if(!p.grande)continue;
+   const x=X(p.u),y=Y(p.v),h=p.hS*S,k=claveArbol(p),w=h*(recursos.proporcion(k)??atlas[k][2]/atlas[k][3]);
+   if(x<-w||x>W+w||y<-20*S||y-h>H)continue;
+   const cx=x+(.5-(recursos.imagen(k)?recursos.entrada(k).ancla?.[0]??.5:.5))*w*(p.flip?-1:1);
+   lista.push({y,x,w,h,pintar:()=>{
+    const tapa=y>py+4&&Math.abs(px-cx)<w*.45&&py>y-h-20*S;
+    ctx.save();if(tapa)ctx.globalAlpha=.53;pintarArbolBosque(ctx,p,x,y,h);ctx.restore()
+   }})
+  }
+ }
+ if(rasgo('visitantes'))for(const v of visitantes)lista.push({y:Y(v.y),x:X(v.x),w:40*S,h:90*S,pintar:()=>pintarVisitante(v)});
+ if(terreno().cerro)lista.push(...dibujablesCerro());
+ if(rasgo('providencia')&&vehiculoCamino){const h=altoVehiculoCamino(vehiculoCamino);lista.push({y:Y(vehiculoCamino.y),x:X((terreno().providencia[0]+terreno().providencia[1])/2),w:h*1.15,h,pintar:pintarVehiculoCamino})}
+ return lista
+}

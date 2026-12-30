@@ -26,7 +26,7 @@ export function cargar(carpeta=dir){
  const guiones=[...readFileSync(join(carpeta,'index.html'),'utf8').matchAll(/<script defer src="([^"?]+)\.js/g)].map(m=>m[1]);
  for(const n of guiones){
   let codigo=readFileSync(join(carpeta,n+'.js'),'utf8');
-  if(n==='paneles')codigo=codigo.split('for(const b of document.querySelectorAll')[0];
+  if(n.endsWith('paneles'))codigo=codigo.split('for(const b of document.querySelectorAll')[0];
   vm.runInContext(codigo,ctx,{filename:n+'.js'})
  }
  return {ctx,run:s=>vm.runInContext(s,ctx)}
@@ -116,7 +116,9 @@ export function validar({recursosArte,escenas,rutas,provisionales,atlas},carpeta
  for(const r of rutas)if(!escenas[r.escena||r.id])errores.push('capítulo '+r.id+': no tiene escena');
  // Peso y memoria según la sección 9 del contrato.
  const guiones=[...readFileSync(join(carpeta,'index.html'),'utf8').matchAll(/<script defer src="([^"?]+)/g)].map(m=>m[1]);
- let inicial=['index.html','estilo.css','fredoka-500.woff2','fredoka-600.woff2',...comun,...guiones].reduce((a,f)=>a+transferido(join(carpeta,f)),0);
+ // La hoja de estilo es la que pide la página: la copia publicada sin comentarios.
+ const estilo=readFileSync(join(carpeta,'index.html'),'utf8').match(/<link rel="stylesheet" href="([^"?]+)/)[1];
+ let inicial=['index.html',estilo,'fredoka-500.woff2','fredoka-600.woff2',...comun,...guiones].reduce((a,f)=>a+transferido(join(carpeta,f)),0);
  inicial+=(peso.comun||0)+(peso[rutas[0].escena||rutas[0].id]||0);
  if(inicial>LIMITES.inicial)errores.push(`la carga inicial pesa ${(inicial/KB).toFixed(0)} KB y el límite es 900 KB`);
  for(const id of Object.keys(escenas)){
@@ -832,7 +834,7 @@ test('El validador detecta tamaños, hojas, anclas, capas y capítulos incorrect
  const webp=(w,h)=>{const b=Buffer.alloc(30);b.write('RIFF',0);b.writeUInt32LE(22,4);b.write('WEBPVP8X',8);b.writeUInt32LE(10,16);b.writeUIntLE(w-1,24,3);b.writeUIntLE(h-1,27,3);return b};
  const tmp=mkdtempSync(join(tmpdir(),'arte-'));
  for(const f of ['index.html','estilo.css','fredoka-500.woff2','fredoka-600.woff2','bosque.webp','equipo.webp','equipo-campo.webp'])writeFileSync(join(tmp,f),readFileSync(join(dir,f)));
- for(const m of readFileSync(join(dir,'index.html'),'utf8').matchAll(/<script defer src="([^"?]+)/g))writeFileSync(join(tmp,m[1]),readFileSync(join(dir,m[1])));
+ mkdirSync(join(tmp,'publicado'),{recursive:true});for(const m of readFileSync(join(dir,'index.html'),'utf8').matchAll(/<(?:script defer src|link rel="stylesheet" href)="([^"?]+)/g))writeFileSync(join(tmp,m[1]),readFileSync(join(dir,m[1])));
  mkdirSync(join(tmp,'arte','comun'),{recursive:true});
  writeFileSync(join(tmp,'arte','comun','bien.webp'),webp(300,540));
  writeFileSync(join(tmp,'arte','comun','hoja.webp'),webp(256,255));
@@ -862,7 +864,7 @@ test('El presupuesto sigue la sección 9: 800 KB para el parque, 500 KB por cap�
  const webp=(w,h,kb)=>{const b=Buffer.alloc(kb*1024);b.write('RIFF',0);b.writeUInt32LE(kb*1024-8,4);b.write('WEBPVP8X',8);b.writeUInt32LE(10,16);b.writeUIntLE(w-1,24,3);b.writeUIntLE(h-1,27,3);return b};
  const tmp=mkdtempSync(join(tmpdir(),'arte-'));
  for(const f of ['index.html','estilo.css','fredoka-500.woff2','fredoka-600.woff2','bosque.webp','equipo.webp','equipo-campo.webp'])writeFileSync(join(tmp,f),readFileSync(join(dir,f)));
- for(const m of readFileSync(join(dir,'index.html'),'utf8').matchAll(/<script defer src="([^"?]+)/g))writeFileSync(join(tmp,m[1]),readFileSync(join(dir,m[1])));
+ mkdirSync(join(tmp,'publicado'),{recursive:true});for(const m of readFileSync(join(dir,'index.html'),'utf8').matchAll(/<(?:script defer src|link rel="stylesheet" href)="([^"?]+)/g))writeFileSync(join(tmp,m[1]),readFileSync(join(dir,m[1])));
  mkdirSync(join(tmp,'arte','parque'),{recursive:true});mkdirSync(join(tmp,'arte','cap4-turbera'),{recursive:true});
  for(const [n,kb] of [['a',300],['b',300],['c',150],['d',260],['e',260]])writeFileSync(join(tmp,'arte','parque',n+'.webp'),webp(64,64,kb));
  writeFileSync(join(tmp,'arte','cap4-turbera','t.webp'),webp(64,64,260));
