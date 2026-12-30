@@ -480,7 +480,8 @@ const escenas={
   providencia:[88.4,92],
   // Los ambientes cambian de nombre en la pantalla sin pausa: hasta qué abscisa llega cada uno.
   ambientes:[{id:'robledal',nombre:'El robledal',hasta:30},{id:'senderos',nombre:'Los senderos',hasta:71},{id:'puesto',nombre:'El puesto',hasta:101}],
-  claro:{cesped:[79,34,9,22],parqueo:[76,87.5,40,52]},
+  // parqueo: rectángulo del lastre en el terreno; el dibujo se centra en él y mide altoParqueo × 2·altoParqueo en S.
+  claro:{cesped:[79,34,9,22],parqueo:[73,85.8,47,61],altoParqueo:180},
   // Trazados donde pueden estar las personas: la red de senderos y el paseo del claro. Las visitas nunca salen de ellos.
   trazados:{
    senderos:[

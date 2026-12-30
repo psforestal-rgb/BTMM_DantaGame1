@@ -213,6 +213,13 @@ function caminoProvidencia(g){
  for(let i=0;i<260;i++){const x=lerp(x0-18*S,x1+18*S,rng()),y=lerp(y0,H,rng());oval(g,x,y,(1+rng()*2.4)*S,(.8+rng())*S,rng()<.6?'#8e75533d':'#fff3d466')}
  g.restore()
 }
+// Alto del dibujo del estacionamiento en píxeles. Los carros estacionados miden 0,29 de ese alto.
+const altoParqueo=()=>(terreno().claro.altoParqueo??84)*S;
+// Vehículo del camino a Providencia: a escala de los estacionados y, de frente, nunca más ancho que el 85 % del lastre.
+function altoVehiculoCamino(v){
+ const [p0,p1]=terreno().providencia;
+ return Math.min(56*S,(X(p1)-X(p0))*.85*224/256)*(.85+v.y*.002)
+}
 function claroPuesto(g){
  // Pasto cortado alrededor del puesto, paseo del claro y estacionamiento de lastre junto al camino a Providencia.
  const {cesped:[cx,cy,rx,ry],parqueo:[a0,b0,c0,d0]}=terreno().claro;
@@ -225,10 +232,11 @@ function claroPuesto(g){
  }
  g.restore();
  const a=X(a0),b=X(b0),c=Y(c0),d=Y(d0);
- // El rectángulo del mundo cambia de proporción al girar. Las plazas pertenecen al
- // dibujo de 168 × 84 S, así que los autos conservan sus posiciones dentro de él.
+ // El rectángulo del mundo cambia de proporción al girar. Las plazas pertenecen al dibujo de
+ // 2·altoParqueo × altoParqueo S, así que los autos conservan sus posiciones dentro de él.
+ const alto=altoParqueo();
  if(recursos.imagen('estacionamientoParque')){
-  const x=(a+b)/2,y=(c+d)/2,alto=84*S,ancho=alto*2,h=alto*.29;
+  const x=(a+b)/2,y=(c+d)/2,ancho=alto*2,h=alto*.29;
   // Acceso de lastre por el lado derecho, en la misma capa estática del suelo.
   const inicio=x+ancho*.45,fin=X(terreno().providencia[0]);
   if(fin>inicio){
@@ -245,7 +253,7 @@ function claroPuesto(g){
  g.beginPath();g.roundRect?g.roundRect(a,c,b-a,d-c,10*S):g.rect(a,c,b-a,d-c);g.fill();g.stroke();
  for(let i=1;i<5;i++){const x=lerp(a,b,i/5);linea(g,x,c+6*S,x,c+(d-c)*.45,'#fffbe8',2*S);linea(g,x,d-6*S,x,d-(d-c)*.45,'#fffbe8',2*S)}
  g.restore()
- const h=Math.min(40*S,rect.h*.16);
+ const h=Math.min(alto*.29,(d-c)*.8);
  arte(g,'veh_suv',lerp(a,b,.3),lerp(c,d,.44),h);arte(g,'veh_car_red',lerp(a,b,.7),lerp(c,d,.44),h,true);
  arte(g,'veh_sinac_r',lerp(a,b,.5),d-4*S,h)
 }
@@ -400,7 +408,8 @@ Object.assign(capasProvisionales,{interamericana,providencia:caminoProvidencia,c
 // Tránsito de la Interamericana de lado a lado del mundo, por los dos carriles. En Vida libre hay cuatro vehículos cada
 // cinco pantallas, con la misma velocidad, y cada uno sigue la curva de la calzada sin salir de su carril.
 function traficoSector(t){
- const v=datos.reducir?5:t,ancho=mundoW()+200*S,[a,b]=terreno().interamericana,h=Math.min(36*S,rect.h*.15,(Y(b)-Y(a))*1.6);
+ // Más lejos que el parqueo, así que nunca más altos que sus carros; la calzada sigue poniendo el límite.
+ const v=datos.reducir?5:t,ancho=mundoW()+200*S,[a,b]=terreno().interamericana,h=Math.min(46*S,(Y(b)-Y(a))*1.6);
  const curva=terreno().curva,n=curva?4*Math.ceil(anchoMundo()/5):4;
  for(let k=0;k<n;k++){
   const ida=k%2,x=((v*(ida?110:90)*S+k*ancho/n)%ancho)-100*S;
@@ -435,8 +444,8 @@ function pintarVisitante(v){
  }
 }
 function pintarVehiculoCamino(){
- const v=vehiculoCamino,[p0,p1]=terreno().providencia,x=X((p0+p1)/2),y=Y(v.y),h=Math.min(38*S,rect.h*.17)*(.85+v.y*.002);
- if(x<-60*S||x>W+60*S)return;
+ const v=vehiculoCamino,[p0,p1]=terreno().providencia,x=X((p0+p1)/2),y=Y(v.y),h=altoVehiculoCamino(v);
+ if(x<-h*1.2||x>W+h*1.2)return;
  // Con arte: vista de frente cuando baja hacia la cámara y de espaldas cuando sube hacia la Interamericana.
  const clave=(v.dir>0?'vehiculoFrente':'vehiculoEspalda')+(v.tipo+1);
  if(recursos.imagen(clave)){sombra(ctx,x,y,h*.6,.7);arte(ctx,clave,x,y,h)}else cocheFrontal(ctx,x,y,h,v.dir,v.tipo)
@@ -460,6 +469,6 @@ function dibujablesSector(){
  }
  if(rasgo('visitantes'))for(const v of visitantes)lista.push({y:Y(v.y),x:X(v.x),w:40*S,h:90*S,pintar:()=>pintarVisitante(v)});
  if(terreno().cerro)lista.push(...dibujablesCerro());
- if(rasgo('providencia')&&vehiculoCamino)lista.push({y:Y(vehiculoCamino.y),x:X((terreno().providencia[0]+terreno().providencia[1])/2),w:50*S,h:40*S,pintar:pintarVehiculoCamino});
+ if(rasgo('providencia')&&vehiculoCamino){const h=altoVehiculoCamino(vehiculoCamino);lista.push({y:Y(vehiculoCamino.y),x:X((terreno().providencia[0]+terreno().providencia[1])/2),w:h*1.15,h,pintar:pintarVehiculoCamino})}
  return lista
 }

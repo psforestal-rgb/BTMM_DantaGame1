@@ -372,7 +372,7 @@ function ambientesEste(g){
 // Permanecen fuera de los recorridos de las visitas. No son objetivos ni obstáculos.
 // Lentes acompaña a la cabaña, también en los capítulos de Aventura.
 const guardasDelCerro=[
- ['gp_1_visera',44.8,63],['gp_3_rizada',74.75,43.7],['gp_4_gorro',244.1,56.3]
+ ['gp_1_visera',44.8,63],['gp_3_rizada',73.8,42.6],['gp_4_gorro',244.1,56.3]
 ];
 function dibujablesCerro(){
  if(!enCerro())return [];

@@ -50,10 +50,12 @@ const creditos={
 // tres zonas de juego de alto (escena 'parque'). Las mismas piezas sirven en Aventura (capítulo 2) y en Vida libre,
 // así que el mismo árbol, la cabaña o la curva del sendero quedan en el mismo sitio en los dos modos.
 // Oeste a este: robledal (0 a 30), senderos (30 a 71), claro del puesto (71 a 88) y camino a Providencia (88,4 a 92).
-// La segunda dalia crece al oeste del estacionamiento (abscisas 76 a 87,5): en (84, 54) tapaba un espacio y un vehículo.
+// La Casa de Guardaparques y el estacionamiento tienen la escala de las personas: la puerta mide unos ocho décimos del
+// alto de una guardaparques y los carros del parqueo, unos seis décimos. La segunda dalia crece al oeste del
+// estacionamiento y el pizote busca comida al sur, fuera del lastre, en vertical y en horizontal.
 const lugaresParque=[
- ['casa','cabin',79,17,112,'guarda'],['flor','dalia',71,44,98,'dalia'],['otra','dalia2',74,60,87,'colibri'],
- ['pizote','coati',76,72,54,'pizote'],['mata','hojas',86,78,64],
+ ['casa','cabin',79,17,224,'guarda'],['flor','dalia',71,44,98,'dalia'],['otra','dalia2',67,58,87,'colibri'],
+ ['pizote','coati',73,80,54,'pizote'],['mata','hojas',86,78,64],
  ['macolla','bambu',49,46,78,'bambu'],['baya','bayas',59,88,68,'frutos'],['helecho','fern1',38,90,50],['arbusto','arbusto',64,48,58],
  ['hoja','hoja',23,48,55,'roble'],['arbol','robleVeterano',12,30,180,'roble'],['ave','quetzal',19,15,46,'quetzal'],
  ['fruto','bellota',8,64,62,'bellota'],['refugio','oak2',5,88,150],['matorral','arbusto',17,80,52]
@@ -62,7 +64,7 @@ const rutas=[
  // Capítulo 1. Al volver a la cabaña: El concierto del amanecer (explora/concierto.js). La actividad reemplaza la pregunta
  // final: al terminarla se cierra el capítulo con la lámina A distancia; final conserva la lámina y el cierre.
  {id:'despertar',aventura:1,rasgos:['colibri'],microjuego:'concierto',nombre:'El despertar',arte:'dalia',luz:'mañana',inicio:[49,64],objetos:[
- ['casa','cabin',48,10,112,'guarda'],['flor','dalia',22,50,98,'dalia'],['otra','dalia2',81,24,87,'colibri'],
+ ['casa','cabin',48,10,224,'guarda'],['flor','dalia',22,50,98,'dalia'],['otra','dalia2',81,24,87,'colibri'],
  ['pizote','coati',18,91,54,'pizote'],['roseta','arbusto',78,84,75],['mata','hojas',64,49,64],['roble','oak2',11,8,133]],
  pasos:[
  ['flor','Buscá tres flores lilas','Buscá la planta alta de tres flores','Fijate en las flores que están juntas al final de un tallo alto.','¡Dalia imperial! Mirá sus hojas divididas.'],
