@@ -1574,7 +1574,7 @@ test('El parqueo mantiene cada carro dentro de su espacio en las dos orientacion
   arte=(g,k,x,y,h)=>{vistas[k]=[x,y,h]};
   claroPuesto(g);
   const [x,y,alto]=vistas.estacionamientoParque;
-  assert.equal(alto,84*S);
+  assert.equal(alto,terreno().claro.altoParqueo*S);
   const [a,b,c,d]=terreno().claro.parqueo;
   assert.equal(x,(X(a)+X(b))/2);assert.equal(y,(Y(c)+Y(d))/2);
   const acceso=g.llamadas.find(l=>l[0]==='fillRect');
@@ -1593,6 +1593,36 @@ test('El parqueo mantiene cada carro dentro de su espacio en las dos orientacion
   for(const k of Object.keys(vistas))delete vistas[k];
   claroPuesto(g);assert.deepEqual(Object.keys(vistas),['veh_suv','veh_car_red','veh_sinac_r'])
  `)
+});
+test('La Casa de Guardaparques, el parqueo y los carros tienen la escala de las personas en las dos orientaciones',()=>{
+ for(const [w,h] of [[320,568],[390,844],[844,390],[873,393],[1363,936]])mundo(w,h).run(`(()=>{
+  iniciar(R('parque'),true);estado.x=80;estado.y=55;centrarCamara();
+  // Una persona mide 90 S (visitas y guardaparques). La puerta del puesto ocupa 0,31 del alto del dibujo.
+  const persona=90*S,casa=objetos().find(o=>o.id==='casa');
+  assert.ok(casa.h*.31>=.75*persona,'puerta de '+(casa.h*.31/S).toFixed(0)+' S');
+  const alto=altoParqueo(),estacionado=alto*.29;
+  assert.ok(estacionado>=.55*persona&&estacionado<=persona,'carro estacionado de '+(estacionado/S).toFixed(0)+' S');
+  // La Interamericana queda más lejos: sus carros nunca son más altos que los estacionados.
+  const [a,b]=terreno().interamericana;
+  assert.ok(Math.min(46*S,(Y(b)-Y(a))*1.6)<=estacionado+1e-9);
+  // El carro del camino a Providencia cabe de frente en el lastre.
+  const [p0,p1]=terreno().providencia;
+  for(const y of [10,50,100]){const k=.85+y*.002,hv=altoVehiculoCamino({y});assert.ok(hv*256/224<=(X(p1)-X(p0))*.85*k+1e-6&&hv<=56*S*k+1e-6,'carro del camino')}
+  // Nada del claro queda sobre el lastre ni el lastre sobre el camino a Providencia o la Interamericana.
+  const [a0,b0,c0,d0]=terreno().claro.parqueo,x=(X(a0)+X(b0))/2,y=(Y(c0)+Y(d0))/2,P=[x-alto,y-alto/2,2*alto,alto];
+  assert.ok(P[0]+P[2]<=X(p0)+1e-6,'el lastre no entra al camino');
+  assert.ok(P[1]>casa.y,'el lastre queda frente a la casa');
+  const cruzan=(p,q)=>p[0]<q[0]+q[2]&&q[0]<p[0]+p[2]&&p[1]<q[1]+q[3]&&q[1]<p[1]+p[3];
+  for(const o of objetos().filter(o=>['flor','otra','mata','pizote','casa'].includes(o.id))){
+   const caja=[(o.cx??o.x)-o.w/2,o.y-o.h,o.w,o.h];
+   assert.ok(!cruzan(caja,P),o.id+' sobre el estacionamiento')
+  }
+  // Las guardaparques del claro quedan fuera del lastre: Chaleco a su lado y Lentes junto a la casa.
+  for(const [k,u,v] of guardasDelCerro.filter(g=>g[1]<100)){
+   const gx=X(u),gy=Y(v);assert.ok(!(gx>P[0]&&gx<P[0]+P[2]&&gy>P[1]&&gy<P[1]+P[3]),k)
+  }
+  const lx=casa.x-casa.w*.5-8*S,ly=casa.y+8*S;assert.ok(!(lx>P[0]&&lx<P[0]+P[2]&&ly>P[1]&&ly<P[1]+P[3]),'Lentes')
+ })()`)
 });
 test('El camino a Providencia elige la vista correcta de cada vehículo y mantiene el dibujo provisional',()=>{
  mundo(390,844).run(`
@@ -3774,9 +3804,11 @@ test('Vuelo · el pico sigue el centro de la dalia en ambas tomas, incluso cuand
 test('Vuelo · se tocan las aves en el aire sin mover el objetivo, la percha ni la flor',()=>{
  for(const [w,h] of [[320,568],[390,844],[844,390],[1024,768]])mundo(w,h).run(`(()=>{
   iniciar(R('parque'),true);datos.reducir=false;
+  // La segunda dalia del claro, donde la pone el terreno.
+  const DALIA=lugaresParque.find(o=>o[0]==='otra');
   for(const id of ['ave','otra']){
    const q=id==='ave';
-   estado.x=q?21.3:75;estado.y=q?20:63;centrarCamara();
+   estado.x=q?21.3:DALIA[2]+1;estado.y=q?20:DALIA[3]+3;centrarCamara();
    const o=objetos().find(o=>o.id===id),fijo=[o.x,o.y,o.cx,o.w,o.h];
    for(const t of [1.63,2.6,3.12,3.49,4.21,4.79,5,5.6]){
     tiempoLibre=t;const v=aveDelCerro(o);
@@ -3788,7 +3820,7 @@ test('Vuelo · se tocan las aves en el aire sin mover el objetivo, la percha ni 
     const y=q?o.y-o.h*.475+(v.y-35)*o.h/172:o.y+o.h/108*(v.y-11);
     assert.equal(encontrar(x,y)?.id,id);
     if(q&&t===3.12){observar();ir(x,y,true);assert.ok(datos.album.includes('quetzal'))}
-    if(!q&&t===1.63){ir(x,y,true);assert.deepEqual([destino.x,destino.y,destino.id],[74,60,'otra']);dejarControl()}
+    if(!q&&t===1.63){ir(x,y,true);assert.deepEqual([destino.x,destino.y,destino.id],[DALIA[2],DALIA[3],'otra']);dejarControl()}
    }
   }
  })()`)
@@ -3903,7 +3935,8 @@ test('Móvil · un toque breve al quetzal se confirma al levantar el dedo aunque
 });
 test('Móvil · la dalia sigue en su lugar y un arrastre o la cancelación del toque no capturan al ave',()=>{
  mundo(390,844).run(`(()=>{
-  iniciar(R('parque'),true);datos.reducir=false;estado.x=75;estado.y=63;centrarCamara();
+  const DALIA=lugaresParque.find(o=>o[0]==='otra');
+  iniciar(R('parque'),true);datos.reducir=false;estado.x=DALIA[2]+1;estado.y=DALIA[3]+3;centrarCamara();
   datos.mando='tocar';tiempoLibre=1.6;
   const o=objetos().find(a=>a.id==='otra'),v=aveDelCerro(o);
   const e={isPrimary:true,pointerId:9,clientX:o.x+o.h/108*v.x,clientY:o.y+o.h/108*(v.y-11),preventDefault(){}};
@@ -3917,7 +3950,7 @@ test('Móvil · la dalia sigue en su lugar y un arrastre o la cancelación del t
   canvas.events.pointerdown(e);canvas.events.pointermove(lejos);canvas.events.pointerup(lejos);
   assert.equal(destino?.id,null);dejarControl();
   canvas.events.pointerdown(e);tiempoLibre+=.2;canvas.events.pointerup(e);
-  assert.deepEqual([destino.id,destino.x,destino.y],['otra',74,60]);
+  assert.deepEqual([destino.id,destino.x,destino.y],['otra',DALIA[2],DALIA[3]]);
   canvas.events.lostpointercapture(e);assert.equal(destino.id,'otra')
  })()`)
 });
