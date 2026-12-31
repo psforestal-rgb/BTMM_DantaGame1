@@ -308,7 +308,8 @@ function sinAcercarse(o){
 }
 function bahiaCerro(px,py){
  const u=(px-X(0))/uX(),v=(py-Y(0))/uY();
- return planoCerro.bahias.some(([a,b,m,n])=>u>=a-.8&&u<=b+.8&&v>=m-3&&v<=n+.8)
+ const e=estira();
+ return planoCerro.bahias.some(([a,b,m,n])=>{const c=(a+b)/2,r=((b-a)/2+.8)/e;return u>=c-r&&u<=c+r&&v>=m-3&&v<=n+.8})
 }
 function ir(px,py,tocar,objetivo=null){
  if(!juega||panel.open||espera>0)return;

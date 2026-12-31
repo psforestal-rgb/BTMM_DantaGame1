@@ -4262,8 +4262,8 @@ test('Grandes · los capítulos de una pantalla miden tres en Grandes, con sus h
    reiniciarMosaico(id,base());assert.equal(mosaico.grupos.length,3,id);
    for(let x=2;x<=98;x+=4){estado.x=x;centrarCamara();anticipar(1e9);assert.ok(mosaico.bytes<=TOTAL_MAX,id+' memoria '+mosaico.bytes)}
   }
-  // El capítulo 2 conserva sus cinco pantallas y Vida libre sus trece en los dos niveles.
-  for(const peques of [true,false]){datos.peques=peques;iniciar(R('senderos'));assert.equal(anchoMundo(),5);iniciar(R('parque'),true);assert.equal(anchoMundo(),13)}
+  // El capítulo 2 conserva sus cinco pantallas en los dos niveles; Vida libre mide trece en Peques y 39 en Grandes.
+  for(const peques of [true,false]){datos.peques=peques;iniciar(R('senderos'));assert.equal(anchoMundo(),5);iniciar(R('parque'),true);assert.equal(anchoMundo(),peques?13:39)}
   // La charca y el barro de la turbera miden lo mismo en Peques y en Grandes: se separan, no se estiran.
   const medir=peques=>{datos.peques=peques;iniciar(R('turbera'));const c=espacioCharca(X(79),Y(84)),b=espacioBarro();return [c.w,c.h,b.w,b.h]};
   const [p,g]=[medir(true),medir(false)];
@@ -4271,5 +4271,86 @@ test('Grandes · los capítulos de una pantalla miden tres en Grandes, con sus h
   const real=recursos.imagen;recursos.imagen=k=>k==='charcaTurbera'?{}:real(k);
   const a=aguaCharca({x:X(79),y:Y(84)});recursos.imagen=real;
   if(a.real)assert.ok(a.cx-a.a>=X(0)-1e-6&&a.cx+a.a<=X(100)+1e-6,'el agua queda dentro del terreno')
+ })()`)
+});
+
+test('Grandes · Vida libre tres veces más larga: mismas posiciones, mismos tamaños en S y tres veces más bosque',()=>{
+ for(const [w,h] of [[320,568],[390,844],[844,390],[1024,768]])mundo(w,h).run(`(()=>{
+  const medir=peques=>{
+   datos.peques=peques;iniciar(R('parque'),true);const t=terreno(),c=zonaCharcaCerro(),[p0,p1]=t.providencia;
+   const b=planoCerro.bahias[0],cb=(b[0]+b[1])/2,rb=(b[1]-b[0])/2/estira();
+   return {ancho:anchoMundo(),ux:uX()/S,estira:estira(),charca:[c.w,c.h],lastre:X(p1)-X(p0),claro:X(t.claro.cesped[0]+t.claro.cesped[2])-X(t.claro.cesped[0]),
+    parqueo:X(t.claro.parqueo[1])-X(t.claro.parqueo[0]),bahia:X(cb+rb)-X(cb-rb),orilla:X(orillaCamino()[1])-X(orillaCamino()[0]),
+    bosque:planBosque().length,plantas:plantasCerro().length,visitasBahia:t.trazados.bahias.map(l=>{const c=planoCerro.bahias.map(q=>(q[0]+q[1])/2).find(c=>Math.abs(c-l[0][0])<6);return l.map(([u])=>X(u)-X(c))})}
+  };
+  const p=medir(true),g=medir(false);
+  assert.deepEqual([p.ancho,g.ancho,p.estira,g.estira],[13,39,1,3]);
+  assert.ok(Math.abs(p.ux-30)<1e-9&&Math.abs(g.ux-90)<1e-9,'una unidad mide 30 S en Peques y 90 S en Grandes');
+  // Lo que tiene tamaño propio mide lo mismo en S en los dos niveles.
+  for(const k of ['lastre','claro','parqueo','bahia','orilla'])assert.ok(Math.abs(p[k]-g[k])<1e-6,k+' '+p[k]+' '+g[k]);
+  assert.ok(Math.abs(p.charca[0]-g.charca[0])<1e-6&&Math.abs(p.charca[1]-g.charca[1])<1e-6,'charca');
+  // Las visitas de las bahías caminan dentro de la bahía angosta.
+  for(const l of g.visitasBahia)for(const x of l)assert.ok(Math.abs(x)<=g.bahia/2+1e-6,'visita dentro de la bahía');
+  // El bosque y las plantas del este crecen en proporción: la misma densidad por pantalla.
+  assert.ok(g.bosque>=p.bosque*2.7,'bosque '+p.bosque+' → '+g.bosque);assert.ok(g.plantas>=p.plantas*2.7,'plantas '+p.plantas+' → '+g.plantas);
+  // Los robles, puyas y rocas del este suman vecinos en Grandes, fuera de la calzada, de las bahías y de los objetos.
+  datos.peques=false;iniciar(R('parque'),true);const altos=altosDelCerro();assert.ok(altos.length>altosCerro.length+8,'altos '+altos.length);
+  for(const [k,u,v] of altos.slice(altosCerro.length)){
+   assert.ok(v>planoCerro.asfalto[1]+transversalCerro(u)+8,k+' lejos de la calzada');
+   assert.ok(!lugaresCerro.some(o=>Math.abs(o[2]-u)*3<3.2&&Math.abs(o[3]-v)<5),k+' lejos de los objetos');
+   assert.ok(!planoCerro.bahias.some(([a,b,m,n])=>u>a-1&&u<b+1&&v<n+4),k+' fuera de las bahías')
+  }
+  // Mismas posiciones: los ambientes, los objetos y el paseo guardado valen en los dos niveles.
+  datos.peques=false;iniciar(R('parque'),true);
+  for(const a of ambientesCerro){estado.x=a.x;estado.y=a.y;assert.equal(ambienteActual().id,a.id)}
+  const q=restaurarPaseo({v:2,x:131.6,y:76,dir:-1,reloj:12});assert.deepEqual([q.x,q.y,q.dir],[131.6,76,-1]);
+  // Cada búsqueda de Vida libre se encuentra caminando, suma su punto y queda en el álbum, también en el Cerro largo.
+  elegirMando('derecha');
+  for(const [x0,y0] of [[79,40],[125,60],[200,40]]){
+   if(panel.open)cerrar();estado.x=x0;estado.y=y0;retoLibre();const antes=datos.libres,id=libreId;
+   for(let n=0;n<60*240&&datos.libres===antes;n++){
+    const m=objetos().find(o=>o.id===libreId),dx=m.x-X(estado.x),dy=m.y-Y(estado.y);teclas.clear();
+    if(Math.abs(dx)>4)teclas.add(dx>0?'ArrowRight':'ArrowLeft');if(Math.abs(dy)>4)teclas.add(dy>0?'ArrowDown':'ArrowUp');avanzar(1/60)
+   }
+   teclas.clear();sim(3);assert.ok(datos.libres>antes,'se encontró '+id+' '+W+'×'+H+' '+[estado.x,estado.y,objetos().find(o=>o.id===id)?.x-X(estado.x),objetos().find(o=>o.id===id)?.y-Y(estado.y),libreId]);
+   const lamina=fase().objetos.find(o=>o[0]===id)?.[5];if(lamina)assert.ok(datos.album.includes(lamina),'lámina '+lamina)
+  }
+  // La charca moja en el mismo punto y el toque sobre la bahía abre Vigilantes del páramo.
+  estado.x=planoCerro.charca[0];estado.y=planoCerro.charca[1];centrarCamara();assert.ok(nivelCharca()>.9,'la danta se baña en el centro de la charca');
+  estado.x=planoCerro.charca[0]+planoCerro.charca[2]*.9;assert.equal(nivelCharca(),0,'fuera de la charca angosta no moja');
+  const b=planoCerro.bahias[0];estado.x=(b[0]+b[1])/2;estado.y=20;centrarCamara();
+  assert.ok(bahiaCerro(X((b[0]+b[1])/2),Y((b[2]+b[3])/2)),'la bahía se toca');assert.ok(!bahiaCerro(X(b[0]),Y((b[2]+b[3])/2)),'fuera de la bahía angosta no');
+  // La cámara recorre las 39 pantallas y la memoria de teselas no pasa del tope.
+  globalThis.Path2D=class{constructor(){return new Proxy({},{get:()=>()=>{}})}};
+  const lienzo=()=>${grabadora()};document.createElement=()=>{const g=lienzo();return {width:0,height:0,getContext:()=>g}};
+  const esc=escenas.parque,base={home:false,i:estado.ruta,tema:esc.paleta,colores:esc.colores,horizonte:esc.horizonte,y:H*esc.horizonte,inicio:H*esc.horizonte+.049*H,semilla:esc.semilla};
+  reiniciarMosaico('parque',base);
+  for(let x=2;x<=258;x+=6){estado.x=x;estado.y=x%12?30:80;centrarCamara();anticipar(1e9);assert.ok(mosaico.bytes<=TOTAL_MAX,'memoria '+mosaico.bytes)}
+  estado.x=258;centrarCamara();assert.ok(Math.abs(mundoW()-23400*S)<1e-6,"23 400 S de ancho");assert.ok(Math.abs(cam.x-camMax())<1e-6,"la cámara llega al borde este")
+ })()`)
+});
+test('Grandes · el paseo guiado recorre el Cerro largo y encuadra la torre y el quetzal en cada parada',()=>{
+ for(const [w,h] of [[320,568],[390,844],[844,390],[1024,768]])mundo(w,h).run(`(()=>{
+  datos.peques=false;iniciar(R('parque'),true);datos.reducir=false;esperaCamino=1e9;
+  const [u,v,alto]=planoCerro.torre,ave=fase().objetos.find(o=>o[1]==='quetzal');
+  assert.ok(paseoGuiado());const paradas=[],vistas=[];let cuadros=0;
+  for(let n=0;n<60*900&&viaje;n++,cuadros++){
+   const i=viaje.i;avanzar(1/60);
+   assert.ok(estado.y>=planoCerro.limiteNorte);
+   if(viaje&&viaje.i===i)continue;
+   const id=viaje?viaje.etapas[i].id:'puesto';paradas.push(id);
+   if(id!=='paramo'&&id!=='robledal')continue;
+   vistas.push(id);sim(1);
+   const torre=id==='paramo',x=torre?X(u):X(ave[2]),y=torre?Y(v+transversalCerro(u)):Y(ave[3]),altoPx=(torre?alto:ave[4]*1.94)*S;
+   assert.ok(y-altoPx>0&&y<H,id+' completo en vertical '+W+'×'+H);
+   assert.ok(x>altoPx*.4&&x<W-altoPx*.4,id+' dentro del ancho '+W+'×'+H)
+  }
+  assert.deepEqual(vistas,['paramo','paramo','robledal']);
+  assert.equal(viaje,null);assert.equal(ambienteActual().id,'puesto');
+  // Guardar a mitad del paseo y recuperarlo da las mismas etapas en Grandes.
+  assert.ok(paseoGuiado());for(let n=0;n<60*40;n++)avanzar(1/60);
+  const g=restaurarPaseo(JSON.parse(JSON.stringify({v:2,x:estado.x,y:estado.y,dir:estado.dir,reloj:0,...tramoGuardado(viaje)})));
+  const r=recuperarViaje(g.tramo);assert.equal(JSON.stringify(r.etapas),JSON.stringify(viaje.etapas));
+  globalThis.__cuadrosGrandes=cuadros
  })()`)
 });
