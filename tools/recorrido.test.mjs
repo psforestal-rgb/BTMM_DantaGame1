@@ -166,6 +166,30 @@ test('Portada · paseo anterior, ruta extra, acceso por el cuaderno y por la pau
  assert.equal(lista('campo-album').length,4);atras();assert.equal(run('vista'),'pausa');run('casa()');
  ids.jugar.tocar();assert.equal(run('fase().id'),'jardinera');assert.equal(run('estado.paso'),1)
 });
+test('Empezar de nuevo · se abre desde la pausa de un capítulo y de Vida libre, y desde Ajustes y ayuda',()=>{
+ const {ids,run}=juego(320,568);
+ const boton=t=>todos(ids.contenido).find(n=>n.tagName==='BUTTON'&&texto(n)===t);
+ const comprobarPausa=()=>{
+  ids.pausa.tocar();assert.equal(run('vista'),'pausa');
+  // Está en la misma pausa, entre Ajustes y ayuda y Volver al inicio.
+  const nombres=todos(ids.contenido).filter(n=>n.tagName==='BUTTON').map(texto);
+  assert.deepEqual(nombres.slice(-3),['Ajustes y ayuda','Empezar de nuevo','Volver al inicio']);
+  boton('Empezar de nuevo').tocar();assert.equal(ids.contenido.querySelector('h2').textContent,'Empezar de nuevo');
+  for(const t of ['Solo los capítulos','Solo Vida libre','Todo el juego'])assert.ok(boton(t),t);
+  boton('Solo Vida libre').tocar();assert.ok(boton('No, volver'));boton('No, volver').tocar();
+  boton('Volver a la pausa').tocar();assert.equal(run('vista'),'pausa');
+  // Desde Ajustes y ayuda vuelve a Ajustes.
+  boton('Ajustes y ayuda').tocar();boton('Empezar de nuevo').tocar();assert.ok(boton('Volver a Ajustes'));
+  run('cerrar()')
+ };
+ ids.jugar.tocar();assert.equal(run('fase().id'),'despertar');comprobarPausa();run('casa()');
+ ids.libreInicio.tocar();assert(run('libre'));comprobarPausa();
+ // Borrar desde la pausa sale de la partida y deja la portada.
+ ids.pausa.tocar();boton('Empezar de nuevo').tocar();boton('Solo Vida libre').tocar();boton('Sí, borrar Vida libre').tocar();
+ assert(!run('juega'));assert.equal(run('datos.paseo'),null);
+ // Desde la portada, Ajustes y ayuda también lo ofrece.
+ run('cerrar()');ids.ajustes.tocar();assert.ok(boton('Empezar de nuevo'))
+});
 test('Portada · sin almacenamiento se puede alternar durante la sesión',()=>{
  const {ids,run}=juego(390,844,null);
  assert(run('sinGuardar'));ids.jugar.tocar();run('estado.paso=2;casa()');ids.libreInicio.tocar();run('casa()');
@@ -303,7 +327,7 @@ test('Continuidad · una recarga recupera el viaje en pausa, con la parada corre
   assert.equal(otro.run('vista'),'pausa');assert.equal(destinoActivo(otro),id);assert.equal(posicionActual(otro),p);
   assert.equal(otro.run('viaje.etapas.length'),prev?12:11);
   assert.equal(otro.run('viaje.etapas.at(-2).x'),horizontal?23.8:21.3);
-  assert.equal(otro.run('viaje.etapas[viaje.i].x'),[1,5].includes(indice)?(indice===1?159:167.4):indice===9?(horizontal?23.8:21.3):79);
+  assert.equal(otro.run('viaje.etapas[viaje.i].x'),[1,5].includes(indice)?(indice===1?159.7:166.7):indice===9?(horizontal?23.8:21.3):79);
   assert(otro.run('pistasVistas.has("turbera")'));
   otro.run('avanzar(1)');assert.equal(posicionActual(otro),p);
   botonPaseo(otro,'Seguir el paseo');otro.run('avanzar(.25)');assert.equal(otro.run('viaje.parada'),1)

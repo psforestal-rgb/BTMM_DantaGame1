@@ -16,7 +16,7 @@ function charSprite(id){
  c.getContext('2d').drawImage(bitmap,x,y,w,h,0,0,w,h);let item={canvas:c,w,h};sprites.set(id,item);return item
 }
 // Claves nuevas del arte que todavía no tienen dibujo propio: mientras no llega el WebP se usa este dibujo del atlas.
-const sustitutos={robleVeterano:'oak1',robleAdulto:'oak2',robleJoven:'oak1',visitanteCamara:'tour_cam',visitanteComida:'visitor',visitanteSaluda:'tour_wave'};
+const sustitutos={robleVeterano:'oak1',robleAdulto:'oak2',robleJoven:'oak1',visitanteCamara:'tour_cam',visitanteComida:'visitor',visitanteSaluda:'tour_wave',vecinaPoblado:'tour_wave'};
 const provisionalDe=k=>atlas[k]?k:sustitutos[k]||k;
 // Un recurso registrado en escenas.js reemplaza al provisional con la misma clave (salvo la danta).
 // estado elige las celdas de un personaje con hoja de fotogramas por estados (ver recursos.js).
@@ -40,15 +40,17 @@ function muestra(k){
 }
 // Mundo y cámara. Un capítulo con mundo.ancho mayor que 1 es más ancho que la pantalla y la cámara sigue a la danta.
 // Las abscisas van de 0 a 100 sobre todo el mundo, salvo en el de Vida libre, que va de 0 a 260 (mundo.escala, ver
-// corredor.js): en el parque y en Vida libre una unidad mide lo mismo, la vigésima parte del ancho de la zona de juego.
+// corredor.js). En el parque y en Vida libre una unidad mide 30 S de ancho y 14 S de alto en cualquier pantalla.
 const cam={x:0,y:0};
 const mundoActual=()=>juega?terreno().mundo:null;
 function anchoMundo(){return mundoActual()?.ancho||1}
 function altoMundo(){return mundoActual()?.alto||1}
 function escalaX(){return mundoActual()?.escala||100}
 const mundoGrande=()=>anchoMundo()>1||altoMundo()>1;
-function mundoW(){return rect.w*anchoMundo()}
-function mundoH(){return rect.h*altoMundo()}
+// El parque y Vida libre tienen medida fija en S (mundo.sx y mundo.sy por unidad), igual en vertical, en horizontal y en tableta:
+// los caminos, el claro y las distancias guardan su proporción con las personas al girar el teléfono.
+function mundoW(){const m=mundoActual();return m?.sx?m.sx*S*escalaX():rect.w*anchoMundo()}
+function mundoH(){const m=mundoActual();return m?.sy?m.sy*S*100:rect.h*altoMundo()}
 // Píxeles por unidad del terreno en cada eje.
 function uX(){return mundoW()/escalaX()}
 function uY(){return mundoH()/100}
@@ -177,12 +179,24 @@ const lienzoNulo=new Proxy(function(){},{get:(t,k)=>k===Symbol.toPrimitive?()=>0
    charca de baño y un barro libre para las huellas, en los lienzos estáticos. Las tres zonas cambian de encuadre al
    girar la pantalla. Solo la charca de (79, 84) moja (nivelCharca). Con el WebP de una zona se usa el archivo, apoyado
    por su ancla en el centro de la zona; sin él, el respaldo provisional. */
+// Las zonas de la turbera guardan la proporción de su dibujo: una sola escala, la media geométrica de las dos que pedía
+// el encuadre y nunca menos del 90 % de su alto (la danta necesita ese fondo para bañarse), así el área casi no cambia y
+// el agua, el barro y la laguna no se estiran al girar. El centro no se mueve
+// (la danta llega al agua en el mismo punto), la zona nunca pasa de la fracción del ancho indicada y el agua no sale de lado.
+function proporcionZona(k,z,maxW=rect.w*.62){
+ const e=recursos.entrada?.(k);
+ if(!(e?.ancho>0&&e?.alto>0))return z;
+ const sy=z.h/e.alto;let s=Math.min(Math.max(Math.sqrt(z.w/e.ancho*sy),sy*.9),maxW/e.ancho);
+ // Si el dibujo marca su agua, el agua entera queda dentro del rectángulo de juego (la orilla sí puede salir).
+ if(Array.isArray(e.agua)){const [cx,,rx]=e.agua,o=(e.ancla||[.5,.5])[0]*e.ancho;s=Math.min(s,(z.cx-rect.x)/Math.max(1,o-cx+rx),(rect.x+rect.w-z.cx)/Math.max(1,cx+rx-o))}
+ return {...z,w:e.ancho*s,h:e.alto*s}
+}
 function espacioCharca(x,y){
- return {cx:x,cy:y-9*S,w:rect.w*.44,h:Math.max(.255*rect.h,Math.min(110*S,.2*rect.w),ancho?90*S:0)}
+ return proporcionZona('charcaTurbera',{cx:x,cy:y-9*S,w:rect.w*.44,h:Math.max(.255*rect.h,Math.min(110*S,.2*rect.w),ancho?90*S:0)})
 }
 // El barro del centro izquierdo, bajo el helecho. El objeto barro de la ruta (33, 66) cae dentro en los dos sentidos.
 function espacioBarro(){
- return {cx:X(ancho?30:36),cy:Y(ancho?70:63),w:S*(ancho?178:157),h:S*(ancho?62:73)}
+ return proporcionZona('barroTurbera',{cx:X(ancho?30:36),cy:Y(ancho?70:63),w:S*(ancho?178:157),h:S*(ancho?62:73)})
 }
 function dibujarZonaTurbera(g,k,x,y,w,h){
  const img=recursos.imagen(k);
@@ -218,8 +232,8 @@ function orillasTurbera(g,e){
   planta(g,rng()<.4?'arbusto':'chusquea',x,y,S*(13+16*rng()),rng()<.5);
   if(rng()<.52)planta(g,'cojin',x+8*S,y+5*S,S*(8+6*rng()),rng()<.5)
  }
- const w=rect.w*(ancho?.43:.64),h=ancho?Math.max(79*S,rect.h*.47):Math.min(rect.h*.25,92*S);
- if(!dibujarZonaTurbera(g,'lagunaTurbera',X(17),Y(10),w,h))laguna(g,X(17),Y(10),w*.42,h*.42,e?.colores);
+ const l=proporcionZona('lagunaTurbera',{cx:X(17),cy:Y(10),w:rect.w*(ancho?.43:.64),h:ancho?Math.max(79*S,rect.h*.47):Math.min(rect.h*.25,92*S)},rect.w*.7);
+ if(!dibujarZonaTurbera(g,'lagunaTurbera',l.cx,l.cy,l.w,l.h))laguna(g,l.cx,l.cy,l.w*.42,l.h*.42,e?.colores);
  const b=espacioBarro();
  if(!dibujarZonaTurbera(g,'barroTurbera',b.cx,b.cy,b.w,b.h))oval(g,b.cx,b.cy,b.w*.44,b.h*.4,'#936249');
  const a=espacioCharca(X(79),Y(84));
@@ -483,7 +497,7 @@ const capasProvisionales={
  camino(g,e,c){camino(g,e.home,c.fase??e.i)},
  pradera(g,e){
   // En Vida libre la pradera cubre solo el parque, con el mismo ancho y el mismo azar que en el capítulo 2.
-  const Wp=enCerro()?W-(anchoMundo()-5)*rect.w:W;
+  const Wp=enCerro()?W-mundoW()+uX()*100:W;
   const pc=Math.min(430,Math.floor(Wp*H/(S*S*900))),rng=e.rng,inicio=e.inicio;
   for(let j=0;j<pc;j++){
    // Se consume el mismo azar aunque la mata quede fuera de la tesela que se compone.
@@ -613,7 +627,9 @@ function colocarCapa(g,c,e,t){
   const img=recursos.imagen(c.src),r=recursos.entrada(c.src),alto=H*(c.altoCielo??1),k=Math.max(W/r.ancho,alto/r.alto),w=r.ancho*k,h=r.alto*k,[fx,fy]=c.foco||[.5,.5];
   g.drawImage(img,(W-w)*fx,(alto-h)*fy,w,h)
  }else if(c.tipo==='banda'){
-  const r=recursos.entrada(c.src),img=recursos.imagen(c.src),[sx,sy,sw,sh]=recursos.celda(r,t,quieto);
+  const r=recursos.entrada(c.src),img=recursos.imagen(c.src),[sx0,sy,sw0,sh]=recursos.celda(r,t,quieto);
+  // Los lados vacíos o que se adelgazan se recortan: las copias se unen a la altura de una hondonada normal, sin claro.
+  const [bi,bd]=r.recorteLados||[0,0],sx=sx0+bi,sw=sw0-bi-bd;
   // En un teléfono apaisado se evita que se repita varias veces la misma cumbre (escalaAncha, en la turbera y el páramo).
   const panoramica=ancho&&c.escalaAncha;
   const h=Math.max(H*(c.alto??.15),S*(c.altoMinS??0))*(panoramica||1),k=h/sh;
@@ -906,9 +922,15 @@ function seguirEje(eje,pos,centro,lado,max,dt,deslizar){
  }
 }
 // deslizar calcula el encuadre de la cámara que se desliza aunque esté activo Reducir el movimiento (con un dt largo, de un salto).
+// En una parada del paseo con mira [u, v, alto en S], la danta baja en la pantalla lo justo para que esa pieza quepa
+// entera desde el 16 % del alto, mientras llega y mientras espera. Cerca de la Casa de Guardaparques pasa lo mismo con
+// su techo, que queda bajo la cabecera con la tarea.
 function centrarCamara(dt,deslizar){
+ const e=viaje?.guiado&&viaje.etapas[viaje.parada>0?viaje.i-1:viaje.i],c=terreno().claro;let cy=rect.y+rect.h*.55;
+ let m=e?.mira;if(!m&&c?.techo&&mundoGrande()&&Math.abs(estado.x-c.cesped[0])<c.cesped[2]&&estado.y<c.techo+21)m=[c.cesped[0],c.techo,0];
+ if(m){const [u,v,a]=m;cy=Math.min(e?.mira?H-40*S:rect.y+rect.h,Math.max(cy,H*(e?.mira?.16:.19)+mundoH()*(estado.y-v-transversalCerro(u))/100+a*S))}
  seguirEje('x',rect.x+uX()*estado.x,W/2,W,camMax(),dt,deslizar);
- seguirEje('y',rect.y+mundoH()*estado.y/100,rect.y+rect.h*.55,rect.h,camMaxY(),dt,deslizar)
+ seguirEje('y',rect.y+mundoH()*estado.y/100,cy,rect.h,camMaxY(),dt,deslizar)
 }
 recursos.alCambiar(()=>{if(listo){escenario();pintar()}});
 function floraPortada(g){

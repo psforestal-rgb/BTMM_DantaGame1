@@ -15,6 +15,7 @@ const vectores={
  hat:'<path d="M7 13q-1-9 5-9c4 0 5 3 5 9m-10 0q-12 4 5 6 17-2 5-6c-3 1-7 1-10 0Zm1-4q4 2 8 0"/>',
  home:'<path d="m2 11 10-9 10 9m-17-2v12h5v-7h4v7h5V9"/>',
  good:'<path d="m4 12 5 5 11-11"/>',
+ reset:'<path d="M4 12a8 8 0 1 0 2.4-5.7L4 8.7M4 3v5.7h5.7"/>',
  info:'<circle cx="12" cy="12" r="10"/><path d="M12 11v6m0-10v.2"/>'
 };
 function svg(k){return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" aria-hidden="true">'+vectores[k]+'</svg>'}
@@ -95,6 +96,7 @@ function pausar(){
  for(const [k,nombre,act,ico] of actividadesLibres())boton(nombre,()=>act.abrir('libre'),'',undefined,ico);
  if(libre)boton('Cambiar la búsqueda',()=>{retoLibre();actualizarMeta();aviso('¡Una pista nueva!');cerrar()});
  boton('Ajustes y ayuda',()=>ajustes(pausar),'texto',undefined,'settings');
+ boton('Empezar de nuevo',()=>empezarDeNuevo(pausar,'Volver a la pausa'),'texto',undefined,'reset');
  boton('Volver al inicio',casa,'texto',undefined,'home')
 }
 // Qué actividad ofrece la pausa en Vida libre. En el Cerro depende del ambiente; en los demás lugares, de la escena.
@@ -158,12 +160,13 @@ function planoCerro2(volver){
  ver.width=Math.round(ancho*dens);ver.height=Math.round(alto*dens);ver.className='plano';ver.style.width='100%';ver.setAttribute('role','img');
  croquisCerro(ver,ancho,alto,dens,{x:estado.x,y:estado.y});
  const lugar=ambienteActual();
- ver.setAttribute('aria-label','Mapa del Cerro, de oeste a este: '+ambientesCerro.map((a,i)=>(i+1)+' '+a.nombre).join(', ')+'. La danta está en '+lugar.nombre.toLowerCase()+'.');
+ ver.setAttribute('aria-label','Mapa del Cerro, de oeste a este: '+ambientesCerro.map(a=>a.nombre).join(', ')+'. La danta está en '+lugar.nombre.toLowerCase()+'.');
  $('contenido')?.appendChild?.(ver);
  parrafo('Estás en '+lugar.nombre.toLowerCase()+'. Elegí un lugar y la danta camina hasta allí. Podés tomar el control cuando quieras.','meta centro');
  const lista=nodo('div','lista dos destinos');
  ambientesCerro.forEach((a,i)=>{
-  const b=boton((i+1)+' · '+a.nombre,()=>{cerrar();irA(a.id)},a.id===lugar.id?'suave actual':'suave',lista);
+  // Sin números: en Aventura los capítulos van del puesto al poblado y el mapa, de oeste a este.
+  const b=boton(a.nombre,()=>{cerrar();irA(a.id)},a.id===lugar.id?'suave actual':'suave',lista);
   b?.setAttribute('aria-label','Ir caminando a '+a.nombre.toLowerCase()+(a.id===lugar.id?', donde estás ahora':''))
  });
  boton('Paseo guiado',()=>{cerrar();paseoGuiado()},'principal',undefined,'map');
@@ -252,6 +255,7 @@ function ajustes(volver=cerrar){
  if(!datos.peques)control('Cazador y perro en el robledal','encuentro',()=>{if(juega)actualizarMeta()});
  const f=nodo('div','fila');boton('Mi danta',()=>vestir(retornar),'',f,'hat');boton('Guía de juego',()=>ayuda(retornar),'',f,'info');
  const extras=nodo('div','fila');boton('Fotos y fuentes',()=>fuentes(retornar),'',extras);boton('Versiones anteriores',()=>versiones(retornar),'',extras);
+ boton('Empezar de nuevo',()=>empezarDeNuevo(retornar),'texto',undefined,'reset');
  parrafo('Huellas de Danta · Explora el Cerro · 1.4 en desarrollo','meta centro')
 }
 function versiones(volver){
@@ -261,6 +265,38 @@ function versiones(volver){
   const a=enlace(parrafo(''),nombre,'../versions/'+ruta+'/index.html');a.className='archivo'
  }
  boton('Volver a Ajustes',volver,'principal')
+}
+/* Empezar de nuevo: borra solo los capítulos, solo Vida libre o todo el juego, siempre tras una confirmación. Los ajustes
+   (nivel, mando, sonido, voz, movimiento, clima) se conservan. El álbum, las láminas reconocidas y los sellos de las
+   guardaparques se llenan en los dos modos, así que solo se borran con «Todo el juego». */
+const BORRAR={
+ capitulos:['Solo los capítulos','los capítulos','Se borran los capítulos completados, la partida en curso, las insignias y las postales. Vida libre y el álbum quedan como están.',['hechas','partida','insignias','postales']],
+ libre:['Solo Vida libre','Vida libre','Se borran el lugar del paseo, los puntos, las visitas a los lugares y las rondas de sus actividades. Los capítulos y el álbum quedan como están.',['paseo','libres','puntos','jardinLibre','cantoLibre','fotoLibre','barroLibre','vigiaLibre','conducirLibre','comunidadLibre']],
+ todo:['Todo el juego','todo el juego','Se borran los capítulos, Vida libre, el álbum, las láminas reconocidas y los sellos de las guardaparques. Tus ajustes se conservan.',null]
+};
+function empezarDeNuevo(volver,regreso='Volver a Ajustes'){
+ abrir('Empezar de nuevo',volver);
+ parrafo('Elegí qué querés borrar. Antes de borrar te lo preguntamos otra vez.','meta');
+ for(const k in BORRAR)boton(BORRAR[k][0],()=>confirmarBorrado(k,()=>empezarDeNuevo(volver,regreso)),'opcion');
+ boton(regreso,volver,'principal')
+}
+function confirmarBorrado(k,volver){
+ const [,cosa,texto]=BORRAR[k];
+ abrir('¿Borrar '+cosa+'?',volver);
+ parrafo(texto);parrafo('No se puede deshacer.','meta');
+ boton('Sí, borrar '+cosa,()=>{borrarProgreso(k);abrir('Listo',casa);parrafo('Borramos '+cosa+'. Podés empezar desde cero.');boton('Volver al inicio',casa,'principal',undefined,'home')},'opcion');
+ // Lo destacado es no borrar: un toque apurado de un niño no pierde la partida.
+ boton('No, volver',volver,'principal')
+}
+function borrarProgreso(k){
+ // Primero se sale de la partida: casa() guarda el lugar actual, y después se borra, para que nada lo vuelva a escribir.
+ if(juega)casa();
+ const nuevo=nuevosDatos(),claves=BORRAR[k][3]||Object.keys(nuevo).filter(c=>typeof nuevo[c]!=='boolean'&&!['mando','acc','migrada'].includes(c));
+ for(const c of claves)datos[c]=nuevo[c];
+ // El accesorio vuelve a Natural si ya no está ganado (los mismos umbrales que Mi danta).
+ const i=['none','flower','bow','beanie','shades','chonete','crown','mariposa','bandera'].indexOf(datos.acc);
+ if(i<0||(i<7?datos.hechas.length<i:datos.album.length<(i===7?8:16)))datos.acc='none';
+ guardar();menuInicio()
 }
 function vestir(volver){
  abrir('Mi danta',volver);parrafo('Ganás un accesorio por cada uno de los primeros seis capítulos que completés. Con 8 y 16 láminas conseguís otros dos.','meta');

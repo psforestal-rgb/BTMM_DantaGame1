@@ -206,9 +206,15 @@ function viaRecta(g,a,b,m){
 function caminoProvidencia(g){
  const t=terreno(),x0=X(t.providencia[0]),x1=X(t.providencia[1]),y0=Y(t.interamericana[1])-S;
  const rng=semillaAzar(611);
- g.save();g.beginPath();g.moveTo(x0-6*S,y0);g.lineTo(x1+6*S,y0);g.lineTo(x1+18*S,H);g.lineTo(x0-18*S,H);g.closePath();
+ // Bordes de lastre suelto: se abren hacia el sur y se mueven unos 2,5 S, siempre igual en el mundo (no en la tesela).
+ const yw=y=>y-Y(0),borde=(lado,y)=>(lado<0?x0-6*S:x1+6*S)+lado*12*S*(y-y0)/(H-y0||1)+2.5*S*Math.sin(yw(y)/(9*S)+lado*2)*Math.sin(yw(y)/(23*S));
+ g.save();g.beginPath();g.moveTo(borde(-1,y0),y0);
+ for(let y=y0;y<H+24*S;y+=24*S)g.lineTo(borde(1,y),y);
+ for(let y=y0+Math.ceil((H-y0)/(24*S))*24*S;y>=y0;y-=24*S)g.lineTo(borde(-1,y),y);g.closePath();
  const lastre=patron(g,'lastreProvidencia');
  g.fillStyle=lastre||degradado(g,y0,H,'#d8c59b','#c9b083','#b99a6c');g.fill();g.strokeStyle='#8f7752';g.lineWidth=2*S;g.stroke();g.clip();
+ // Dos huellas de llantas, más oscuras, y un lomo central con algo de hierba.
+ const m=(x0+x1)/2;for(const [dx,a,c] of [[-.26,5,'#6f5a3e4d'],[.26,5,'#6f5a3e4d'],[0,3.5,'#7f9a5a47']])linea(g,m+dx*(x1-x0),y0,m+dx*(x1-x0),H,c,a*S);
  if(lastre){g.restore();return}
  for(let i=0;i<260;i++){const x=lerp(x0-18*S,x1+18*S,rng()),y=lerp(y0,H,rng());oval(g,x,y,(1+rng()*2.4)*S,(.8+rng())*S,rng()<.6?'#8e75533d':'#fff3d466')}
  g.restore()
@@ -218,7 +224,7 @@ const altoParqueo=()=>(terreno().claro.altoParqueo??84)*S;
 // Vehículo del camino a Providencia: a escala de los estacionados y, de frente, nunca más ancho que el 85 % del lastre.
 function altoVehiculoCamino(v){
  const [p0,p1]=terreno().providencia;
- return Math.min(56*S,(X(p1)-X(p0))*.85*224/256)*(.85+v.y*.002)
+ return Math.min(62*S,(X(p1)-X(p0))*.85*224/256)*(.85+v.y*.002)
 }
 function claroPuesto(g){
  // Pasto cortado alrededor del puesto, paseo del claro y estacionamiento de lastre junto al camino a Providencia.
@@ -240,10 +246,18 @@ function claroPuesto(g){
   // Acceso de lastre por el lado derecho, en la misma capa estática del suelo.
   const inicio=x+ancho*.45,fin=X(terreno().providencia[0]);
   if(fin>inicio){
-   g.save();g.fillStyle=patron(g,'lastreProvidencia')||'#c9b083';
-   g.fillRect(inicio,y-15*S,fin-inicio,30*S);g.restore()
+   // Acceso en embudo: 40 S junto a las plazas y 64 S en la boca del lastre, con las esquinas curvas.
+   g.save();g.fillStyle=patron(g,'lastreProvidencia')||'#c9b083';g.beginPath();
+   g.moveTo(inicio,y-20*S);g.quadraticCurveTo(fin-12*S,y-20*S,fin+2*S,y-32*S);g.lineTo(fin+2*S,y+32*S);
+   g.quadraticCurveTo(fin-12*S,y+20*S,inicio,y+20*S);g.fill();g.restore()
   }
   arte(g,'estacionamientoParque',x,y,alto);
+  // Carros de frente y de espalda, como entran a las plazas, con las vistas del camino a Providencia si ya llegaron.
+  if(recursos.imagen('vehiculoFrente1')&&recursos.imagen('vehiculoEspalda2')&&recursos.imagen('vehiculoFrente3')){
+   const hf=alto*.344;
+   arte(g,'vehiculoFrente1',x-ancho*.2,y-alto*.04,hf);arte(g,'vehiculoEspalda2',x+ancho*.2,y-alto*.04,hf);
+   arte(g,'vehiculoFrente3',x,y+alto*.38,hf);return
+  }
   arte(g,'veh_suv',x-ancho*.2,y-alto*.06,h);
   arte(g,'veh_car_red',x+ancho*.2,y-alto*.06,h,true);
   arte(g,'veh_sinac_r',x,y+alto*.34,h);
@@ -289,13 +303,16 @@ function planOrillas(e){
  if(p&&p.red===red&&p.entrada===e&&p.w===w&&p.h===h&&p.escala===S)return p.lista;
  const lista=[],cw=e.ancho/e.columnas,ch=e.alto/e.filas;
  red.forEach((linea,n)=>{
-  for(let i=0;i<linea.length-1;i++){
-   const a=linea[i],b=linea[i+1],dx=(b[0]-a[0])*w,dy=(b[1]-a[1])*h;
-   if(!dx&&!dy)continue;
-   const angulo=dx<0?Math.atan2(-dy,-dx):Math.atan2(dy,dx);
+  // Cada motivo se reparte por los tramos de control y se coloca a la misma fracción del largo de la línea curva.
+  const c=linea.control||linea,largo=l=>{const r=[0];for(let i=1;i<l.length;i++)r.push(r[i-1]+Math.hypot((l[i][0]-l[i-1][0])*w,(l[i][1]-l[i-1][1])*h));return r};
+  const lc=largo(c),ll=largo(linea);
+  for(let i=0;i<c.length-1;i++){
    for(const [q,celda,tam,extra=0] of orillasParque[n]?.[i]||[]){
+    const s=(lc[i]+q*(lc[i+1]-lc[i]))/lc.at(-1)*ll.at(-1);let j=0;while(j<linea.length-2&&ll[j+1]<s)j++;
+    const a=linea[j],b=linea[j+1],dx=(b[0]-a[0])*w,dy=(b[1]-a[1])*h,f=ll[j+1]>ll[j]?(s-ll[j])/(ll[j+1]-ll[j]):0;
+    const angulo=dx<0?Math.atan2(-dy,-dx):Math.atan2(dy,dx);
     const ancho=Math.abs(tam)*S,alto=ancho*ch/cw,d=Math.sign(tam)*((8+extra)*S+alto*.43);
-    lista.push({u:lerp(a[0],b[0],q),v:lerp(a[1],b[1],q),angulo,ancho,alto,
+    lista.push({u:lerp(a[0],b[0],f),v:lerp(a[1],b[1],f),angulo,ancho,alto,
      sx:celda%e.columnas*cw,sy:Math.floor(celda/e.columnas)*ch,radio:Math.hypot(ancho,alto)/2,
      ox:-Math.sin(angulo)*d,oy:Math.cos(angulo)*d})
    }
@@ -322,9 +339,12 @@ function redSenderos(g){
  g.save();g.lineCap=g.lineJoin='round';
  const tierra=patron(g,'senderoTierra');
  // Con la paleta C el borde es ámbar oscuro: el sendero se lee sobre el pasto claro y sobre la penumbra.
- for(const [ancho,color] of [[19,terreno().colores?.borde||'#c9a96e'],[15,tierra||'#efd8a2']]){
-  g.lineWidth=ancho*S;g.strokeStyle=color;
-  for(const l of terreno().trazados.senderos){g.beginPath();l.forEach(([x,y],i)=>i?g.lineTo(X(x),Y(y)):g.moveTo(X(x),Y(y)));g.stroke()}
+ // El ancho de la tierra varía entre 15 y 19 S y el borde, de 1,4 a 2,6 S por lado, tramo a tramo: un sendero pisado.
+ for(const borde of [1,0]){
+  g.strokeStyle=borde?terreno().colores?.borde||'#c9a96e':tierra||'#efd8a2';
+  terreno().trazados.senderos.forEach((l,n)=>{for(let i=1;i<l.length;i++){
+   const c=17+2*Math.sin(i*.7+n*2.1),b=borde?4+1.2*Math.sin(i*1.9+n):0;
+   g.lineWidth=(c+b)*S;g.beginPath();g.moveTo(X(l[i-1][0]),Y(l[i-1][1]));g.lineTo(X(l[i][0]),Y(l[i][1]));g.stroke()}})
  }
  g.restore()
 }

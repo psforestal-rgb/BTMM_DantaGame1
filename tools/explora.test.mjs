@@ -973,10 +973,12 @@ test('El arte se descarga una vez, se guarda con su versión y vuelve a lo provi
 test('El parque: la cámara sigue a la danta y los demás capítulos siguen midiendo una pantalla',()=>{
  for(const [w,h] of [[390,844],[844,390]])mundo(w,h).run(`
   for(const r of rutas)if(escenaDe(r)!=='parque'){iniciar(rutas.indexOf(r));assert.equal(anchoMundo(),1);assert.equal(cam.x,0);assert.equal(cam.y,0)}
-  // El capítulo 2 mide cinco pantallas y Vida libre, el Cerro completo, trece. Una unidad mide lo mismo en los dos.
-  iniciar(R('senderos'));assert.equal(anchoMundo(),5);assert.equal(escalaX(),100);const unidad=uX();
+  // El capítulo 2 y Vida libre tienen medida fija: 30 S por unidad de abscisa y 14 S por unidad de ordenada en cualquier
+  // pantalla. El parque mide 3 000 × 1 400 S y el Cerro completo 7 800 × 1 400 S; una unidad mide lo mismo en los dos.
+  iniciar(R('senderos'));assert.equal(anchoMundo(),5);assert.equal(escalaX(),100);assert.ok(Math.abs(mundoW()-3000*S)<1e-9);
   iniciar(R('parque'),true);assert.equal(anchoMundo(),13);assert.equal(altoMundo(),3);assert.equal(escalaX(),260);
-  assert.ok(Math.abs(mundoW()-13*rect.w)<1e-9&&camMax()>0&&camMaxY()>0&&Math.abs(uX()-unidad)<1e-9);
+  assert.ok(Math.abs(mundoW()-7800*S)<1e-9&&Math.abs(mundoH()-1400*S)<1e-9&&camMax()>0&&camMaxY()>0);
+  assert.ok(Math.abs(uX()-30*S)<1e-9&&Math.abs(uY()-14*S)<1e-9);
   estado.x=95;estado.y=95;centrarCamara();
   assert.ok(cam.x>0&&cam.x<=camMax()+1e-9&&cam.y>0&&cam.y<=camMaxY()+1e-9);
   assert.ok(X(estado.x)>0&&X(estado.x)<W&&Y(estado.y)>0&&Y(estado.y)<H,'la danta queda en pantalla');
@@ -1577,8 +1579,11 @@ test('El parqueo mantiene cada carro dentro de su espacio en las dos orientacion
   assert.equal(alto,terreno().claro.altoParqueo*S);
   const [a,b,c,d]=terreno().claro.parqueo;
   assert.equal(x,(X(a)+X(b))/2);assert.equal(y,(Y(c)+Y(d))/2);
-  const acceso=g.llamadas.find(l=>l[0]==='fillRect');
-  assert.ok(acceso[1]<x+alto&&acceso[1]+acceso[3]>=X(terreno().providencia[0])-.01);
+  // El acceso en embudo sale de las plazas y llega al lastre, más ancho en la boca que junto a los carros.
+  const i=g.llamadas.findIndex(l=>l[0]==='moveTo'&&l[1]<x+alto&&l[1]>x),boca=g.llamadas.slice(i).find(l=>l[0]==='lineTo');
+  const m=g.llamadas[i];
+  assert.ok(i>=0&&boca[1]>=X(terreno().providencia[0])-.01);
+  assert.ok(boca[2]-g.llamadas[i+1][4]>2*(y-m[2]));
   for(const [k,izq,der,arriba,abajo] of [['veh_suv',.1,.5,.145,.45],['veh_car_red',.5,.9,.145,.45],['veh_sinac_r',.33,.67,.54,.85]]){
    const [cx,cy,h]=vistas[k],r=h*atlas[k][2]/atlas[k][3]/2;
    assert.ok(cx-r>=x+(izq-.5)*2*alto&&cx+r<=x+(der-.5)*2*alto,k);
@@ -1607,7 +1612,7 @@ test('La Casa de Guardaparques, el parqueo y los carros tienen la escala de las 
   assert.ok(Math.min(46*S,(Y(b)-Y(a))*1.6)<=estacionado+1e-9);
   // El carro del camino a Providencia cabe de frente en el lastre.
   const [p0,p1]=terreno().providencia;
-  for(const y of [10,50,100]){const k=.85+y*.002,hv=altoVehiculoCamino({y});assert.ok(hv*256/224<=(X(p1)-X(p0))*.85*k+1e-6&&hv<=56*S*k+1e-6,'carro del camino')}
+  for(const y of [10,50,100]){const k=.85+y*.002,hv=altoVehiculoCamino({y});assert.ok(hv*256/224<=(X(p1)-X(p0))*.85*k+1e-6&&hv<=62*S*k+1e-6,'carro del camino')}
   // Nada del claro queda sobre el lastre ni el lastre sobre el camino a Providencia o la Interamericana.
   const [a0,b0,c0,d0]=terreno().claro.parqueo,x=(X(a0)+X(b0))/2,y=(Y(c0)+Y(d0))/2,P=[x-alto,y-alto/2,2*alto,alto];
   assert.ok(P[0]+P[2]<=X(p0)+1e-6,'el lastre no entra al camino');
@@ -1652,7 +1657,7 @@ test('Ninguna planta del claro tapa el estacionamiento, en vertical ni en horizo
 const FONDOS={cieloParque:{src:'arte/parque/prueba-cielo.webp',ancho:1024,alto:768,version:1,capitulos:[]},
  lejaniaParque:{src:'arte/parque/prueba-lejania.webp',ancho:2048,alto:512,version:1,capitulos:[]},
  cerrosParque:{src:'arte/parque/prueba-cerros.webp',ancho:2048,alto:384,version:1,capitulos:[]},
- arboledaParque:{src:'arte/parque/prueba-arboleda.webp',ancho:2048,alto:256,version:1,capitulos:[]}};
+ arboledaParque:{src:'arte/parque/prueba-arboleda.webp',ancho:2048,alto:256,recorteLados:[31,37],version:1,capitulos:[]}};
 const CAPA_FONDO={cieloParque:'cielo',lejaniaParque:'lejania',cerrosParque:'cerros',arboledaParque:'arboleda'};
 // Lienzo que graba las llamadas y conoce su escala, como el de una tesela.
 function grabadoraEscala(){
@@ -1787,7 +1792,10 @@ test('Las bandas del parque se apoyan en el horizonte, empalman en píxeles ente
     assert.ok(Math.abs(banda[0][7]+c.lineaHorizonte*k-H*(esc.horizonte+c.dy))<1e-9,id+' horizonte');
     assert.ok(banda[0][7]>=0,id+' cabe debajo del borde superior');
     assert.ok(banda[0][6]<=0&&banda.at(-1)[6]+ancho>=W,id+' cubre el ancho');
-    assert.ok(Math.abs(ancho/alto-r.ancho/r.alto)<2/(d*alto),id+' conserva la proporción');
+    // Con recorteLados se recortan los lados vacíos o que se adelgazan: la copia mide el ancho que queda.
+    const [bi,bd]=r.recorteLados||[0,0];
+    assert.equal(banda[0][2],bi,id+' recorta el borde vacío izquierdo');assert.equal(banda[0][4],r.ancho-bi-bd,id+' recorta los dos bordes vacíos');
+    assert.ok(Math.abs(ancho/alto-(r.ancho-bi-bd)/r.alto)<2/(d*alto),id+' conserva la proporción');
     for(const [n,l] of banda.entries()){
      assert.ok(Math.abs(l[6]*d-Math.round(l[6]*d))<1e-6,id+' empieza en un píxel entero');
      if(n)assert.ok(Math.abs(l[6]-banda[n-1][6]-ancho)<1e-9,id+' sin hueco ni encimado entre copias')
@@ -2297,7 +2305,7 @@ test('Vigilantes del páramo: nadie entra al páramo en ningún dibujo y todo se
   let pintada=false;const cv={style:{},getContext:()=>{pintada=true;return lienzo()}};vigilantes.pintarInsignia(cv,'vigilanteParamo',64);assert.ok(pintada)
  })()`)
 });
-test('Vigilantes del páramo pide el humo solo en el aviso, lo suelta al salir y deja la insignia para el álbum',()=>{
+test('Vigilantes del páramo pide el humo solo en el aviso, a la persona adulta en el aviso y el resumen, lo suelta al salir y deja la insignia para el álbum',()=>{
  const registro={humoParamo:{src:'arte/cap5-paramo/h.webp',ancho:166,alto:247,ancla:[.337,.959],capitulos:[],anticipar:false},
   insigniaVigilanteParamo:{src:'arte/cap5-paramo/v.webp',ancho:256,alto:256,ancla:[.5,.5],capitulos:[],anticipar:false}};
  mundo(390,844,{},{registro}).run(fixturaVigia+`(()=>{
@@ -2306,10 +2314,10 @@ test('Vigilantes del páramo pide el humo solo en el aviso, lo suelta al salir y
   assert.deepEqual(vigilantes.pedidas,[]);assert.ok(!recursos.retenida('humoParamo'));
   vigilantes.elegir(vigilantes.correcta);vigilantes.siguiente();assert.deepEqual(vigilantes.pedidas,[]);
   vigilantes.elegir(vigilantes.correcta);vigilantes.siguiente();
-  assert.deepEqual(vigilantes.pedidas,['humoParamo']);assert.ok(recursos.retenida('humoParamo'));
+  assert.deepEqual(vigilantes.pedidas,['humoParamo','vecinaPoblado']);assert.ok(recursos.retenida('humoParamo'));
   assert.ok(!recursos.retenida('insigniaVigilanteParamo'));
   vigilantes.elegir(vigilantes.correcta);vigilantes.siguiente();
-  assert.deepEqual(vigilantes.pedidas,[],'el final ya no muestra el humo');assert.ok(!recursos.retenida('humoParamo'));
+  assert.deepEqual(vigilantes.pedidas,['vecinaPoblado'],'el final ya no muestra el humo, solo a la persona adulta');assert.ok(!recursos.retenida('humoParamo'));
   vigilantes.seguir();assert.equal(vigilantes.modo,'');
   // Salir a mitad del aviso también suelta el humo.
   datos.vigiaLibre={fase:'momentos',paso:2,resuelto:false,opciones:[],intentos:0,ultima:-1};
@@ -2317,6 +2325,36 @@ test('Vigilantes del páramo pide el humo solo en el aviso, lo suelta al salir y
   vigilantes.cerrarLibre();assert.ok(!recursos.retenida('humoParamo'));
   // Las demás escenas no piden ninguna clave del páramo.
   for(const id of ['parque','turbera','robledal','portada'])for(const k of ['humoParamo','insigniaVigilanteParamo'])assert.ok(!recursos.clavesDe(id).has(k),id+' '+k)
+ })()`)
+});
+
+test('Lectura a 320 px: la pista del fotógrafo no hereda el retrato, Foto va bajo el visor y Detener queda bajo la tarea',()=>{
+ // La regla de los retratos (proporción 320/452 y altura de línea cero) solo toca las figuras, no el párrafo de la pista.
+ const css=readFileSync(join(dir,'estilo.css'),'utf8'),foto=readFileSync(join(dir,'fotografo.js'),'utf8');
+ assert.match(css,/\nbutton\.guia,span\.guia\{display:block;aspect-ratio:320\/452/);
+ assert.doesNotMatch(css,/\n\.guia\{/,'ninguna regla general .guia con proporción');
+ const visor=foto.slice(foto.indexOf('function vistaVisor'));
+ assert.ok(visor.indexOf("boton('Foto'")<visor.indexOf("nodo('p','pista guia'"),'Foto se crea antes que la pista, justo bajo el visor');
+ // Detener se coloca 6 px bajo el borde inferior real de la tarea, aunque ocupe dos líneas.
+ for(const [w,h,borde] of [[320,568,103.4],[844,390,57.5]])mundo(w,h).run(`(()=>{
+  iniciar(R('parque'),true);$('meta').getBoundingClientRect=()=>({top:10,bottom:${borde}});
+  assert.ok(paseoGuiado());assert.equal($('detener').hidden,false);assert.equal($('detener').style.top,'${borde+6}px');
+ })()`)
+});
+test('La persona adulta del aviso del páramo es la vecina del poblado en sus tres apariciones, con la visita como respaldo',()=>{
+ const v=readFileSync(join(dir,'vigilantes.js'),'utf8'),p=readFileSync(join(dir,'paisaje.js'),'utf8');
+ assert.doesNotMatch(v,/tour_wave/);assert.equal((v.match(/'vecinaPoblado'/g)||[]).length,5,'lámina, opción, resumen y dos pedidos');
+ assert.match(p,/vecinaPoblado:'tour_wave'/,'sin el WebP se dibuja la visita del atlas');
+});
+
+test('Con la medida fija, la Casa de Guardaparques queda bajo la Interamericana y su rótulo bajo la cabecera en todas las pantallas',()=>{
+ for(const [w,h] of [[320,568],[390,844],[568,320],[844,390],[1024,768]])mundo(w,h).run(`(()=>{
+  iniciar(R('parque'),true);estado.x=78;estado.y=30;centrarCamara();
+  const c=objetos().find(o=>o.id==='casa'),t=terreno();
+  assert.ok(c.y-c.h>Y(t.interamericana[1]),'la Casa no toca la vía en ${w} × ${h}');
+  // El rótulo empieza a una quinta parte del alto del dibujo, bajo la antena.
+  assert.ok(c.y-c.h*.8>=H*.17,'el rótulo queda bajo la cabecera en ${w} × ${h}');
+  assert.ok(Y(estado.y)<=rect.y+rect.h+1e-6&&Y(estado.y)>c.y,'la danta sigue a la vista, frente a la Casa');
  })()`)
 });
 
@@ -2873,7 +2911,7 @@ test('El fotógrafo de la naturaleza: tres tomas desde el sendero, una indicaci�
  for(const peques of [true,false])for(const [w,h] of [[320,568],[844,390]])mundo(w,h).run(fixturaFoto+`(()=>{
   datos.peques=${peques};datos.mando='tocar';
   const r=rutas[R('senderos')];assert.equal(r.microjuego,'fotografo');assert.equal(r.aventura,2);assert.equal(r.escena,'parque');
-  assert.deepEqual(r.inicio,[73,36]);assert.deepEqual(r.limites,[20,97]);assert.deepEqual(r.pasos.map(p=>p[0]),['macolla','baya','hoja']);
+  assert.deepEqual(r.inicio,[52,35]);assert.deepEqual(r.limites,[20,97]);assert.deepEqual(r.pasos.map(p=>p[0]),['macolla','baya','hoja']);
   assert.ok(!r.provisional);assert.equal(fotografoNaturaleza.guarda,'guarda');assert.equal(guardas.guarda.clave,'gp_2_rubia');
   assert.equal(guardas.guarda.gesto,'Acomodarse los lentes');
   assert.deepEqual(OBJ.map(o=>o.id),['colibri','quetzal','danta']);
@@ -3480,7 +3518,7 @@ test('El Cerro de día y de noche, en Peques y en Grandes, y con Reducir el movi
   assert.ok(irA('carretera'));for(let n=0;n<60*80&&viaje;n++)avanzar(1/60);assert.equal(nombreLugar(),'La carretera');datos.reducir=false;
   // Los capítulos de Aventura siguen con su encuadre: el 2 mide cinco pantallas y los demás, una.
   for(const r of aventura){iniciar(rutas.indexOf(r));assert.equal(anchoMundo(),r.id==='senderos'?5:1,r.id);assert.equal(escalaX(),100);
-   assert.equal(nombreLugar(),r.id==='senderos'?'El puesto':r.nombre)}
+   assert.equal(nombreLugar(),r.id==='senderos'?'Los senderos':r.nombre)}
   iniciar(R('senderos'));teclas.add('ArrowRight');sim(20);teclas.clear();assert.ok(estado.x<=97+1e-9,'el capítulo 2 conserva su límite este')
  })()`)
 });
@@ -3492,7 +3530,7 @@ test('El mapa del Cerro muestra los siete ambientes y la posición real, y abrir
   const antes=JSON.stringify([estado.x,estado.y,estado.dir]);
   plano();
   assert.ok(textos.some(t=>/Estás en la carretera/.test(t)));
-  assert.deepEqual(botones.slice(0,7).map(b=>b[0]),ambientesCerro.map((a,i)=>(i+1)+' · '+a.nombre));
+  assert.deepEqual(botones.slice(0,7).map(b=>b[0]),ambientesCerro.map(a=>a.nombre),'el mapa nombra los lugares sin los números de los capítulos');
   assert.ok(botones.some(b=>b[0]==='Paseo guiado'));
   assert.equal(JSON.stringify([estado.x,estado.y,estado.dir]),antes);
   // Elegir el robledal: se cierra el mapa y la danta camina hacia el oeste.
@@ -4097,4 +4135,64 @@ test('El terreno reutiliza la pose y respeta Reducir el movimiento y la escala d
    assert.ok(Math.abs(y+440*h/452-147)<.001);
    assert.ok(Math.abs(h*380/452-90*S)<.001)
   }`)
+});
+test('Senderos curvos y charca, barro y laguna con la proporción de su dibujo en todas las pantallas',()=>{
+ for(const [w,h] of [[320,568],[390,844],[844,390],[1024,768],[1363,936]])mundo(w,h).run(`
+  iniciar(R('parque'),true);
+  for(const l of [...terreno().trazados.senderos,...terreno().trazados.claro]){
+   // La línea curva sale de sus puntos de control y conserva los extremos.
+   assert.ok(l.control&&l.length===4*l.control.length,'curva');
+   assert.deepEqual(l[0],l.control[0]);assert.deepEqual(l.at(-1),l.control.at(-1));
+   // Ningún quiebre pasa de 35 grados entre tramos vecinos (antes había codos de 60 a 100).
+   for(let i=1;i<l.length-1;i++){
+    const a=Math.atan2((l[i][1]-l[i-1][1])*mundoH(),(l[i][0]-l[i-1][0])*uX()*100),b=Math.atan2((l[i+1][1]-l[i][1])*mundoH(),(l[i+1][0]-l[i][0])*uX()*100);
+    let d=Math.abs(b-a);if(d>Math.PI)d=2*Math.PI-d;assert.ok(d<35*Math.PI/180,'quiebre '+i)
+   }
+  }
+  // Las visitas caminan sobre la misma línea que se dibuja.
+  assert.equal(terreno().trazados.senderos,escenas.parque.trazados.senderos);
+  iniciar(R('turbera'));
+  for(const [k,z] of [['charcaTurbera',espacioCharca(X(79),Y(84))],['barroTurbera',espacioBarro()]]){
+   const e=recursosArte[k];if(!e)continue;
+   assert.ok(Math.abs(z.w/z.h-e.ancho/e.alto)<1e-9,k+' sin estirar');
+  }
+  // Con el dibujo cargado, el agua entera queda dentro del rectángulo de juego.
+  const real=recursos.imagen;recursos.imagen=k=>k==='charcaTurbera'?{}:real(k);
+  const a=aguaCharca({x:X(79),y:Y(84)});
+  if(Array.isArray(recursosArte.charcaTurbera?.agua)){assert.ok(a.real);assert.ok(a.cx-a.a>=rect.x-1e-6&&a.cx+a.a<=rect.x+rect.w+1e-6,'el agua no sale de lado')}
+  recursos.imagen=real
+ `)
+});
+test('Empezar de nuevo borra solo lo elegido, conserva los ajustes y no deja que la partida abierta se vuelva a guardar',()=>{
+ mundo(390,844).run(`
+  globalThis.Path2D=class{};
+  const lleno=()=>{Object.assign(datos,{peques:false,mando:'izquierda',sonido:false,voz:true,reducir:true,ciclo:false,lluvia:false,viento:false,
+   hechas:['despertar','senderos','robledal'],partida:{ruta:'turbera',paso:1,x:30,y:60,dir:1},insignias:['x'],postales:{a:{}},
+   paseo:{v:1,x:40,y:20},libres:4,puntos:9,jardinLibre:['p'],cantoLibre:{},fotoLibre:{},barroLibre:{},vigiaLibre:{},conducirLibre:{},comunidadLibre:{},
+   album:['danta','quetzal'],recuerdo:['danta'],sellos:['s'],acc:'beanie'})};
+  const vistos=()=>[datos.peques,datos.mando,datos.sonido,datos.voz,datos.reducir,datos.ciclo,datos.lluvia,datos.viento];
+  const antes=(lleno(),vistos());
+  // Cada clave de la partida pertenece a un alcance: capítulos, Vida libre o lo compartido (álbum, reconocidas, sellos).
+  const nuevo=nuevosDatos(),propias=Object.keys(nuevo).filter(c=>typeof nuevo[c]!=='boolean'&&!['mando','acc','migrada'].includes(c));
+  const repartidas=new Set([...BORRAR.capitulos[3],...BORRAR.libre[3],'album','recuerdo','sellos']);
+  assert.deepEqual(propias.filter(c=>!repartidas.has(c)),[],'clave sin alcance');
+  assert.ok(!BORRAR.capitulos[3].some(c=>BORRAR.libre[3].includes(c)),'los dos alcances no se pisan');
+  // Solo los capítulos.
+  borrarProgreso('capitulos');
+  assert.deepEqual([datos.hechas,datos.partida,datos.insignias,datos.postales],[[],null,[],{}]);
+  assert.deepEqual([datos.paseo.x,datos.libres,datos.puntos,datos.album.length,datos.sellos.length],[40,4,9,2,1]);
+  assert.equal(datos.acc,'none','el gorro pide 3 capítulos');assert.deepEqual(vistos(),antes);
+  // Solo Vida libre.
+  lleno();borrarProgreso('libre');
+  assert.deepEqual([datos.paseo,datos.libres,datos.puntos,datos.jardinLibre,datos.fotoLibre,datos.comunidadLibre],[null,0,0,[],null,null]);
+  assert.deepEqual([datos.hechas.length,datos.partida.ruta,datos.album.length,datos.acc],[3,'turbera',2,'beanie']);assert.deepEqual(vistos(),antes);
+  // Todo el juego.
+  lleno();borrarProgreso('todo');
+  for(const c of propias)assert.deepEqual(datos[c],nuevo[c],c);
+  assert.equal(datos.acc,'none');assert.deepEqual(vistos(),antes);
+  // Con la danta en Vida libre: se sale primero y el lugar borrado no vuelve a escribirse al guardar.
+  lleno();iniciar(R('parque'),true);assert.ok(juega);estado.x=55;estado.y=30;
+  borrarProgreso('libre');assert.ok(!juega);assert.equal(datos.paseo,null);guardar();assert.equal(datos.paseo,null);
+  assert.equal(JSON.parse(localStorage.getItem(KEY)).paseo,null)
+ `)
 });
