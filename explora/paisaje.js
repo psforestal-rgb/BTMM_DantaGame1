@@ -42,7 +42,10 @@ function muestra(k){
 // Las abscisas van de 0 a 100 sobre todo el mundo, salvo en el de Vida libre, que va de 0 a 260 (mundo.escala, ver
 // corredor.js). En el parque y en Vida libre una unidad mide 30 S de ancho y 14 S de alto en cualquier pantalla.
 const cam={x:0,y:0};
-const mundoActual=()=>juega?terreno().mundo:null;
+// En Grandes 8+, un capítulo de una sola pantalla mide tres pantallas de ancho: los mismos lugares de 0 a 100, más
+// separados, para caminar y explorar más. Peques conserva una pantalla. El capítulo 2 y Vida libre tienen su propio mundo.
+const MUNDO_GRANDES=Object.freeze({ancho:3,alto:1});
+const mundoActual=()=>juega?terreno().mundo||(datos.peques?null:MUNDO_GRANDES):null;
 function anchoMundo(){return mundoActual()?.ancho||1}
 function altoMundo(){return mundoActual()?.alto||1}
 function escalaX(){return mundoActual()?.escala||100}
@@ -187,8 +190,8 @@ function proporcionZona(k,z,maxW=rect.w*.62){
  const e=recursos.entrada?.(k);
  if(!(e?.ancho>0&&e?.alto>0))return z;
  const sy=z.h/e.alto;let s=Math.min(Math.max(Math.sqrt(z.w/e.ancho*sy),sy*.9),maxW/e.ancho);
- // Si el dibujo marca su agua, el agua entera queda dentro del rectángulo de juego (la orilla sí puede salir).
- if(Array.isArray(e.agua)){const [cx,,rx]=e.agua,o=(e.ancla||[.5,.5])[0]*e.ancho;s=Math.min(s,(z.cx-rect.x)/Math.max(1,o-cx+rx),(rect.x+rect.w-z.cx)/Math.max(1,cx+rx-o))}
+ // Si el dibujo marca su agua, el agua entera queda dentro del terreno de juego (la orilla sí puede salir).
+ if(Array.isArray(e.agua)){const [cx,,rx]=e.agua,o=(e.ancla||[.5,.5])[0]*e.ancho;s=Math.min(s,(z.cx-X(0))/Math.max(1,o-cx+rx),(X(100)-z.cx)/Math.max(1,cx+rx-o))}
  return {...z,w:e.ancho*s,h:e.alto*s}
 }
 function espacioCharca(x,y){
@@ -348,7 +351,7 @@ function pajonalParamo(g){
  }
  for(let i=0;i<68;i++){
   const lado=i%2?1:-1;
-  const yy=Y(17+90*rng()),x=(lado<0?rect.x:rect.x+rect.w)+lado*S*(23*rng()-8);
+  const yy=Y(17+90*rng()),x=(lado<0?X(0):X(100))+lado*S*(23*rng()-8);
   const h=S*(14+45*rng());
   mataParamo(g,i%7===0?'roca':i%3?'pajonal':'arbusto',x,yy,h,rng()<.5)
  }

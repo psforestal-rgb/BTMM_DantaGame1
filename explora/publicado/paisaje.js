@@ -34,7 +34,8 @@ function muestra(k){
  arte(g,k,160,115+h*.5,h);return c
 }
 const cam={x:0,y:0};
-const mundoActual=()=>juega?terreno().mundo:null;
+const MUNDO_GRANDES=Object.freeze({ancho:3,alto:1});
+const mundoActual=()=>juega?terreno().mundo||(datos.peques?null:MUNDO_GRANDES):null;
 function anchoMundo(){return mundoActual()?.ancho||1}
 function altoMundo(){return mundoActual()?.alto||1}
 function escalaX(){return mundoActual()?.escala||100}
@@ -153,7 +154,7 @@ function proporcionZona(k,z,maxW=rect.w*.62){
  const e=recursos.entrada?.(k);
  if(!(e?.ancho>0&&e?.alto>0))return z;
  const sy=z.h/e.alto;let s=Math.min(Math.max(Math.sqrt(z.w/e.ancho*sy),sy*.9),maxW/e.ancho);
- if(Array.isArray(e.agua)){const [cx,,rx]=e.agua,o=(e.ancla||[.5,.5])[0]*e.ancho;s=Math.min(s,(z.cx-rect.x)/Math.max(1,o-cx+rx),(rect.x+rect.w-z.cx)/Math.max(1,cx+rx-o))}
+ if(Array.isArray(e.agua)){const [cx,,rx]=e.agua,o=(e.ancla||[.5,.5])[0]*e.ancho;s=Math.min(s,(z.cx-X(0))/Math.max(1,o-cx+rx),(X(100)-z.cx)/Math.max(1,cx+rx-o))}
  return {...z,w:e.ancho*s,h:e.alto*s}
 }
 function espacioCharca(x,y){
@@ -304,7 +305,7 @@ function pajonalParamo(g){
  }
  for(let i=0;i<68;i++){
   const lado=i%2?1:-1;
-  const yy=Y(17+90*rng()),x=(lado<0?rect.x:rect.x+rect.w)+lado*S*(23*rng()-8);
+  const yy=Y(17+90*rng()),x=(lado<0?X(0):X(100))+lado*S*(23*rng()-8);
   const h=S*(14+45*rng());
   mataParamo(g,i%7===0?'roca':i%3?'pajonal':'arbusto',x,yy,h,rng()<.5)
  }
