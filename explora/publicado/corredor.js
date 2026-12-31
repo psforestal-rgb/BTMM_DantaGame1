@@ -9,6 +9,7 @@ const ambientesCerro=[
  {id:'poblado',nombre:'El poblado',desde:220,hasta:260,x:242,y:48,pista:'Junto a las casas hay una huerta y una soda.'}
 ];
 const CERRO=Object.freeze({ancho:260,pantallas:13,mezcla:6});
+const ESTIRA_GRANDES=3,estiraCerro=()=>datos.peques?1:ESTIRA_GRANDES;
 const planoCerro={
  camino:[88.4,92],asfalto:[2,8],limiteNorte:10.5,
  bahias:[[146,153,8,15],[170,177,8,15]],torre:[163.2,.95,84],
@@ -116,9 +117,11 @@ function restaurarPaseo(q){
 function etapasPaseo(x,previa,horizontal=ancho){
  const a=id=>ambientesCerro.find(h=>h.id===id);
  const paramo=a('paramo');
- const ida=[a('turbera'),{...paramo,x:159.7,y:16,mira:planoCerro.torre},a('carretera'),a('poblado')];
- const roble={...a('robledal'),x:horizontal?23.8:21.3,y:horizontal?25:20};
- const vuelta=[a('carretera'),{...paramo,x:166.7,y:16,mira:planoCerro.torre},a('turbera'),a('puesto'),a('senderos'),roble,a('puesto')];
+ const t=planoCerro.torre[0],d=3.5/estiraCerro();
+ const ida=[a('turbera'),{...paramo,x:t-d,y:16,mira:planoCerro.torre},a('carretera'),a('poblado')];
+ const qx=lugaresParque.find(o=>o[1]==='quetzal')[2];
+ const roble={...a('robledal'),x:qx+((horizontal?23.8:21.3)-qx)/estiraCerro(),y:horizontal?25:20};
+ const vuelta=[a('carretera'),{...paramo,x:t+d,y:16,mira:planoCerro.torre},a('turbera'),a('puesto'),a('senderos'),roble,a('puesto')];
  const lejos=previa??(Math.abs(x-a('puesto').x)>4);
  return [...(lejos?[a('puesto')]:[]),...ida,...vuelta]
 }
@@ -144,7 +147,15 @@ function recuperarViaje(t){
  ruta.limites=[2,CERRO.ancho-2];ruta.toque=[3,CERRO.ancho-3];
  ruta.terreno={...p,cerro:true,mundo:{ancho:CERRO.pantallas,alto:3,escala:CERRO.ancho,sx:30,sy:14},
   ambientes:ambientesCerro.map((a,i,l)=>({...a,hasta:i===l.length-1?Infinity:a.hasta})),
-  trazados:{...p.trazados,...trazadosCerro},visitantes:[...p.visitantes,...visitantesCerro],curva:transversalCerro}
+  trazados:{...p.trazados,...trazadosCerro},visitantes:[...p.visitantes,...visitantesCerro],curva:transversalCerro};
+ const e=ESTIRA_GRANDES,t=ruta.terreno,angosto=([a,b])=>{const c=(a+b)/2,m=(b-a)/2/e;return [c-m,c+m]};
+ const bahia=l=>{const c=planoCerro.bahias.map(b=>(b[0]+b[1])/2).reduce((a,b)=>Math.abs(b-l[0][0])<Math.abs(a-l[0][0])?b:a);return l.map(([u,v])=>[c+(u-c)/e,v])};
+ ruta.terrenoGrandes={...t,estira:e,mundo:{...t.mundo,ancho:CERRO.pantallas*e,sx:t.mundo.sx*e},
+  providencia:angosto(t.providencia),
+  claro:{...t.claro,cesped:[t.claro.cesped[0],t.claro.cesped[1],t.claro.cesped[2]/e,t.claro.cesped[3]],
+   parqueo:[...angosto(t.claro.parqueo.slice(0,2)),...t.claro.parqueo.slice(2)]},
+  trazados:{...t.trazados,bahias:t.trazados.bahias.map(bahia)},
+  bosque:t.bosque.map(b=>({...b,grandes:b.grandes*e,chicos:b.chicos*e}))}
 })();
 const enCerro=()=>!!terreno().cerro;
 
@@ -193,7 +204,7 @@ function senalCerro(g,x,y,h,tipo){
 }
 function zonaCharcaCerro(){
  const [u,v,rx]=planoCerro.charca,e=recursos.imagen('charcaTurbera')&&recursos.entrada('charcaTurbera');
- const k=rx*uX()/135,w=404*k,h=178*k,cx=X(u),cy=Y(v);
+ const k=rx*uX()/estira()/135,w=404*k,h=178*k,cx=X(u),cy=Y(v);
  const agua=Array.isArray(e?.agua)?e.agua:[223,94,135,53];
  return {cx,cy,w,h,izq:cx-agua[0]*k,arr:cy-agua[1]*k,a:agua[2]*k,b:agua[3]*k}
 }
@@ -203,26 +214,27 @@ function zonaBarroCerro(){
 }
 function libreCerro(u,v){
  if(u<100||v<13)return false;
+ const e=estira();
  if(u<=140){
-  if(planoCerro.agua.some(([a,b,w,h])=>((u-a)/(w+1.8))**2+((v-b)/(h+3.8))**2<1))return false;
-  const [cx,cy,rx]=planoCerro.charca;if(((u-cx)/(rx+2.2))**2+((v-cy)/(rx*1.25))**2<1)return false;
-  if(Math.abs(u-planoCerro.barro[0])<7&&Math.abs(v-planoCerro.barro[1])<9)return false
+  if(planoCerro.agua.some(([a,b,w,h])=>((u-a)*e/(w+1.8))**2+((v-b)/(h+3.8))**2<1))return false;
+  const [cx,cy,rx]=planoCerro.charca;if(((u-cx)*e/(rx+2.2))**2+((v-cy)/(rx*1.25))**2<1)return false;
+  if(Math.abs(u-planoCerro.barro[0])*e<7&&Math.abs(v-planoCerro.barro[1])<9)return false
  }
  if(u>=140&&u<180&&v<19)return false;
  if(u>=180&&u<220&&v<16)return false;
  if(u>=220&&v<76&&u<257)return false;
- return !lugaresCerro.some(o=>Math.abs(o[2]-u)<3.2&&Math.abs(o[3]-v)<5)
+ return !lugaresCerro.some(o=>Math.abs(o[2]-u)*e<3.2&&Math.abs(o[3]-v)<5)
 }
 const matasMoviles=new Set();
 function seleccionarMatas(lista){
- const sectores=new Set();
+ const sectores=new Set(),e=estira();
  for(let i=lista.length-1;i>=0;i--){
   const p=lista[i],[k,x,y,h]=p;
   if(k==='pajonalParamo'?h<36:k!=='helechoTurbera'||h<31)continue;
-  const id=Math.floor(x/4.5)*100+Math.floor(y/13);
+  const id=Math.floor(x*e/4.5)*100+Math.floor(y/13);
   if(sectores.has(id))continue;
   let tapa=false;
-  for(let j=i+1;j<lista.length&&lista[j][2]-y<3.2;j++)if(Math.abs(lista[j][1]-x)<1.9){tapa=true;break}
+  for(let j=i+1;j<lista.length&&lista[j][2]-y<3.2;j++)if(Math.abs(lista[j][1]-x)*e<1.9){tapa=true;break}
   if(!tapa){matasMoviles.add(p);sectores.add(id)}
  }
 }
@@ -240,17 +252,19 @@ function pintarMatas(v){
  }
 }
 
-let plantasEste=null;
+let plantasEste=null,plantasEstira=0;
 function plantasCerro(){
- if(plantasEste)return plantasEste;
+ const e=estira();
+ if(plantasEste&&plantasEstira===e)return plantasEste;
+ matasMoviles.clear();plantasEstira=e;
  const rng=semillaAzar(63181),lista=[];
- for(let i=0;i<620;i++){
+ for(let i=0;i<620*e;i++){
   const u=100+rng()*160,v=13+rng()*99,h=15+rng()*35,f=rng()>.5,c=rng();
   if(!libreCerro(u,v))continue;
   const k=u<140?['cojinTurbera','cojinTurbera','helechoTurbera','arbustoTurbera']:u<180?['pajonalParamo','hojasParamo','rocaParamo','pajonalParamo']:u<220?['orillaCarretera','grass1','fern1','fern2']:['shrub2','fern2','grass1'];
   lista.push([k[Math.floor(c*k.length)],u,v,h,f])
  }
- for(let i=0;i<165;i++){
+ for(let i=0;i<165*e;i++){
   const u=140+rng()*40,v=15+rng()*86,h=22+rng()*29,f=rng()>.5,c=rng();
   if(libreCerro(u,v))lista.push([c<.78?'pajonalParamo':'puyaParamo',u,v,h,f])
  }
@@ -283,7 +297,7 @@ function ambientesEste(g){
   else charca(g,c.cx,c.cy,c.a,c.b)
  }
  for(const [a,bb,m,n] of p.bahias){
-  const x=X(a),y=Y(Math.min(m,planoCerro.asfalto[1]+transversalCerro((a+bb)/2))-1.2),w=X(bb)-x,h=Y(n)-y;
+  const c=(a+bb)/2,r=(bb-a)/2/estira(),x=X(c-r),y=Y(Math.min(m,planoCerro.asfalto[1]+transversalCerro(c))-1.2),w=X(c+r)-x,h=Y(n)-y;
   if(fueraDeZona(x+w/2,y+h,w))continue;
   g.save();g.beginPath();g.roundRect?g.roundRect(x,y,w,h,[2*S,2*S,14*S,14*S]):g.rect(x,y,w,h);
   g.fillStyle='#baa986';g.fill();g.strokeStyle='#716e55';g.lineWidth=2.2*S;g.stroke();g.restore()
@@ -302,6 +316,24 @@ function ambientesEste(g){
   if(k!=='grass1'&&k!=='rocaParamo')sombra(g,x,y,alto*.3,.6,terreno().colores?.sombra);
   if(!matasMoviles.has(p))piezaCerro(g,k,x,y,alto,f)
  }
+}
+let altosEstira=0,altosLista=altosCerro;
+function altosDelCerro(){
+ const e=estira();
+ if(e===altosEstira)return altosLista;
+ altosEstira=e;altosLista=altosCerro;
+ if(e>1){
+  const ambiente=u=>ambientesCerro.findIndex(a=>u>=a.desde&&u<a.hasta),extra=[];
+  for(const [k,u,v,h,f] of altosCerro){
+   if(!/^(roble|puya|roca)/.test(k))continue;
+   for(const d of [-2.5,2.5]){
+    const x=u+d;
+    if(ambiente(x)===ambiente(u)&&libreCerro(x,v)&&!altosCerro.some(o=>Math.abs(o[1]-x)*e<60/30*1.5&&Math.abs(o[2]-v)<6))extra.push([k,x,v,h*(d<0?.92:.96),!f])
+   }
+  }
+  altosLista=[...altosCerro,...extra]
+ }
+ return altosLista
 }
 const guardasDelCerro=[
  ['gp_1_visera',44.8,63],['gp_3_rizada',73.8,42.6],['gp_4_gorro',244.1,56.3]
@@ -324,7 +356,7 @@ function dibujablesCerro(){
    ctx.restore()
   }})
  };
- for(const [k,u,v,h,f] of altosCerro)poner(k,u,v,h,f);
+ for(const [k,u,v,h,f] of altosDelCerro())poner(k,u,v,h,f);
  for(const [u,v,tipo] of planoCerro.senales)poner(tipo==='danta'?'avisoDanta':'accesoRestringido',u,v,tipo==='danta'?62:50,0,tipo);
  for(const [clave,u,v] of guardasDelCerro){
   const x=X(u),y=Y(v),w=80*S,h=100*S;

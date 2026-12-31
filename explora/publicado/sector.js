@@ -11,8 +11,9 @@ const SECTOR=Object.freeze({
  pasoVisitante:26,           // unidades S por segundo al caminar
  acercarse:45,retroceso:70   // unidades S por segundo al acercarse o al retroceder, siempre sobre el trazado
 });
-const terreno=()=>(juega&&rutas[estado.ruta]?.terreno)||escenas[idEscena()]||{};
-const orillaCamino=()=>{const [a,b]=terreno().providencia||[0,0];return [a-.5,b+.5]};
+function terreno(){const r=juega&&rutas[estado.ruta];return (r?.terreno&&(!datos.peques&&r.terrenoGrandes||r.terreno))||escenas[idEscena()]||{}}
+const estira=()=>terreno().estira||1;
+const orillaCamino=()=>{const [a,b]=terreno().providencia||[0,0],m=.5/estira();return [a-m,b+m]};
 const enCamino=x=>{const [a,b]=orillaCamino();return x>a&&x<b};
 let vehiculoCamino=null,esperaCamino=12,avisoCaminoT=0;
 let visitantes=[];
@@ -318,7 +319,7 @@ function tramoEn(f,px,py,a,b){
 }
 const planesBosque=new Map();
 function planBosque(){
- const t=terreno(),clave=idEscena()+'|'+fase().id;
+ const t=terreno(),clave=idEscena()+'|'+fase().id+'|'+estira();
  if(planesBosque.has(clave))return planesBosque.get(clave);
  const m=t.mundo||{ancho:1,alto:1},marcos=[marcoReferencia(873,393,m),marcoReferencia(393,873,m)];
  const red=t.trazados.senderos,objs=fase().objetos,[c0,c1]=[t.claro.cesped[0]-t.claro.cesped[2],t.providencia[1]];
