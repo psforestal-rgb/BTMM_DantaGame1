@@ -3518,8 +3518,8 @@ test('El Cerro de día y de noche, en Peques y en Grandes, y con Reducir el movi
   // Con Reducir el movimiento la cámara salta por tramos y el paseo guiado sigue funcionando.
   datos.reducir=true;estado.x=150;centrarCamara();const fija=cam.x;estado.x+=.4;centrarCamara(1/60);assert.equal(cam.x,fija);
   assert.ok(irA('carretera'));for(let n=0;n<60*80&&viaje;n++)avanzar(1/60);assert.equal(nombreLugar(),'La carretera');datos.reducir=false;
-  // Los capítulos de Aventura siguen con su encuadre: el 2 mide cinco pantallas y los demás, una.
-  for(const r of aventura){iniciar(rutas.indexOf(r));assert.equal(anchoMundo(),r.id==='senderos'?5:1,r.id);assert.equal(escalaX(),100);
+  // Los capítulos de Aventura siguen con su encuadre: el 2 mide cinco pantallas; los demás, una en Peques y tres en Grandes.
+  for(const r of aventura){iniciar(rutas.indexOf(r));assert.equal(anchoMundo(),r.id==='senderos'?5:${peques}?1:3,r.id);assert.equal(escalaX(),100);
    assert.equal(nombreLugar(),r.id==='senderos'?'Los senderos':r.nombre)}
   iniciar(R('senderos'));teclas.add('ArrowRight');sim(20);teclas.clear();assert.ok(estado.x<=97+1e-9,'el capítulo 2 conserva su límite este')
  })()`)
@@ -4217,4 +4217,59 @@ test('Los microjuegos se piden después de la portada: en orden, una vez, con es
  `);
  // Al volver la red se sigue la carga (el mundo simulado guarda un solo oyente por evento).
  assert.match(readFileSync(join(dir,'juego.js'),'utf8'),/addEventListener\('online',cargarMicrojuegos\)/)
+});
+
+test('Grandes · los capítulos de una pantalla miden tres en Grandes, con sus hallazgos, la cámara y la memoria en orden',()=>{
+ const unicos=['despertar','robledal','turbera','paramo','carretera','poblado'];
+ for(const [w,h] of [[320,568],[390,844],[844,390],[1024,768]])mundo(w,h).run(`(()=>{
+  globalThis.Path2D=class{constructor(){return new Proxy({},{get:()=>()=>{}})}};
+  const lienzo=()=>${grabadora()};
+  document.createElement=()=>{const g=lienzo();return {width:0,height:0,getContext:()=>g}};
+  const caminar=(peques,id)=>{
+   datos.peques=peques;datos.encuentro=false;elegirMando('derecha');iniciar(R(id));
+   assert.equal(anchoMundo(),peques?1:3,id);assert.equal(escalaX(),100);
+   assert.ok(Math.abs(mundoW()-rect.w*(peques?1:3))<1e-6);
+   let cuadros=0;
+   for(let j=0;j<3;j++){
+    for(let n=0;n<60*90&&estado.paso===j;n++,cuadros++){
+     const meta=objetos().find(o=>o.id===actual()[0]),dx=meta.x-X(estado.x),dy=meta.y-Y(estado.y);teclas.clear();
+     if(Math.abs(dx)>4)teclas.add(dx>0?'ArrowRight':'ArrowLeft');if(Math.abs(dy)>4)teclas.add(dy>0?'ArrowDown':'ArrowUp');
+     avanzar(1/60);
+     // La danta nunca sale de la pantalla y la cámara no pasa de los bordes del mundo.
+     assert.ok(X(estado.x)>=-1&&X(estado.x)<=W+1,'danta en pantalla');assert.ok(cam.x>=-1e-9&&cam.x<=camMax()+1e-9)
+    }
+    teclas.clear();sim(2.4);assert.equal(estado.paso,j+1,id+' · objetivo '+fase().pasos[j][0]+' · '+(peques?'Peques':'Grandes')+' '+W+'×'+H)
+   }
+   return cuadros
+  };
+  for(const id of ${JSON.stringify(unicos)}){
+   const peques=caminar(true,id),grandes=caminar(false,id);
+   // En Grandes se camina más: los mismos lugares, más separados.
+   assert.ok(grandes>peques,id+' camina más en Grandes ('+peques+' → '+grandes+' cuadros)');
+   // Con la cámara sobre cada hallazgo, se ve entero y se toca (mando por toque).
+   datos.peques=false;iniciar(R(id));elegirMando('tocar');
+   for(const [k] of fase().pasos){
+    const base=fase().objetos.find(o=>o[0]===k);estado.x=base[2];centrarCamara();
+    const o=objetos().find(p=>p.id===k),x=o.cx??o.x,y=o.cy??o.y-o.h*.465;
+    assert.ok(x>0&&x<W&&y>0&&y<H,id+' '+k+' en pantalla');assert.equal(encontrar(x,y)?.id,k,id+' '+k+' se toca')
+   }
+   elegirMando('derecha');
+   // La cámara recorre todo el ancho: de un borde al otro del mundo.
+   datos.peques=false;iniciar(R(id));estado.x=2;centrarCamara();assert.equal(cam.x,0);
+   estado.x=98;centrarCamara();assert.ok(Math.abs(cam.x-camMax())<1e-6&&camMax()>rect.w*1.99,id+' '+[cam.x,camMax(),rect.w,W]);
+   // Las teselas cubren la vista con la memoria acotada.
+   const esc=escenas[id],base=()=>({home:false,i:estado.ruta,tema:esc.paleta,colores:esc.colores,horizonte:esc.horizonte,y:H*esc.horizonte,inicio:H*esc.horizonte+.049*H,semilla:esc.semilla});
+   reiniciarMosaico(id,base());assert.equal(mosaico.grupos.length,3,id);
+   for(let x=2;x<=98;x+=4){estado.x=x;centrarCamara();anticipar(1e9);assert.ok(mosaico.bytes<=TOTAL_MAX,id+' memoria '+mosaico.bytes)}
+  }
+  // El capítulo 2 conserva sus cinco pantallas y Vida libre sus trece en los dos niveles.
+  for(const peques of [true,false]){datos.peques=peques;iniciar(R('senderos'));assert.equal(anchoMundo(),5);iniciar(R('parque'),true);assert.equal(anchoMundo(),13)}
+  // La charca y el barro de la turbera miden lo mismo en Peques y en Grandes: se separan, no se estiran.
+  const medir=peques=>{datos.peques=peques;iniciar(R('turbera'));const c=espacioCharca(X(79),Y(84)),b=espacioBarro();return [c.w,c.h,b.w,b.h]};
+  const [p,g]=[medir(true),medir(false)];
+  for(let i=0;i<4;i++)assert.ok(Math.abs(p[i]-g[i])<1e-6,'zona '+i+' '+p[i]+' '+g[i]);
+  const real=recursos.imagen;recursos.imagen=k=>k==='charcaTurbera'?{}:real(k);
+  const a=aguaCharca({x:X(79),y:Y(84)});recursos.imagen=real;
+  if(a.real)assert.ok(a.cx-a.a>=X(0)-1e-6&&a.cx+a.a<=X(100)+1e-6,'el agua queda dentro del terreno')
+ })()`)
 });
