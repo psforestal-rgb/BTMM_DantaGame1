@@ -74,7 +74,7 @@ const alcanceCerro={
  cabin:[[72,86]],estacionamientoParque:[[72,92]],lastreProvidencia:[[78,94]],
  vehiculoFrente1:[[72,94]],vehiculoEspalda1:[[72,94]],vehiculoFrente2:[[72,94]],vehiculoEspalda2:[[72,94]],
  vehiculoFrente3:[[72,94]],vehiculoEspalda3:[[72,94]],
- orillasSenderos:[[12,74]],visitanteComida:[[12,74]],comidaVisitante:[[12,74]],
+ orillasSenderos:[[12,74]],orillasBosque:[[12,74]],visitanteComida:[[12,74]],comidaVisitante:[[12,74]],
  visitanteCamara:[[12,74],[136,216],[214,240]],visitanteSaluda:[[68,90],[136,164]],iconoFoto:[[12,90],[136,216]],
  pastoParque:[[-20,112],[208,280]],senderoTierra:[[-20,92],[208,280]],
  sueloTurbera:'turbera',arboledaTurbera:'turbera',lagunaTurbera:'turbera',charcaTurbera:'turbera',barroTurbera:'turbera',

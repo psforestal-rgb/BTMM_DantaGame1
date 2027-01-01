@@ -604,12 +604,20 @@ test('Los doce motivos de las orillas comparten una hoja estática transparente 
  assert.deepEqual([...e.ancla],[.5,.5]);
  assert.ok(peso<=20*KB,'Las orillas ocupan '+peso+' bytes')
 });
+test('El bosque añade 24 motivos de orilla con una sola descarga, fuera del anticipo',async()=>{
+ const {e,peso}=await comprobarAdornoParque('orillasBosque',256,240);
+ assert.deepEqual([e.columnas,e.filas,e.ancho/e.columnas,e.alto/e.filas],[4,6,64,40]);
+ assert.deepEqual([...e.ancla],[.5,.5]);
+ assert.equal(e.anchosS.length,e.columnas*e.filas);
+ assert.ok(e.anchosS.every(w=>w>0&&w<=56));
+ assert.ok(peso<=32052,'La hoja supera el espacio disponible en el parque');
+});
 test('El parque con las orillas, el sotobosque, los fondos, las visitas, el estacionamiento, los carros y el jardín cabe en 800 KB',()=>{
  const rec=cargar().run('recursos');
  // Esta rama de arte también se prueba sin el recorrido. Al combinarla con
  // la rama de código, incluimos las piezas adicionales de la escena una sola vez.
  const piezas=new Set(['robleJoven','robleAdulto','robleVeterano','aguacatillo',
-  'pastoParque','sotobosqueParque','senderoTierra','orillasSenderos','lastreProvidencia','interamericanaTramo',
+  'pastoParque','sotobosqueParque','senderoTierra','orillasSenderos','orillasBosque','lastreProvidencia','interamericanaTramo',
   'visitanteCamara','visitanteComida','visitanteSaluda','iconoFoto','comidaVisitante',
   ...piezasProvidencia,...fondosParque,
   ...Object.keys(rec.entrada('robleVeterano').epifitas),'detalleOrquideaMosca']);

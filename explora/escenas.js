@@ -77,6 +77,10 @@ const recursosArte={
  // Doce motivos fijos en cuatro columnas. Cada celda se centra junto a un tramo del sendero.
  orillasSenderos:{src:'arte/parque/orillas-senderos.webp',
   ancho:256,alto:120,ancla:[.5,.5],columnas:4,filas:3,anticipar:false,version:1,capitulos:[]},
+ // Vegetación de orilla en orden de lectura (64 × 40 px). El alto en S es 5/8 del ancho.
+ orillasBosque:{src:'arte/parque/orillas-bosque.webp',
+  ancho:256,alto:240,ancla:[.5,.5],columnas:4,filas:6,anticipar:false,version:1,capitulos:[],
+  anchosS:[32,40,56,56, 32,40,40,48, 56,56,56,48, 24,32,24,24, 40,40,32,40, 40,40,40,56]},
  lastreProvidencia:{src:'arte/parque/lastre-providencia.webp',
   ancho:256,alto:256,version:1,capitulos:[]},
  interamericanaTramo:{src:'arte/parque/interamericana-tramo.webp',
@@ -483,7 +487,7 @@ const escenas={
   // texturas del terreno se piden una sola vez para Vida libre y Los senderos.
   piezas:['robleJoven','robleAdulto','robleVeterano','aguacatillo',
    'pastoParque','sotobosqueParque','senderoTierra','lastreProvidencia','interamericanaTramo',
-   'orillasSenderos',
+   'orillasSenderos','orillasBosque',
    'visitanteCamara','visitanteComida','visitanteSaluda','iconoFoto','comidaVisitante',
    'estacionamientoParque','vehiculoFrente1','vehiculoEspalda1','vehiculoFrente2','vehiculoEspalda2',
    'vehiculoFrente3','vehiculoEspalda3'],

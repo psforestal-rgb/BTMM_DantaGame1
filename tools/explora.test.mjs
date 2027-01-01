@@ -4476,3 +4476,32 @@ test('Grandes · el paseo guiado recorre el Cerro largo y encuadra la torre y el
   globalThis.__cuadrosGrandes=cuadros
  })()`)
 });
+test('Orillas del bosque · 24 celdas, anticipo, respaldo, teselas y paso libre en las tres sendas',()=>{
+ for(const [w,h] of [[390,844],[844,390]])mundo(w,h).run(`
+  const k='orillasBosque',e=recursos.entrada(k),img={},lienzo=()=>${grabadora()};
+  assert.ok(recursos.clavesDe('parque').has(k)&&!recursos.clavesDe('parque',true).has(k));
+  assert.ok(clavesCerro(30,53).has(k)&&!clavesCerro(105,142).has(k));
+  const trazar=()=>{const g=lienzo();redSenderos(g);return g.llamadas};
+  for(const [id,peques] of [['senderos',true],['parque',true],['parque',false]]){
+   datos.peques=peques;iniciar(R(id),id==='parque');cam.x=cam.y=0;
+   recursos.imagen=()=>null;const sin=trazar();
+   recursos.imagen=c=>c===k?img:null;
+   const lista=planBordeBosque(e),con=trazar(),red=terreno().trazados.senderos;
+   assert.deepEqual(con.slice(0,sin.length),sin);
+   assert.equal(con.filter(l=>l[0]==='drawImage'&&l[1]===img).length,lista.length);
+   assert.equal(new Set(lista.map(p=>p.celda)).size,24);
+   for(const p of lista){
+    assert.deepEqual([p.sx,p.sy],[64*(p.celda%4),40*Math.floor(p.celda/4)]);
+    assert.ok(p.x+p.radio<=X(71)&&p.y-p.radio>=Y(terreno().interamericana[1]));
+    // Proyección independiente de las cuatro esquinas y el centro contra todos los ejes.
+    for(const [i,j] of [[-1,-1],[1,-1],[-1,1],[1,1],[0,0]]){
+     const dx=i*p.ancho/2,dy=j*p.alto/2,c=Math.cos(p.angulo),s=Math.sin(p.angulo);
+     for(const l of red)assert.ok(proyectarEnSendero(l,p.x+c*dx-s*dy,p.y+s*dx+c*dy).d>=35*S);
+    }
+   }
+   cam.x=87;cam.y=42;assert.equal(planBordeBosque(e),lista);
+   zonaTesela=[0,0,10,10];assert.ok(!trazar().some(l=>l[0]==='drawImage'));zonaTesela=null;
+   recursos.imagen=()=>null;cam.x=cam.y=0;assert.deepEqual(trazar(),sin)
+  }
+ `)
+});

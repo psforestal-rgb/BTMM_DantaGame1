@@ -333,6 +333,61 @@ function contornoSendero(g,puntos,extra){
 function extremosSendero(g,puntos,extra){
  for(const p of [puntos[0],puntos.at(-1)]){g.beginPath();g.arc(p.x-cam.x,p.y-cam.y,(p.izq+p.der)/2+extra,0,TAU);g.fill()}
 }
+function invadePaso(muestras,x,y,a,b,cos,sin){
+ const r=Math.hypot(SENDERO.minimo/2+1,SENDERO.paso/2)*S,tope=r+Math.hypot(a,b);
+ for(const p of muestras){
+  const dx=p.x-x,dy=p.y-y;
+  if(Math.abs(dx)>tope||Math.abs(dy)>tope)continue;
+  const u=Math.max(0,Math.abs(dx*cos+dy*sin)-a),v=Math.max(0,Math.abs(dy*cos-dx*sin)-b);
+  if(u*u+v*v<=r*r)return true
+ }
+ return false
+}
+let ultimoBordeBosque;
+function planBordeBosque(e){
+ const red=terreno().trazados.senderos,lineas=red.map(muestrasSendero),previo=ultimoBordeBosque;
+ if(previo?.e===e&&previo.lineas.length===lineas.length&&lineas.every((l,i)=>l===previo.lineas[i]))return previo.lista;
+ const lista=[],muestras=lineas.flat(),cw=e.ancho/e.columnas,ch=e.alto/e.filas;
+ const verdes=[0,1,2,3,4,5,6,7,16,17,18,19,20,21,22],robles=[8,9,10,11,12,13,14,15,23];
+ lineas.forEach((l,n)=>{
+  for(const lado of [-1,1]){
+   const azar=semillaAzar(2603+301*n+lado*67),ultimas=[];
+   let s=36+azar()*30;
+   for(const p of l){
+    if(p.s<s||p.s>l.at(-1).s-30)continue;
+    const oeste=p.x<rect.x+36*uX(),grupo=azar()<(oeste ? .46 : .25)?robles:verdes;
+    let i=Math.floor(azar()*grupo.length);
+    while(ultimas.includes(grupo[i]))i=(i+1)%grupo.length;
+    const celda=grupo[i],ancho=e.anchosS[celda]*S,alto=ancho*ch/cw;
+    ultimas.push(celda);if(ultimas.length>4)ultimas.shift();
+    s=p.s+ancho/(2*S)+11+(azar()<.66?azar()*8:16+azar()*46);
+    const angulo=clamp(Math.atan2(-p.nx*Math.sign(p.ny||1),Math.abs(p.ny)),-.42,.42);
+    const cos=Math.cos(angulo),sin=Math.sin(angulo),radio=Math.hypot(ancho,alto)/2;
+    const fondo=(Math.abs(p.nx*cos+p.ny*sin)*ancho+Math.abs(p.ny*cos-p.nx*sin)*alto)/2;
+    const orilla=lado>0?p.izq:p.der,reflejo=azar()<.5;
+    const d=Math.max(orilla-(2+azar()*6)*S,(SENDERO.minimo/2+1.5)*S)+fondo;
+    const x=p.x+lado*p.nx*d,y=p.y+lado*p.ny*d;
+    if(x+radio>rect.x+71*uX()||y-radio<rect.y+terreno().interamericana[1]*uY())continue;
+    if(invadePaso(muestras,x,y,ancho/2,alto/2,cos,sin))continue;
+    lista.push({x,y,angulo,reflejo,ancho,alto,radio,celda,sx:celda%e.columnas*cw,sy:Math.floor(celda/e.columnas)*ch})
+   }
+  }
+ });
+ ultimoBordeBosque={e,lineas,lista};return lista
+}
+function pintarBordeBosque(g){
+ if(g===lienzoNulo)return;
+ const k='orillasBosque',img=recursos.imagen(k),e=recursos.entrada(k);
+ if(!img||!e?.anchosS)return;
+ const z=zonaTesela,cw=e.ancho/e.columnas,ch=e.alto/e.filas;
+ for(const p of planBordeBosque(e)){
+  const x=p.x-cam.x,y=p.y-cam.y,r=p.radio;
+  if(z&&(x+r<z[0]||x-r>z[2]||y+r<z[1]||y-r>z[3]))continue;
+  g.save();g.translate(x,y);g.rotate(p.angulo);if(p.reflejo)g.scale(-1,1);
+  g.drawImage(img,p.sx,p.sy,cw,ch,-p.ancho*e.ancla[0],-p.alto*e.ancla[1],p.ancho,p.alto);
+  g.restore()
+ }
+}
 function redSenderos(g){
  pintarOrillas(g);
  const red=terreno().trazados.senderos,tierra=patron(g,'senderoTierra');
@@ -341,7 +396,7 @@ function redSenderos(g){
  red.forEach((l,n)=>{const m=muestrasSendero(l,n);contornoSendero(g,m,SENDERO.borde*S);g.fill('nonzero');extremosSendero(g,m,SENDERO.borde*S)});
  g.fillStyle=tierra||'#efd8a2';
  red.forEach((l,n)=>{const m=muestrasSendero(l,n);contornoSendero(g,m,0);g.fill('nonzero');extremosSendero(g,m,0)});
- g.restore()
+ g.restore();pintarBordeBosque(g)
 }
 function marcoReferencia(w,h,m){
  const an=w/h>=1.2,s=an?Math.min(h/477,w/740):Math.min(w/421,h/730),rw=Math.min(.954*w,h*1.76),rh=h*(an?.461:.516);
