@@ -1,0 +1,123 @@
+diff --git a/explora/escenas.js b/explora/escenas.js
+--- a/explora/escenas.js
++++ b/explora/escenas.js
+@@ -241,4 +241,5 @@
+   piezas:['robleJoven','robleAdulto','robleVeterano','aguacatillo',
+    'pastoParque','sotobosqueParque','senderoTierra','lastreProvidencia','interamericanaTramo',
++   'orillasSenderos',
+    'visitanteCamara','visitanteComida','visitanteSaluda','iconoFoto','comidaVisitante',
+    'estacionamientoParque','vehiculoFrente1','vehiculoEspalda1','vehiculoFrente2','vehiculoEspalda2',
+diff --git a/explora/sector.js b/explora/sector.js
+--- a/explora/sector.js
++++ b/explora/sector.js
+@@ -233,5 +233,66 @@
+  arte(g,'veh_sinac_r',lerp(a,b,.5),d-4*S,h)
+ }
++// Una lista por sendero y por tramo. Cada motivo indica la fracción del tramo,
++// la celda, el ancho en S (negativo para la orilla de arriba) y la separación extra.
++// Las bellotas y las raíces se concentran al entrar al robledal.
++const orillasParque=[
++ [
++  [[.29,3,-21],[.67,6,26,4]],
++  [[.14,0,21],[.46,10,-31],[.79,1,19,2]],
++  [[.22,7,-29,1],[.59,11,33],[.71,3,-18,5]],
++  [[.14,2,24],[.33,6,-26,3],[.78,9,39],[.88,3,16,7]],
++  [[.13,1,-19],[.38,8,-42],[.47,10,-20,5],[.56,4,22,1],[.86,0,23,5]],
++  [[.11,10,30],[.29,5,-24,2],[.47,2,22],[.66,0,-18,7],[.74,9,-38]]
++ ],
++ [
++  [[.18,10,-28,2],[.6,1,21],[.84,3,-18]],
++  [[.26,7,27],[.44,11,-31,1],[.78,2,22,5]],
++  [[.19,6,-24],[.51,0,22],[.68,3,17,3]],
++  [[.24,11,32],[.56,1,-22],[.85,10,27,1]],
++  [[.13,8,37],[.22,6,18,4],[.28,5,-22],[.63,2,25,3],[.88,4,-19]],
++  [[.13,7,27,1],[.35,9,-38],[.51,0,-20,4],[.79,4,22]]
++ ],
++ [
++  [[.27,3,-20],[.56,6,26],[.79,1,-19,3]]
++ ]
++];
++// El ángulo y la distancia a la línea cambian al girar el teléfono. Las posiciones
++// a lo largo del sendero se conservan y las teselas comparten el mismo cálculo.
++let ultimoPlanOrillas;
++function planOrillas(e){
++ const red=terreno().trazados.senderos,w=mundoW(),h=mundoH(),p=ultimoPlanOrillas;
++ if(p&&p.red===red&&p.entrada===e&&p.w===w&&p.h===h&&p.escala===S)return p.lista;
++ const lista=[],cw=e.ancho/e.columnas,ch=e.alto/e.filas;
++ red.forEach((linea,n)=>{
++  for(let i=0;i<linea.length-1;i++){
++   const a=linea[i],b=linea[i+1],dx=(b[0]-a[0])*w,dy=(b[1]-a[1])*h;
++   if(!dx&&!dy)continue;
++   const angulo=dx<0?Math.atan2(-dy,-dx):Math.atan2(dy,dx);
++   for(const [q,celda,tam,extra=0] of orillasParque[n]?.[i]||[]){
++    const ancho=Math.abs(tam)*S,alto=ancho*ch/cw,d=Math.sign(tam)*((8+extra)*S+alto*.43);
++    lista.push({u:lerp(a[0],b[0],q),v:lerp(a[1],b[1],q),angulo,ancho,alto,
++     sx:celda%e.columnas*cw,sy:Math.floor(celda/e.columnas)*ch,radio:Math.hypot(ancho,alto)/2,
++     ox:-Math.sin(angulo)*d,oy:Math.cos(angulo)*d})
++   }
++  }
++ });
++ ultimoPlanOrillas={red,entrada:e,w,h,escala:S,lista};return lista
++}
++function pintarOrillas(g){
++ if(g===lienzoNulo)return;
++ const k='orillasSenderos',img=recursos.imagen(k);
++ if(!img)return;
++ const e=recursos.entrada(k),cw=e.ancho/e.columnas,ch=e.alto/e.filas,z=zonaTesela;
++ for(const p of planOrillas(e)){
++  const x=X(p.u)+p.ox,y=Y(p.v)+p.oy,r=p.radio;
++  if(z&&(x+r<z[0]||x-r>z[2]||y+r<z[1]||y-r>z[3]))continue;
++  g.save();g.translate(x,y);g.rotate(p.angulo);
++  g.drawImage(img,p.sx,p.sy,cw,ch,-p.ancho*e.ancla[0],-p.alto*e.ancla[1],p.ancho,p.alto);
++  g.restore()
++ }
++}
+ function redSenderos(g){
++ // Se traza el sendero encima para conservar todo el ancho libre, incluso en los cruces.
++ pintarOrillas(g);
+  g.save();g.lineCap=g.lineJoin='round';
+  const tierra=patron(g,'senderoTierra');
+diff --git a/tools/explora.test.mjs b/tools/explora.test.mjs
+--- a/tools/explora.test.mjs
++++ b/tools/explora.test.mjs
+@@ -835,4 +835,40 @@
+   assert.deepEqual(recursos.celda(hoja,.75,false,'saltar'),[384,288,192,288],'un estado desconocido sigue el ciclo completo')`)
+ });
++test('Las orillas siguen los tramos, dejan libre el paso y comparten el plan de las teselas',()=>{
++ const registro={orillasSenderos:{src:'arte/parque/orillas-senderos.webp',ancho:256,alto:120,ancla:[.5,.5],columnas:4,filas:3,anticipar:false,capitulos:[]}};
++ for(const [w,h] of [[320,568],[390,844],[844,390],[1363,936]])mundo(w,h,{},{registro}).run(`
++  const k='orillasSenderos',e=recursos.entrada(k),img={},lienzo=()=>${grabadora()};
++  assert.ok(recursos.clavesDe('parque').has(k)&&!recursos.clavesDe('parque',true).has(k));
++  for(const id of ['portada','despertar','robledal'])assert.ok(!recursos.clavesDe(id).has(k),id);
++  const trazar=()=>{const g=lienzo();redSenderos(g);return g.llamadas};
++  for(const id of ['parque','senderos']){
++   iniciar(R(id),id==='parque');cam.x=cam.y=0;
++   recursos.imagen=()=>null;
++   const antes=trazar();
++   assert.ok(!antes.some(l=>l[0]==='drawImage'));
++   recursos.imagen=clave=>clave===k?img:null;
++   const plan=planOrillas(e),traza=trazar(),dibujos=traza.filter(l=>l[0]==='drawImage');
++   assert.ok(dibujos.length>0&&dibujos.length===plan.length);
++   assert.equal(new Set(dibujos.map(l=>l[2]+','+l[3])).size,12);
++   for(const [,hoja,sx,sy,cw,ch] of dibujos){
++    assert.equal(hoja,img);assert.equal(cw,64);assert.equal(ch,40);
++    assert.ok(sx%cw===0&&sy%ch===0&&sx>=0&&sx+cw<=256&&sy>=0&&sy+ch<=120)
++   }
++   // La tierra y su borde se pintan al final con la geometría original, incluidos los cruces.
++   assert.deepEqual(traza.slice(-antes.length),antes);
++   for(const p of plan){
++    const x=X(p.u)+p.ox,y=Y(p.v)+p.oy;
++    assert.ok(y-p.radio>Y(terreno().interamericana[1])&&x+p.radio<X(terreno().claro.parqueo[0]));
++    assert.ok(terreno().trazados.senderos.every(l=>proyectarEnSendero(l,x,y).d>9.5*S));
++   }
++   datos.reducir=true;assert.deepEqual(trazar(),traza);
++   cam.x=123;cam.y=59;assert.equal(planOrillas(e),plan);
++   const [,x,y]=traza.find(l=>l[0]==='translate'),[,u,v]=trazar().find(l=>l[0]==='translate');
++   assert.ok(Math.abs(x-u-123)<1e-6&&Math.abs(y-v-59)<1e-6);
++   zonaTesela=[0,0,16,16];assert.deepEqual(trazar().map(l=>l[0]),antes.map(l=>l[0]));zonaTesela=null;
++   const claro=lienzo();claroPuesto(claro);assert.ok(!claro.llamadas.some(l=>l[0]==='drawImage'&&l[1]===img))
++  }
++ `)
++});
+ test('Las piezas del recorrido entran en su lugar al registrarse y lo provisional sigue sin ellas',()=>{
+  mundo(844,390).run(`

@@ -1,0 +1,78 @@
+diff --git a/explora/escenas.js b/explora/escenas.js
+--- a/explora/escenas.js
++++ b/explora/escenas.js
+@@ -159,7 +159,8 @@
+   // Piezas del registro que pide la escena aunque su entrada no nombre el capítulo (ver recursos.clavesDe).
+   // Mientras no estén registradas o si falla la carga, el bosque y el árbol de referencia usan oak1 y oak2, y el
+   // quetzal su propia rama.
+-  piezas:['robleJoven','robleAdulto','robleVeterano','aguacatillo'],
++  piezas:['robleJoven','robleAdulto','robleVeterano','aguacatillo',
++   'pastoParque','senderoTierra','lastreProvidencia','interamericanaTramo'],
+   interamericana:[2,8],limiteDanta:10.5,
+   providencia:[88.4,92],
+   // Los ambientes cambian de nombre en la pantalla sin pausa: hasta qué abscisa llega cada uno.
+diff --git a/explora/paisaje.js b/explora/paisaje.js
+--- a/explora/paisaje.js
++++ b/explora/paisaje.js
+@@ -235,6 +235,11 @@
+  // Relleno del suelo para mundos más altos que la pantalla: cubre lo que deja ver la cámara al bajar.
+  suelo(g,e){
+   const y=e.inicio*1.1-e.y*.1;g.fillStyle=degradado(g,y,H,e.tema[3],e.tema[4],e.tema[5]);g.fillRect(0,y,W,H-y);
++  // Textura en coordenadas del terreno. Conserva el degradado y recibe la penumbra.
++  const pasto=g!==lienzoNulo&&patron(g,'pastoParque');
++  if(pasto){
++   g.save();g.globalAlpha*=.60;g.fillStyle=pasto;g.fillRect(0,y,W,H-y);g.restore()
++  }
+   // Penumbra bajo el robledal: crece sin saltos de un ambiente al otro y queda debajo de los senderos.
+   const p=e.colores?.penumbra;
+   if(p){
+diff --git a/explora/sector.js b/explora/sector.js
+--- a/explora/sector.js
++++ b/explora/sector.js
+@@ -175,7 +175,13 @@
+  const [a,b]=terreno().interamericana.map(Y),m=(a+b)/2;
+  // Con arte: un tramo horizontal que se repite, escalado al alto de la vía (sección 14 del contrato).
+  const tramo=recursos.imagen('interamericanaTramo');
+- if(tramo){const e=recursos.entrada('interamericanaTramo'),w=(b-a)*e.ancho/e.alto;for(let x=0;x<W;x+=w)g.drawImage(tramo,x,a,w,b-a);return}
++ if(tramo){
++  // Una sola pasada para que no asome el pasto entre dos tramos a escala fraccionaria.
++  const e=recursos.entrada('interamericanaTramo'),escala=(b-a)/e.alto;
++  g.save();g.translate(0,a);g.scale(escala,escala);
++  g.fillStyle=g.createPattern(tramo,'repeat-x');g.fillRect(0,0,W/escala,e.alto);
++  g.restore();return
++ }
+  g.fillStyle='#817d86';g.fillRect(0,a,W,b-a);g.fillStyle='#dedbbd';
+  for(let y of [a,b]){g.fillRect(0,y-S*2,W,4*S);linea(g,0,y+(m-y)*.25,W,y+(m-y)*.25,'#ffffec',1.9*S)}
+  g.setLineDash([14*S,13*S]);linea(g,0,m,W,m,'#ffdf7a',2.7*S);g.setLineDash([])
+diff --git a/tools/explora.test.mjs b/tools/explora.test.mjs
+--- a/tools/explora.test.mjs
++++ b/tools/explora.test.mjs
+@@ -834,8 +834,26 @@
+   assert.ok(patrones.includes('senderoTierra')&&patrones.includes('lastreProvidencia'),patrones.join());
+   assert.ok(dibujados.includes('estacionamientoParque'));
+   const v=lienzo();capasProvisionales.interamericana(v);
+-  const tiras=v.llamadas.filter(l=>l[0]==='drawImage');assert.ok(tiras.length>=2&&tiras.every(l=>l[1].k==='interamericanaTramo'));
+-  assert.ok(tiras[0][2]<=0&&tiras.at(-1)[2]+tiras.at(-1)[4]>=W,'el tramo cubre el ancho');
++  const patronVia=v.llamadas.filter(l=>l[0]==='createPattern');
++  assert.equal(patronVia.length,1);assert.equal(patronVia[0][1].k,'interamericanaTramo');
++  assert.equal(patronVia[0][2],'repeat-x');
++  const [a,b]=terreno().interamericana.map(Y),escala=(b-a)/128;
++  assert.deepEqual(v.llamadas.find(l=>l[0]==='translate').slice(1),[0,a]);
++  assert.deepEqual(v.llamadas.find(l=>l[0]==='scale').slice(1),[escala,escala]);
++  assert.deepEqual(v.llamadas.filter(l=>l[0]==='fillRect'),[['fillRect',0,0,W/escala,128]],'una sola franja cubre la vía completa');
++  for(const k of ['pastoParque','senderoTierra','interamericanaTramo','lastreProvidencia'])assert.ok(terreno().piezas.includes(k),k);
++  usar.add('pastoParque');
++  const suelo={inicio:.294*H,y:.245*H,tema:terreno().paleta,colores:terreno().colores};
++  const pasto=lienzo(),crear=pasto.createPattern;
++  pasto.createPattern=(img,modo)=>{crear(img,modo);return {}};
++  capasProvisionales.suelo(pasto,suelo);
++  const capas=pasto.llamadas.filter(l=>l[0]==='fillRect');
++  assert.equal(capas.length,3,'degradado, pasto y penumbra');
++  assert.deepEqual(capas[1],capas[0]);assert.deepEqual(capas[2],capas[0]);
++  assert.ok(pasto.llamadas.some(l=>l[0]==='createPattern'&&l[1].k==='pastoParque'&&l[2]==='repeat'));
++  usar.delete('pastoParque');
++  const sinPasto=lienzo();capasProvisionales.suelo(sinPasto,suelo);
++  assert.deepEqual(sinPasto.llamadas.filter(l=>l[0]==='fillRect'),capas.slice(0,2),'sin textura conserva la luz del suelo');
+   for(const k of ['save','restore','translate','scale','rotate','beginPath','ellipse','fill','stroke','drawImage','fillRect','moveTo','lineTo','closePath'])ctx[k]=()=>{};
+   vehiculoCamino={dir:1,y:60,tipo:1};estado.x=terreno().providencia[0];centrarCamara();pintarVehiculoCamino();assert.ok(dibujados.includes('vehiculoFrente2'));
+   const quien=visitantes[0];estado.x=quien.x;estado.y=quien.y;centrarCamara();quien.estado='foto';pintarVisitante(quien);quien.estado='ofrece';pintarVisitante(quien);

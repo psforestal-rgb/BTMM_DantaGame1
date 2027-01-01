@@ -1,0 +1,229 @@
+diff --git a/explora/escenas.js b/explora/escenas.js
+index b407a81..08a8220 100644
+--- a/explora/escenas.js
++++ b/explora/escenas.js
+@@ -84,6 +84,16 @@ function planoCarretera(id,z,tipo,provisional,ajustes={}){
+  return {id,z,tipo,provisional,anticipar:false,...ajustes,...(r?{src:k}:{}),
+   ...(r?.lineaHorizonte!=null?{lineaHorizonte:r.lineaHorizonte}:{}),...(r?.foco?{foco:[...r.foco]}:{})}
+ }
++// El poblado toma el perfil de la cordillera de La carretera. Cada plano conserva el foco y la fila del WebP.
++function planoPoblado(id,clave,z,tipo,provisional,ajustes={}){
++ const r=Object.hasOwn(recursosArte,clave)?recursosArte[clave]:null;
++ return {id,z,tipo,provisional,anticipar:false,...ajustes,...(r?{src:clave}:{}),
++  ...(r?.lineaHorizonte!=null?{lineaHorizonte:r.lineaHorizonte}:{}),...(r?.foco?{foco:[...r.foco]}:{})}
++}
++const dibujosPoblado={
++ casa2:['sodaPoblado',103],vecina:['vecinaPoblado',77],turista:['visitanteCamara',70],
++ jardin:['daliaPoblado',91],cerco:['frutosCarretera',66],roble:['robleAdulto',154]
++};
+ // Capas provisionales de un capítulo. Las opciones reproducen la escena publicada sin cambiar un píxel.
+ // camino:false deja la escena sin sendero (la carretera no lleva ningún camino hacia el asfalto).
+ function escenaProvisional({arboleda='robles',marco='helechos',marcoAncho=true,camino={},extra=[],niebla=null}={}){
+@@ -186,9 +196,23 @@ const escenas={
+    {id:'niebla',z:200,tipo:'banda',provisional:'niebla',dinamica:true,opacidad:.18,opacidadFinal:.065},
+    {id:'motas',z:210,tipo:'pantalla',provisional:'motas',dinamica:true},
+    {id:'primerPlano',z:220,tipo:'pantalla',provisional:'frenteParamo'}]},
+- // Capítulo 7 provisional: el poblado.
+- poblado:{horizonte:.245,semilla:104,paleta:['#b3b0da','#ffe0b0','#c9d983','#86b878','#5f8a6c','#3f725c'],
+-  capas:escenaProvisional({camino:{fase:6}})},
++ // El poblado al ocaso. El camino termina en el robledal. La libreta pide sus propios objetos al abrirse.
++ poblado:{horizonte:.245,semilla:104,paleta:['#8dbdcf','#fcd7ad','#c9d983','#86b878','#5f8a6c','#3f725c'],
++  colores:{sombra:'#143e32',bosque:'#347b7a',bruma:'#ffdeb8',acento:'#eaa449',lejos:'#748da2'},
++  anticipar:false,piezas:['casaPoblado','senderoTierra','huertaPoblado','cercaPoblado','mascotasPoblado',
++   ...Object.values(dibujosPoblado).map(p=>p[0])],
++  bajoDemanda:['corazonBellota','insigniaAmigoDantas','iconoFoto','comidaVisitante','mochilaCarretera'],
++  capas:[
++   planoPoblado('cielo','cieloPoblado',0,'cielo','cielo',{altoCielo:.285}),
++   {id:'astro',z:10,tipo:'pantalla',provisional:'solPoblado'},
++   planoPoblado('lejania','lejaniaCarretera',30,'banda','lejania',{alto:.107,continua:true,altoMinS:42,dy:0}),
++   planoPoblado('cerros','cerrosCarretera',40,'banda','cerros',{alto:.105,continua:true,escalaAncha:1.21,altoMinS:49,dy:.022,extender:true}),
++   planoPoblado('suelo','pastoParque',48,'textura','pisoTurbera',{franja:[.278,1],degradado:['#b5aa52','#d1c37b','#98b668','#206053'],opacidad:.41}),
++   planoPoblado('arboleda','arboledaPoblado',50,'banda','arboleda',{alto:.096,continua:true,escalaAncha:1.4,altoMinS:44,dy:.063,especie:'robles'}),
++   {id:'bruma',z:55,tipo:'pantalla',provisional:'bruma'},
++   {id:'huertos',z:80,tipo:'zona',provisional:'huertosPoblado'},
++   {id:'motas',z:210,tipo:'pantalla',provisional:'motas',dinamica:true},
++   {id:'primerPlano',z:220,tipo:'pantalla',provisional:'frentePoblado'}]},
+  /* El parque: claro del puesto, senderos y robledal en un solo terreno (Vida libre y capítulo 2).
+     Mide cinco pantallas de ancho y tres zonas de juego de alto. Las capas lejanas se desplazan menos que el suelo
+     (profundidad 0,3 y 0,6; ver docs/contrato-arte.md, sección 13). Todas las coordenadas del terreno están en
+diff --git a/explora/paisaje.js b/explora/paisaje.js
+index 91b885d..ae4f40a 100644
+--- a/explora/paisaje.js
++++ b/explora/paisaje.js
+@@ -57,7 +57,11 @@ function reajustar(){
+  let w=Math.min(.954*W,H*1.76);
+  rect={x:(W-w)/2,w,y:H*(ancho?.374:.33),h:H*(ancho?.461:.516)};
+  // Mantener libres los objetos del borde inferior aunque cambie la orientación.
+- if(juega&&ancho&&rasgo('carretera')){
++ if(juega&&ancho&&idEscena()==='poblado'){
++  // En horizontal se deja la franja de la palanca libre en ambos lados.
++  const margen=Math.min(W*.205,Math.max(104,Math.min(160,H*.308)));
++  rect={x:margen,w:W-2*margen,y:H*.343,h:H*.575}
++ }else if(juega&&ancho&&rasgo('carretera')){
+   // En horizontal se aprovecha la franja entre el cuaderno y la palanca para
+   // que el refugio no quede reducido a una línea por debajo del tráfico.
+   const margen=Math.min(W*.21,Math.max(112,Math.min(160,H*.32)));
+@@ -355,7 +359,73 @@ function frenteParamo(g){
+   mataParamo(g,k,x,z,h,rng()<.5);x+=h*(.45+.29*rng())
+  }
+ }
++// El atajo peatonal entre los cultivos se pierde en el bosque. Se compone una vez junto con el suelo.
++function huertosPoblado(g){
++ const tinta='#143e32',tierra=recursos.imagen('senderoTierra');
++ g.save();
++ const v=Math.min(rect.w,rect.h*1.58),r=semillaAzar(72);
++ // Fundir la última fila de árboles con el jardín.
++ const bosque=H*.309;
++ g.fillStyle=degradado(g,bosque-H*.048,bosque+H*.062,'#133f3100','#36592888','#ab9f4c00');
++ g.fillRect(0,bosque-H*.048,W,H*.11);
++ for(let j=0;j<104;j++){
++  const x=(j+r())*W/104,y=bosque+H*(r()*.012+.004);
++  arte(g,j%3?'grass1':'shrub1',x,y,H*(.009+r()*.019),j%2===0)
++ }
++ const senda=(t,s)=>[X(44-10*Math.sin(6*t)+12*t)+s*v*(.012+.147*t+.003*Math.sin(t*157)),lerp(H*.31,H+3,t)];
++ g.beginPath();
++ for(let i=0;i<=80;i++)g.lineTo(...senda(i/80,-1));
++ for(let i=80;i>=0;i--)g.lineTo(...senda(i/80,1));
++ g.closePath();g.clip();
++ g.fillStyle=degradado(g,H*.3,H,'#e9cd91','#f5db9f','#cd975a');g.fillRect(0,H*.3,W,H);
++ if(tierra){
++  g.globalAlpha=.42;g.scale(.5,.5);g.fillStyle=g.createPattern(tierra,'repeat');g.fillRect(0,H*.6,2*W,2*H)
++ }
++ g.restore();
++ for(const s of [-1,1])for(let i=0;i<100;i++){
++  const t=r(),[x,y]=senda(t,s),x1=x+s*S*(r()-.34)*(3+16*t);
++  oval(g,x1,y,S*(.6+r()*2.2),S*.85,i%3?'#e8ce91a8':'#78854776')
++ }
++ for(const lado of [0,1]){
++  const ladoX=lado?W:0;
++  for(let j=0;j<(ancho?7:2);j++){
++   const x=ladoX+(lado?-1:1)*(j*24-13)*S,y=H*(.34+(.035*r()));
++   arbol(g,'robleAdulto',x,y,S*(51+42*r()),lado===1,tinta)
++  }
++ }
++ // Las verduras y la cerca nunca son objetivos. La dalia y el arbusto se colocan con los objetos.
++ const h=Math.min(S*50,rect.w*.108);
++ for(const [u,v] of [[46,14],[48,21]]){
++  if(recursos.imagen('huertaPoblado'))arte(g,'huertaPoblado',X(u),Y(v),h);
++  else for(const dx of [-19,0,19])arte(g,'roseta',X(u)+S*dx,Y(v),S*19)
++ }
++ if(recursos.imagen('cercaPoblado')){
++  for(const [u,v,alto] of [[11,62,40],[94,37,33]])arte(g,'cercaPoblado',X(u),Y(v),S*alto)
++ }else{
++  for(const u of [3,11,19])linea(g,X(u),Y(62),X(u),Y(62)-30*S,'#845a41',5*S);
++  for(const y of [8,22])linea(g,X(3),Y(62)-S*y,X(19),Y(62)-S*y,'#ae764b',4*S)
++ }
++ for(let i=0;i<64;i++){
++  const x=r()*W,y=H*(.34+.66*r());
++  if(x>W*.08&&x<W*.92&&r()<.83)continue;
++  if(Math.abs(x-senda((y/H-.31)/.69,0)[0])<v*.17)continue;
++  arte(g,i%3?'grass1':'grass2',x,y,S*(7+11*r()),i%2===0)
++ }
++}
++function frentePoblado(g){
++ const r=semillaAzar(64);
++ for(const derecha of [false,true]){
++  for(let i=0;i<9;i++){
++   const u=i/8,x=(derecha?1-u*.265:u*.265)*W,y=H*(1.015-.116*(1-u)**2);
++   const alto=(1.13-.83*u)*S*(38+25*r());
++   arte(g,i%3?'fern1':'fern2',x,y,alto,derecha);
++   if(i%3===0)arte(g,'shrub1',x,y+S*19,alto*.84,derecha)
++  }
++ }
++}
+ const capasProvisionales={
++ huertosPoblado,frentePoblado,
++ solPoblado(g,e){g.save();g.translate(-W*.132,-H*.024);capasProvisionales.astro(g,e);g.restore()},
+  bahiasParamo,pajonalParamo,frenteParamo,
+  solParamo(g,e){
+   g.save();g.translate(-.45*W,-.059*H);g.globalAlpha=.925;capasProvisionales.astro(g,e);g.restore()
+@@ -1039,6 +1109,20 @@ function objetoVisible(o){
+ }
+ function lienzoObjeto(o){
+  let [id,k,u,v,tam]=o,x=X(u),y=Y(v),h=S*tam;
++ if(idEscena()==='poblado'){
++  const p=dibujosPoblado[id],imagen=p&&recursos.imagen(p[0])?p[0]:null;
++  if(imagen||id==='casa'||id==='roble'||id==='casa2'){
++   // Las dos fachadas y el roble dejan libres las tres áreas de toque.
++   const r=imagen?recursos.proporcion(imagen):recursos.proporcion(k)??(id==='roble'?1:1.46);
++   const [ax,ay]=recursos.entrada(imagen||k)?.ancla||[.5,1];
++   h=S*(imagen?p[1]:tam);
++   if(id==='casa2'||id==='casa')h=Math.min(h,rect.w*.349/r,H*(ancho?.225:.188));
++   if(id==='roble')h=Math.min(h,rect.w*.21/r,rect.h*.54);
++   if(id==='jardin')h=Math.min(h,rect.h*.319,rect.w*.16/r);
++   const w=h*r;
++   return {id,k,x,y,cx:x+(.5-ax)*w,cy:y+(.5-ay)*h,w,h,imagen,base:o}
++  }
++ }
+  if(idEscena()==='paramo'){
+   const p=plantasParamo[id];
+   if(p&&recursos.imagen(p[0])){
+@@ -1137,7 +1221,13 @@ function pintarObjeto(o,t){
+    // El bocado recorta solo las puntas de las cañas centrales. El pie de la planta no se desplaza.
+    ctx.beginPath();ctx.rect(x-w,y-h*1.1,2*w,h*1.35);ctx.moveTo(x+w*.23,y-h*.96);ctx.arc(x+w*.06,y-h*.96,w*.17,0,TAU);ctx.clip('evenodd')
+   }
+-  arte(ctx,o.imagen||k,x,y,h,k==='coati'||k==='danto',o.imagen?0:rot);ctx.globalAlpha=1;
++  if(o.imagen==='visitanteCamara')arte(ctx,o.imagen,x,y,h,false,0,'reposo');
++  else arte(ctx,o.imagen||k,x,y,h,k==='coati'||k==='danto',o.imagen?0:rot);
++  if(idEscena()==='poblado'&&id==='casa'&&recursos.imagen('casaPoblado')&&recursos.imagen('mascotasPoblado')){
++   // La ventana se coloca con relación a la fachada, también al girar.
++   arte(ctx,'mascotasPoblado',x-w*.253,y-h*.262,w*.227/recursos.proporcion('mascotasPoblado'))
++  }
++  ctx.globalAlpha=1;
+  }
+  if(k==='cabin'){
+   sombra(ctx,x-w*.38,y+h*.07,h*.12,.5);
+diff --git a/explora/senderos.js b/explora/senderos.js
+index 129cfdd..bd94779 100644
+--- a/explora/senderos.js
++++ b/explora/senderos.js
+@@ -122,8 +122,8 @@ const rutas=[
+  // Capítulo 7 provisional: el poblado, junto a la Interamericana. Microjuego pendiente: Una comunidad amiga de las dantas,
+  // con la despedida según el trato recibido (corazón de bellota o indiferencia).
+  {id:'poblado',aventura:7,provisional:true,rasgos:[],nombre:'El poblado',arte:'casaPoblado',luz:'ocaso',inicio:[48,88],objetos:[
+- ['casa','casaPoblado',70,14,96],['casa2','casaPoblado',27,10,80],['vecina','tour_wave',52,30,70],['turista','tour_cam',12,40,70],
+- ['jardin','dalia',84,56,98,'dalia'],['cerco','bayas',22,74,64,'frutos'],['roble','oak1',90,92,150]],
++ ['casa','casaPoblado',78,18,91],['casa2','casaPoblado',20,15,80],['vecina','tour_wave',55,31,70],['turista','tour_cam',17,34,70],
++ ['jardin','dalia',68,54,88,'dalia'],['cerco','bayas',23,72,64,'frutos'],['roble','oak1',86,93,150]],
+  pasos:[
+  ['jardin','Buscá la dalia del jardín','Encontrá la dalia que crece junto a la casa','Las dalias también crecen en los jardines. Buscá flores lilas en un tallo alto.','¡Una dalia imperial en el jardín!'],
+  ['cerco','Buscá el arbusto del cerco','Encontrá el arbusto con frutos junto al cerco','Entre hojas pequeñas hay frutos redondos.','Los frutos se quedan en su planta.'],
+diff --git a/tools/explora.test.mjs b/tools/explora.test.mjs
+index a145d68..908dd5e 100644
+--- a/tools/explora.test.mjs
++++ b/tools/explora.test.mjs
+@@ -1612,7 +1612,7 @@ test('Los fondos del parque usan su WebP solo si la clave está registrada y las
+   assert.deepEqual(p.filter(c=>c.z<60).map(c=>[c.id,c.z]),[['cielo',0],['astro',10],['nubes',20],['lejania',30],['cerros',40],['arboleda',50],['bruma',55]]);
+   // Las demás escenas no reciben ningún fondo ni ninguna clave nueva.
+   for(const [id,e] of Object.entries(escenas))if(id!=='parque')for(const c of e.capas){
+-   assert.ok(!claves.includes(c.src)&&!c.clave,id+' '+c.id);if(c.id==='arboleda')assert.equal(c.tipo,['turbera','paramo','carretera'].includes(id)?'banda':'dispersos')
++   assert.ok(!claves.includes(c.src)&&!c.clave,id+' '+c.id);if(c.id==='arboleda')assert.equal(c.tipo,['turbera','paramo','carretera','poblado'].includes(id)?'banda':'dispersos')
+   }
+   const piezas=escenas.parque.piezas;assert.equal(new Set(piezas).size,piezas.length,'sin claves repetidas en piezas');
+   for(const k of claves)assert.ok(!piezas.includes(k)&&!(escenas.parque.bajoDemanda||[]).includes(k))`);
+@@ -2362,3 +2362,25 @@ test('La carretera dibuja los carros antes que los objetos y pide la mochila sol
+   for(const id of ['parque','turbera','paramo','robledal','portada'])for(const k of Object.keys(${JSON.stringify(registro)}))assert.ok(!recursos.clavesDe(id).has(k),id+' '+k)
+  })()`)
+ });
++
++test('En El poblado se distinguen los tres hallazgos con ambas palancas y por toque en las dos orientaciones',()=>{
++ for(const [w,h] of [[320,568],[568,320],[390,844],[844,390],[768,1024],[1024,768]]){
++  const {run}=mundo(w,h);
++  run(`
++   iniciar(R('poblado'));
++   assert.deepEqual(fase().pasos.map(p=>p[0]),['jardin','cerco','roble']);
++   assert.deepEqual(fase().inicio,[48,88]);
++   for(const lado of ['izquierda','derecha','tocar']){
++    elegirMando(lado);
++    for(const [id] of fase().pasos){
++     const o=objetos().find(p=>p.id===id),x=o.cx??o.x,y=o.cy??o.y-o.h*.465;
++     assert.ok(x>0&&x<W&&y>0&&y<H,id);
++     assert.equal(encontrar(x,y)?.id,id);
++     if(lado!=='tocar')assert.ok(y<H-110||(lado==='derecha'?x<W-110:x>110),id+' '+lado+' '+W+'×'+H)
++    }
++   }
++   for(const id of ['jardin','cerco','roble']){assert.equal(actual()[0],id);visita(id)}
++   assert.equal(estado.paso,3)
++  `)
++ }
++});

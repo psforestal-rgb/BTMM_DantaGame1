@@ -1,0 +1,56 @@
+diff --git a/explora/paisaje.js b/explora/paisaje.js
+--- a/explora/paisaje.js
++++ b/explora/paisaje.js
+@@ -293,5 +293,11 @@
+   else{
+    let x=W/2-w/2+corrimiento;while(x>0)x-=w;
+-   for(;x<W;x+=w)g.drawImage(img,sx,sy,sw,sh,x,arriba,w,h)
++   // Con coordenadas fraccionarias, dos drawImage contiguos pueden dejar ver el cielo.
++   // Repetir la imagen completa en un solo relleno mantiene el origen y la escala de la banda.
++   const patron=c.repetir===true&&!c.dinamica&&!r.fotogramas&&g!==lienzoNulo&&g.createPattern?.(img,'repeat-x');
++   if(patron){
++    g.translate(x,arriba);g.scale(k,k);g.fillStyle=patron;
++    g.fillRect(-x/k,0,W/k,sh)
++   }else for(;x<W;x+=w)g.drawImage(img,sx,sy,sw,sh,x,arriba,w,h)
+   }
+  }else if(c.tipo==='dispersos'){
+diff --git a/tools/explora.test.mjs b/tools/explora.test.mjs
+--- a/tools/explora.test.mjs
++++ b/tools/explora.test.mjs
+@@ -706,4 +706,26 @@
+   },set(t,k,v){t[k]=v;llamadas.push(['='+k,v]);return true}});return g})()`
+ }
++test('Las bandas estáticas repetibles se rellenan de una sola vez sin desplazar el horizonte',()=>{
++ for(const [w,h] of [[390,844],[844,390],[873,393]])mundo(w,h).run(`
++  const img={},r={ancho:2048,alto:512},c={tipo:'banda',src:'lejaniaParque',alto:.25,lineaHorizonte:226,repetir:true};
++  recursos.imagen=()=>img;recursos.entrada=()=>r;
++  const g=${grabadora()},patrones=[];
++  g.createPattern=(im,modo)=>{patrones.push([im,modo]);return {}};
++  colocarCapa(g,c,{horizonte:.245},0);
++  assert.deepEqual(patrones,[[img,'repeat-x']]);
++  const llamadas=k=>g.llamadas.filter(l=>l[0]===k);
++  assert.equal(llamadas('drawImage').length,0);
++  assert.equal(llamadas('fillRect').length,1);
++  const [,x,y]=llamadas('translate')[0],[,k]=llamadas('scale')[0];
++  const [,a,b,anchoB,altoB]=llamadas('fillRect')[0];
++  assert.ok(Math.abs(x+a*k)<1e-6&&Math.abs(anchoB*k-W)<1e-6);
++  assert.ok(Math.abs(y+226*k-H*.245)<1e-6&&b===0&&altoB===512);
++  // Una sola copia y las hojas de fotogramas deben seguir usando su recorte.
++  colocarCapa(g,{...c,repetir:false},{horizonte:.245},0);
++  r.fotogramas={n:2,columnas:2,fps:1};
++  colocarCapa(g,c,{horizonte:.245},0);
++  assert.equal(patrones.length,1);assert.ok(llamadas('drawImage').length>1)
++ `)
++});
+ test('Una capa con arte reemplaza a la provisional sin mover las demás y respeta Reducir el movimiento',()=>{
+  for(const [w,h] of [[390,844],[844,390]])mundo(w,h).run(`
+diff --git a/tools/arte.test.mjs b/tools/arte.test.mjs
+--- a/tools/arte.test.mjs
++++ b/tools/arte.test.mjs
+@@ -488,4 +488,6 @@
+  const e=(n,capitulos,carpeta='parque')=>({src:`arte/${carpeta}/${n}.webp`,ancho:64,alto:64,capitulos});
+  // 750 KB en el parque: «a» la piden dos capítulos que comparten la escena y la escena la pide como pieza.
++ // Solo en esta prueba, el registro ficticio sustituye a todos los recursos reales.
++ env.run(`escenas.parque.capas=escenas.parque.capas.map(({src,...c})=>c)`);
+  env.run(`escenas.parque.piezas=['a','c']`);
+  let r=con({a:e('a',['senderos','parque']),b:e('b',['parque']),c:e('c',[])});

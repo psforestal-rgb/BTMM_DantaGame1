@@ -1,0 +1,336 @@
+diff --git a/explora/escenas.js b/explora/escenas.js
+index d2fa99e..8a14d73 100644
+--- a/explora/escenas.js
++++ b/explora/escenas.js
+@@ -93,6 +93,13 @@ function escenaProvisional({arboleda='robles',marco='helechos',marcoAncho=true,c
+  capas.push({id:'primerPlano',z:220,tipo:'pantalla',provisional:'primerPlano'});
+  return capas
+ }
++// El páramo usa el matorral como franja baja. Las macollas tienen su propia imagen en este capítulo.
++const plantasParamo={pasado:['hojasParamo',77],altura:['chusqueaParamo',87],otra:['puyaParamo',96],arbusto:['arbustoParamo',56]};
++function planoParamo(id,z,tipo,provisional,ajustes={}){
++ const k=(id==='arboleda'?'matorral':id)+'Paramo',r=Object.hasOwn(recursosArte,k)?recursosArte[k]:null;
++ return {id,z,tipo,provisional,anticipar:false,...ajustes,...(r?{src:k}:{}),
++  ...(r?.lineaHorizonte!=null?{lineaHorizonte:r.lineaHorizonte}:{}),...(r?.foco?{foco:[...r.foco]}:{})}
++}
+ const escenas={
+  portada:{horizonte:.5,semilla:97,paleta:['#8acfdc','#fff6c7','#b4d983','#7ab875','#438766','#42866b'],capas:[
+   ...capasComunes,
+@@ -140,9 +147,25 @@ const escenas={
+    extra:[{id:'carretera',z:90,tipo:'zona',provisional:'carretera'}]})},
+  jardinera:{horizonte:.245,semilla:101,paleta:['#a29ccc','#ffe2ba','#bac877','#759e73','#597967','#346555'],
+   capas:escenaProvisional({marco:'robles',camino:{fase:4}})},
+- // Capítulo 5: el páramo al amanecer (escena de «La cumbre»).
+- paramo:{horizonte:.245,semilla:102,paleta:['#aeabd8','#ffdfad','#d2d882','#8aba76','#65856e','#447763'],
+-  capas:escenaProvisional({arboleda:'bambu',marco:'bambu',marcoAncho:false,camino:{fase:5},niebla:{opacidad:.32,opacidadFinal:.09}})},
++ // El páramo. La torre se dibuja en el horizonte, fuera de la superficie de juego.
++ paramo:{horizonte:.22,semilla:102,paleta:['#aeabd8','#ffdfad','#d2d882','#8aba76','#65856e','#447763'],
++  colores:{sombra:'#143e32',bosque:'#347b7a',bruma:'#d4e4ea',acento:'#eaa449',lejos:'#799ead'},
++  piezas:['torreTelecomunicaciones','accesoRestringido','pajonalParamo','rocaParamo',...Object.values(plantasParamo).map(p=>p[0])],
++  bajoDemanda:['humoParamo','insigniaVigilanteParamo'],
++  capas:[
++   planoParamo('cielo',0,'cielo','cielo',{altoCielo:.259}),
++   {id:'astro',z:10,tipo:'pantalla',provisional:'solParamo'},
++   planoParamo('lejania',30,'banda','lejania',{alto:.126,altoMinS:62,dy:0,escalaAncha:1.06}),
++   planoParamo('cerros',40,'banda','cerros',{alto:.114,altoMinS:46,dy:.03,escalaAncha:1.01,extender:true}),
++   {id:'cumbre',z:43,tipo:'pantalla',provisional:'cumbreParamo'},
++   planoParamo('suelo',48,'textura','pisoTurbera',{franja:[.258,1],degradado:['#ceaf64','#c8b76f','#93a456','#346b58'],opacidad:.47}),
++   planoParamo('arboleda',50,'banda','arboleda',{alto:.071,altoMinS:38,dy:.051,escalaAncha:1.07,especie:'bambu'}),
++   {id:'bruma',z:55,tipo:'pantalla',provisional:'bruma'},
++   {id:'bahias',z:70,tipo:'zona',provisional:'bahiasParamo'},
++   {id:'pajonal',z:84,tipo:'dispersos',provisional:'pajonalParamo'},
++   {id:'niebla',z:200,tipo:'banda',provisional:'niebla',dinamica:true,opacidad:.18,opacidadFinal:.065},
++   {id:'motas',z:210,tipo:'pantalla',provisional:'motas',dinamica:true},
++   {id:'primerPlano',z:220,tipo:'pantalla',provisional:'frenteParamo'}]},
+  // Capítulo 7 provisional: el poblado.
+  poblado:{horizonte:.245,semilla:104,paleta:['#b3b0da','#ffe0b0','#c9d983','#86b878','#5f8a6c','#3f725c'],
+   capas:escenaProvisional({camino:{fase:6}})},
+diff --git a/explora/juego.js b/explora/juego.js
+index c4e44f1..bc80d90 100644
+--- a/explora/juego.js
++++ b/explora/juego.js
+@@ -96,7 +96,7 @@ function actual(){
+  if(!libre)return fase().pasos[estado.paso]||null;
+  let o=fase().objetos.find(o=>o[0]===libreId);
+  if(!o)return null;
+- let ficha=fichas[o[5]],nombre=({casa:'la cabaña',flor:'la dalia',otra:'la flor del colibrí',ave:'el quetzal',avecita:'el quetzal',pizote:'el pizote',hoja:'la hoja del roble',fruto:'la bellota',arbol:'el roble',cojin:'el musgo',poza:'la charca',puya:'la puya',canas:'la chusquea',par:'la otra danta',macolla:'la chusquea',baya:'el arbusto con frutos',jardin:'la dalia del jardín',cerco:'el arbusto del cerco',animal:'el perezoso',viaje:'las semillas',retoño:'el brote',fruta:'los frutos',mirador:'el mirador'})[o[0]]||ficha?.[0]||'el paisaje';
++ let ficha=fichas[o[5]],nombre=({casa:'la cabaña',flor:'la dalia',otra:o[1]==='puya'?'la puya':'la flor del colibrí',ave:'el quetzal',avecita:'el quetzal',pizote:'el pizote',hoja:'la hoja del roble',fruto:'la bellota',arbol:'el roble',cojin:'el musgo',poza:'la charca',puya:'la puya',canas:'la chusquea',par:'la otra danta',macolla:'la chusquea',baya:'el arbusto con frutos',jardin:'la dalia del jardín',cerco:'el arbusto del cerco',animal:'el perezoso',viaje:'las semillas',retoño:'el brote',fruta:'los frutos',mirador:'el mirador'})[o[0]]||ficha?.[0]||'el paisaje';
+  return [o[0],'Buscá '+nombre.toLowerCase(),'Encontrá '+nombre.toLowerCase(),ficha?.[2]||'Observá el paisaje.',ficha?.[2]||'¡Bien!']
+ }
+ let audio=null,enAguaAntes=false;
+@@ -233,6 +233,7 @@ function inspeccion(o){
+ function ir(px,py,tocar){
+  if(!juega||panel.open||espera>0)return;
+  let o=tocar?encontrar(px,py):null;
++ if(!o&&idEscena()==='paramo'&&py<rect.y){dejarControl();return}
+  if(enfocar){inspeccion(o);return}
+  if(o&&['pizote','animal','ave','avecita','par'].includes(o.id)){
+   dejarControl();
+diff --git a/explora/paisaje.js b/explora/paisaje.js
+index 065a51a..a717474 100644
+--- a/explora/paisaje.js
++++ b/explora/paisaje.js
+@@ -250,7 +250,117 @@ function frenteTurbera(g){
+  planta(g,'helecho',W*.04,H+10*S,121*S);planta(g,'helecho',W*.96,H+21*S,127*S,true);
+ }
+ // Capas dibujadas por código. Reproducen la escena publicada hasta que llegue el arte definitivo.
++// El páramo. El asfalto y las dos bahías quedan por encima de rect.y incluso en horizontal.
++// La vía, el rótulo, las personas y el vehículo se componen una vez en el fondo.
++function viaParamo(){
++ const u=Math.min(S,H/562),a=8.5*u,base=rect.y-48*u;
++ const y=x=>base+u*(3.7*Math.cos(2*TAU*x/W-.34)+1.9*Math.sin(TAU*x/W));
++ const bahias=[.306,.814].map(f=>{
++  const x=W*f,medio=Math.min(.157*W,80*u);
++  return {x,medio,orilla:y(x)+a,fondo:y(x)+a+30*u}
++ });
++ const b=bahias[0];
++ const familia=[['tour_bino',b.x-14*u,b.fondo-5*u,42*u],['tour_cam',b.x+12*u,b.fondo-6*u,33*u]];
++ return {u,a,y,bahias,familia}
++}
++function bahiasParamo(g){
++ const {u,a,y,bahias,familia}=viaParamo();
++ g.save();
++ const curva=(color,ancho,dy=0,rayas=[])=>{
++  g.strokeStyle=color;g.lineWidth=ancho;g.setLineDash(rayas);g.beginPath();
++  for(let j=-1;j<=81;j++){const x=j*W/80;g.lineTo(x,y(x)+dy)}
++  g.stroke()
++ };
++ for(const b of bahias){
++  const {x,medio:m,fondo:v}=b;
++  g.beginPath();g.moveTo(x-m-u*8,y(x-m));g.lineTo(x-m+7*u,v-5*u);
++  g.quadraticCurveTo(x-m+11*u,v,x-m+20*u,v);
++  g.lineTo(x+m-20*u,v);g.quadraticCurveTo(x+m-11*u,v,x+m-7*u,v-5*u);
++  g.lineTo(x+m+8*u,y(x+m));g.closePath();
++  g.fillStyle=degradado(g,v-36*u,v,'#a49980','#d5c099');g.strokeStyle='#938060';g.lineWidth=u*2;g.fill();g.stroke()
++ }
++ curva('#bfa881',2*a+6*u);curva('#767576',2*a+2*u);curva('#88888b',2*a-2*u);
++ curva('#fff8d1',1.05*u,-a+1.4*u);curva('#fff8d1',1.05*u,a-1.4*u);
++ curva('#ffdc83',1.4*u,0,[13*u,11*u]);g.setLineDash([]);
++ for(let i=0;i<16;i++){
++  const x=(i+.46)*W/16;
++  if(bahias.some(b=>Math.abs(x-b.x)<b.medio+8*u))continue;
++  const v=y(x)+a+4*u;
++  linea(g,x,v,x,v-8*u,'#f8edda',3.2*u);linea(g,x,v-5*u,x,v-7*u,'#514038',3.2*u)
++ }
++ for(const b of bahias){
++  const x=b.x+b.medio*.65,v=b.fondo-u;
++  sombra(g,x,v,6*u,.8);
++  if(recursos.imagen('accesoRestringido'))arte(g,'accesoRestringido',x,v,29*u);
++  else{
++   linea(g,x,v,x,v-21*u,'#614f3f',3*u);oval(g,x,v-21*u,8*u,8*u,'#fff4dc','#b6452b',2*u);
++   linea(g,x-5*u,v-26*u,x+5*u,v-16*u,'#b6452b',2*u)
++  }
++ }
++ const este=bahias[1];sombra(g,este.x-8*u,este.fondo-4*u,33*u,.95);arte(g,'veh_suv',este.x-8*u,este.fondo-4*u,22*u);
++ for(const [k,x,v,h] of familia){
++  sombra(g,x,v,h*.29,.95);arte(g,k,x,v,h)
++ }
++ g.restore()
++}
++function mataParamo(g,k,x,y,h,espejo){
++ const img=k+'Paramo',alternativa={arbusto:'shrub1',pajonal:'grass2',roca:'rock1',chusquea:'bambu'}[k];
++ arte(g,recursos.imagen(img)?img:alternativa,x,y,h,espejo)
++}
++function pajonalParamo(g){
++ const rng=semillaAzar(480),u=Math.min(S,H/562);
++ // Una hilera baja entre las bahías y la zona jugable. Las matas de los costados enmarcan los tres hallazgos.
++ const via=viaParamo(),{bahias}=via;
++ for(let x=-10*u;x<W+24*u&&u>0;x+=(10+17*rng())*u){
++  const cerca=bahias.some(b=>Math.abs(x-b.x)<b.medio*.98);
++  const h=(cerca?6+7*rng():17+19*rng())*u;
++  if(!cerca)mataParamo(g,rng()<.57?'pajonal':'arbusto',x,via.y(x)+via.a+(13+10*rng())*u,h*.5,rng()<.5);
++  mataParamo(g,rng()<.53?'pajonal':'arbusto',x,rect.y+7*u*rng(),h,rng()<.5)
++ }
++ for(let i=0;i<68;i++){
++  const lado=i%2?1:-1;
++  const yy=Y(17+90*rng()),x=(lado<0?rect.x:rect.x+rect.w)+lado*S*(23*rng()-8);
++  const h=S*(14+45*rng());
++  mataParamo(g,i%7===0?'roca':i%3?'pajonal':'arbusto',x,yy,h,rng()<.5)
++ }
++ const muestra=(k,x,y,h,espejo=false)=>mataParamo(g,k,X(x),Y(y),S*h,espejo);
++ for(let j=0;j<175;j++){
++  const x=rng()*W,y=rect.y+rng()*(H-rect.y);
++  const h=S*(19+rng()*48);
++  if(Math.abs(x-W*.5)>rect.w*.49||y-h>Y(102))mataParamo(g,j%3?'pajonal':'arbusto',x,y,h,rng()<.5)
++ }
++ for(const a of [['roca',55,9,17],['pajonal',58,10,25],['pajonal',64,17,25,1],['arbusto',97,23,38],
++  ['roca',95,28,23],['pajonal',4,43,38],['roca',3,47,24],['pajonal',95,66,35,1],['roca',94,69,28],
++  ['arbusto',2,87,32],['pajonal',3,92,31],['pajonal',25,98,15,1],['pajonal',94,99,41]])muestra(...a);
++ for(let j=0;j<5;j++){
++  const x=X([10,61,95,7,90][j]),y=Y([97,67,28,49,93][j]);
++  for(let i=0;i<8;i++)mataParamo(g,i===2?'roca':'pajonal',x+(rng()-.5)*S*50,y+(rng()-.5)*S*14,S*(7+14*rng()),rng()<.5)
++ }
++ for(let i=0;i<36;i++){
++  const x=rng()*W,y=Y(3+rng()*98),h=S*(3+rng()*7);
++  mataParamo(g,'pajonal',x,y,h,rng()<.5)
++ }
++}
++function frenteParamo(g){
++ const rng=semillaAzar(849),u=S;
++ g.fillStyle=degradado(g,.832*H,H,'#17393200','#143e327d');g.fillRect(0,H*.832,W,.17*H);
++ for(let j=0;j<2;j++)for(let x=-25*u;x<W+65*u&&u>0;){
++  const h=(36+54*rng()+75*Math.abs(2*x/W-1))*u*(j?.72:1);
++  const z=H+h*(j?.41:.28),k=j?(rng()<.6?'pajonal':'roca'):(rng()<.5?'arbusto':'chusquea');
++  mataParamo(g,k,x,z,h,rng()<.5);x+=h*(.45+.29*rng())
++ }
++}
+ const capasProvisionales={
++ bahiasParamo,pajonalParamo,frenteParamo,
++ solParamo(g,e){
++  g.save();g.translate(-.45*W,-.059*H);g.globalAlpha=.925;capasProvisionales.astro(g,e);g.restore()
++ },
++ cumbreParamo(g,e){
++  const x=W*.592,y=H*.207,h=Math.min(H*.156,110*S);
++  arte(g,'torreTelecomunicaciones',x,y,h);
++  mataParamo(g,'pajonal',x-h*.123,y+.01*H,h*.17,true);
++  mataParamo(g,'arbusto',x+h*.12,y+.01*H,h*.14,false)
++ },
+  solTurbera(g,e){
+   g.save();g.translate(-W*.12,-H*.027);g.globalAlpha=.7;capasProvisionales.astro(g,e);g.restore()
+  },
+@@ -411,11 +521,11 @@ function colocarCapa(g,c,e,t){
+  }
+  g.globalAlpha*=alfa;
+  if(c.tipo==='cielo'){
+-  const img=recursos.imagen(c.src),r=recursos.entrada(c.src),k=Math.max(W/r.ancho,H/r.alto),w=r.ancho*k,h=r.alto*k,[fx,fy]=c.foco||[.5,.5];
+-  g.drawImage(img,(W-w)*fx,(H-h)*fy,w,h)
++  const img=recursos.imagen(c.src),r=recursos.entrada(c.src),alto=H*(c.altoCielo??1),k=Math.max(W/r.ancho,alto/r.alto),w=r.ancho*k,h=r.alto*k,[fx,fy]=c.foco||[.5,.5];
++  g.drawImage(img,(W-w)*fx,(alto-h)*fy,w,h)
+  }else if(c.tipo==='banda'){
+   const r=recursos.entrada(c.src),img=recursos.imagen(c.src),[sx,sy,sw,sh]=recursos.celda(r,t,quieto);
+-  // En un teléfono apaisado se evita que se repita varias veces la misma cumbre (escalaAncha, solo en la turbera).
++  // En un teléfono apaisado se evita que se repita varias veces la misma cumbre (escalaAncha, en la turbera y el páramo).
+   const panoramica=ancho&&c.escalaAncha;
+   const h=Math.max(H*(c.alto??.15),S*(c.altoMinS??0))*(panoramica||1),k=h/sh;
+   const anchoBanda=panoramica?Math.min(Math.max(sw*k,W),sw*k*1.49):sw*k;
+@@ -821,11 +931,20 @@ function aguacatillo(x,y,hq){
+ // La charca y el barro están en el suelo: la danta siempre pasa por encima y no los vuelve transparentes.
+ const esPlano=k=>k==='agua'||k==='barro';
+ function objetoVisible(o){
++ if(idEscena()==='paramo'&&o[0]==='torre')return false;
+  if(rasgo('germinar')&&o[0]==='retoño'&&!libre&&estado.paso<2)return false;
+  return true
+ }
+ function lienzoObjeto(o){
+  let [id,k,u,v,tam]=o,x=X(u),y=Y(v),h=S*tam;
++ if(idEscena()==='paramo'){
++  const p=plantasParamo[id];
++  if(p&&recursos.imagen(p[0])){
++   const imagen=p[0],ax=recursos.entrada(imagen).ancla?.[0]??.5;
++   h=S*p[1];const w=h*recursos.proporcion(imagen);
++   return {id,k,x,y,cx:x+(.5-ax)*w,w,h,imagen,base:o}
++  }
++ }
+  if(idEscena()==='turbera'){
+   // Se conserva k para el cuaderno y las reglas. Solo cambian el dibujo y su zona de toque. La charca y el barro ya
+   // están en el fondo: el objeto es su zona, con el centro visible en cx, cy.
+@@ -935,7 +1054,7 @@ function partida(){
+  if(rasgo('carretera'))trafico(t);
+  if(rasgo('interamericana'))traficoSector(t);
+  if(rasgo('amanecer')&&estado.paso===3){
+-  const sol=ctx.createRadialGradient(W*.74,H*.19,0,W*.74,H*.19,H*.59);
++  const sol=ctx.createRadialGradient(W*.29,H*.131,0,W*.29,H*.131,H*.59);
+   sol.addColorStop(0,'#fff4a897');sol.addColorStop(1,'#ffd73100');
+   ctx.fillStyle=sol;ctx.fillRect(0,0,W,H)
+  }
+diff --git a/tools/arte.test.mjs b/tools/arte.test.mjs
+index 5ff1616..5cf6055 100644
+--- a/tools/arte.test.mjs
++++ b/tools/arte.test.mjs
+@@ -192,7 +192,7 @@ test('El presupuesto sigue la sección 9: 800 KB para el parque, 500 KB por cap
+  const e=(n,capitulos,carpeta='parque')=>({src:`arte/${carpeta}/${n}.webp`,ancho:64,alto:64,capitulos});
+  // 750 KB en el parque: «a» la piden dos capítulos que comparten la escena y la escena la pide como pieza.
+  // Solo en esta prueba, el registro ficticio sustituye a todos los recursos reales.
+- env.run(`for(const id of ['parque','turbera'])escenas[id].capas=escenas[id].capas.map(({src,...c})=>c)`);
++ env.run(`for(const id of ['parque','turbera','paramo'])escenas[id].capas=escenas[id].capas.map(({src,...c})=>c)`);
+  env.run(`escenas.parque.piezas=['a','c']`);
+  let r=con({a:e('a',['senderos','parque']),b:e('b',['parque']),c:e('c',[])});
+  assert.deepEqual(r.errores,[]);
+diff --git a/tools/explora.test.mjs b/tools/explora.test.mjs
+index f106620..0af8267 100644
+--- a/tools/explora.test.mjs
++++ b/tools/explora.test.mjs
+@@ -1528,7 +1528,7 @@ test('Los fondos del parque usan su WebP solo si la clave está registrada y las
+   assert.deepEqual(p.filter(c=>c.z<60).map(c=>[c.id,c.z]),[['cielo',0],['astro',10],['nubes',20],['lejania',30],['cerros',40],['arboleda',50],['bruma',55]]);
+   // Las demás escenas no reciben ningún fondo ni ninguna clave nueva.
+   for(const [id,e] of Object.entries(escenas))if(id!=='parque')for(const c of e.capas){
+-   assert.ok(!claves.includes(c.src)&&!c.clave,id+' '+c.id);if(c.id==='arboleda')assert.equal(c.tipo,id==='turbera'?'banda':'dispersos')
++   assert.ok(!claves.includes(c.src)&&!c.clave,id+' '+c.id);if(c.id==='arboleda')assert.equal(c.tipo,['turbera','paramo'].includes(id)?'banda':'dispersos')
+   }
+   const piezas=escenas.parque.piezas;assert.equal(new Set(piezas).size,piezas.length,'sin claves repetidas en piezas');
+   for(const k of claves)assert.ok(!piezas.includes(k)&&!(escenas.parque.bajoDemanda||[]).includes(k))`);
+@@ -1689,7 +1689,7 @@ test('La turbera conserva su inicio, sus tres objetivos en orden y sus fichas, s
+   assert.ok(ids.includes('orillas')&&ids.includes('primerPlano'));
+   assert.ok(!escenas.turbera.trazados&&!escenas.turbera.visitantes);
+   // El camino de los demás capítulos sigue igual.
+-  assert.ok(escenas.despertar.capas.some(c=>c.id==='camino')&&escenas.paramo.capas.some(c=>c.id==='camino'));
++  assert.ok(escenas.despertar.capas.some(c=>c.id==='camino')&&!escenas.paramo.capas.some(c=>c.id==='camino'));
+   // La decisión final es una situación imaginada en la libreta, con los mismos ids.
+   assert.equal(r.final[0],'limpieza');assert.ok(/^Imaginá/.test(r.final[2]));assert.ok(!/visitante/i.test(r.final[1]));
+   // Los tres objetivos se encuentran en orden.
+@@ -1871,7 +1871,7 @@ test('Las trece claves de la turbera son opcionales: src solo registradas, plant
+   assert.equal(c('lejania').src,'lejaniaTurbera');assert.equal(c('lejania').lineaHorizonte,156);
+   assert.equal(c('cerros').src,'cerrosTurbera');assert.equal(c('arboleda').tipo,'banda');assert.equal(c('suelo').src,'sueloTurbera');
+   // El parque y los demás capítulos no cambian.
+-  assert.ok(escenas.paramo.capas.every(c=>!c.src));assert.ok(escenas.parque.capas.every(c=>!c.src||/Parque$/.test(c.src)));
++  assert.ok(escenas.paramo.capas.every(c=>!c.src||/Paramo$/.test(c.src)));assert.ok(escenas.parque.capas.every(c=>!c.src||/Parque$/.test(c.src)));
+   // Lo que se precarga y lo que espera al microjuego.
+   const pre=recursos.clavesDe('turbera'),anticipo=recursos.clavesDe('turbera',true);
+   for(const k of ${JSON.stringify(CLAVES_TURBERA)})assert.ok(pre.has(k)&&!anticipo.has(k),k);
+@@ -1953,3 +1953,56 @@ test('Los animales de Peques se dibujan dentro del ancho que deja la miniatura',
+   assert.equal(dibujos,4)
+  })()`)
+ });
++
++test('El páramo deja la torre, la carretera y ambas bahías fuera de la zona de juego',()=>{
++ for(const [w,h] of [[320,568],[360,740],[390,844],[568,320],[740,360],[844,390],[936,1363],[1363,936]]){
++  mundo(w,h).run(`(()=>{
++   iniciar(R('paramo'));espera=0;
++   const esc=escenas.paramo,{bahias,u,a,y,familia}=viaParamo();
++   assert.ok(!esc.capas.some(c=>c.id==='camino'));assert.equal(bahias.length,2);
++   assert.deepEqual(esc.capas.filter(c=>c.dinamica).map(c=>c.id),['niebla','motas']);
++   assert.ok(!objetos().some(o=>o.id==='torre'));
++   assert.equal(visitantes.length,0);assert.deepEqual(familia.map(v=>v[0]),['tour_bino','tour_cam']);
++   for(let i=0;i<=100;i++)assert.ok(y(W*i/100)+a+3*u<Y(0));
++   for(const b of bahias)assert.ok(b.fondo<Y(0)&&b.orilla<b.fondo);
++   for(const [,x,v,alto] of familia){
++    assert.ok(bahias.some(b=>Math.abs(x-b.x)<b.medio-12*u&&v>b.orilla&&v<b.fondo));
++    assert.ok(v>y(x)+a+3*u);assert.ok(v-alto>0)
++   }
++   ir(W*.592,H*.15,true);assert.equal(destino,null,'la torre no es un destino');
++   ir(bahias[0].x,bahias[0].fondo,true);assert.equal(destino,null,'la familia se observa a distancia');
++   const objetivos=rutas[R('paramo')].pasos.map(p=>p[0]);
++   assert.deepEqual(objetivos,['pasado','altura','otra']);
++   for(const id of objetivos){
++    const o=objetos().find(o=>o.id===id);
++    assert.equal(encontrar(o.cx,o.y-.465*o.h)?.id,id);
++    ir(o.cx,o.y-.465*o.h,true);assert.equal(destino?.id,id)
++   }
++   iniciar(R('paramo'),true);libreId='otra';assert.equal(actual()[1],'Buscá la puya')
++  })()`)
++ }
++});
++test('El páramo pide las plantas al entrar y deja la columna de humo y la insignia bajo demanda',()=>{
++ const registro={};
++ for(const k of ['cieloParamo','lejaniaParamo','cerrosParamo','matorralParamo','sueloParamo','chusqueaParamo',
++  'puyaParamo','hojasParamo','arbustoParamo','rocaParamo','pajonalParamo','humoParamo','insigniaVigilanteParamo',
++  'torreTelecomunicaciones','accesoRestringido'])registro[k]={src:'arte/cap5-paramo/p.webp',ancho:136,alto:135,capitulos:[],anticipar:false};
++ mundo(390,844,{},{registro}).run(`(()=>{
++  const actual=recursos.clavesDe('paramo'),anticipo=recursos.clavesDe('paramo',true),esc=escenas.paramo;
++  for(const k of ${JSON.stringify(Object.keys(registro))}){
++   assert.equal(actual.has(k),!esc.bajoDemanda.includes(k),k);assert.ok(!anticipo.has(k),k);
++   assert.ok(!recursos.clavesDe('turbera').has(k),k)
++  }
++  assert.deepEqual(esc.bajoDemanda,['humoParamo','insigniaVigilanteParamo']);
++  const capas=esc.capas.filter(c=>c.src);
++  assert.deepEqual(capas.map(c=>c.src),['cieloParamo','lejaniaParamo','cerrosParamo','sueloParamo','matorralParamo']);
++  for(const c of capas)assert.ok(capasProvisionales[c.provisional]);
++  iniciar(R('paramo'));const listas=new Set(['puyaParamo','hojasParamo']);
++  recursos.imagen=k=>listas.has(k)?{}:null;
++  const ob=id=>objetos().find(o=>o.id===id);
++  assert.equal(ob('otra').imagen,'puyaParamo');assert.equal(ob('otra').k,'puya');
++  assert.equal(ob('altura').imagen,undefined);assert.equal(ob('altura').k,'bambu');
++  listas.add('chusqueaParamo');assert.equal(ob('altura').imagen,'chusqueaParamo');
++  iniciar(R('turbera'));assert.ok(objetos().every(o=>!o.imagen?.endsWith('Paramo')))
++ })()`)
++});
