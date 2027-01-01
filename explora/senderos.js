@@ -68,7 +68,7 @@ const rutas=[
  ['pizote','coati',18,91,54,'pizote'],['roseta','arbusto',78,84,75],['mata','hojas',64,49,64],['roble','oak2',11,8,133]],
  pasos:[
  ['flor','Buscá tres flores lilas','Buscá la planta alta de tres flores','Fijate en las flores que están juntas al final de un tallo alto.','¡Dalia imperial! Mirá sus hojas divididas.'],
- ['otra','Buscá otra dalia','Encontrá una dalia con un botón cerrado','Cerca de la cabaña hay otra planta con las mismas hojas.','Un colibrí se detuvo a visitar la flor.'],
+ ['otra','Buscá la dalia con un botón cerrado','Encontrá una dalia con un botón cerrado','Cerca de la cabaña hay otra planta con las mismas hojas.','Un colibrí se detuvo a visitar la flor.'],
  ['casa','Volvé a la cabaña','Buscá la cabaña de las guardaparques','Buscá un techo entre los árboles.','Hay visitantes en el sendero.']],
  final:['turistas','Ahora sos visitante','Viste una danta en el claro. ¿Qué hacés para verla sin asustarla?','Observo con binoculares desde lejos.','Me acerco para tomar la foto.','Si te acercás, podés interrumpir su camino.','Escuchaste y miraste desde lejos. Las aves siguieron cantando y la danta siguió hacia los robles.']},
  // Capítulo 2: los senderos del parque, en el mismo terreno que Vida libre. Microjuego: El fotógrafo de la naturaleza
@@ -77,7 +77,7 @@ const rutas=[
  {id:'senderos',aventura:2,escena:'parque',limites:[20,97],microjuego:'fotografo',rasgos:['colibri','interamericana','providencia','visitantes'],
  nombre:'Los senderos del parque',arte:'tour_cam',luz:'mañana',inicio:[52,35],objetos:lugaresParque,
  pasos:[
- ['macolla','Buscá la chusquea','Encontrá el bambú de montaña entre los senderos','Buscá tallos delgados con nudos y manojos de hojas angostas.','¡Chusquea! Es un bambú de montaña.'],
+ ['macolla','Buscá la chusquea: mirá los nudos','Encontrá el bambú de montaña entre los senderos','Buscá tallos delgados con nudos y manojos de hojas angostas.','¡Chusquea! Es un bambú de montaña.'],
  ['baya','Buscá el arbusto con frutos','Encontrá el arbusto de altura junto al sendero del sur','Entre hojas pequeñas hay frutos redondos. Miralos sin comerlos.','Son frutos de un arbusto de altura.'],
  ['hoja','Buscá la hoja del roble','Reconocé la hoja entera del roble al borde del robledal','Seguí los senderos hacia el oeste, donde empiezan los robles.','¡Es la hoja del roble! El robledal empieza aquí.']],
  final:['turistas','Ahora sos visitante','Ves una danta cerca del sendero. ¿Qué hacés?','Me quedo en el sendero y le tomo una foto de lejos.','Le ofrezco algo de comer para que se acerque.','La comida humana puede hacerle daño y la acostumbra a acercarse a la gente.','Tus tres postales quedaron en el álbum. La danta siguió tranquila hacia el robledal.']},

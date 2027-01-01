@@ -263,22 +263,29 @@ const orillasParque=[
  ]
 ];
 let ultimoPlanOrillas;
+function mediaSendero(n,f,arriba){
+ const red=terreno().trazados.senderos,pts=muestrasSendero(red[n],n),s=f*pts.at(-1).s;
+ let j=0;while(j<pts.length-1&&pts[j+1].s<s)j++;
+ const p=pts[j],q=pts[Math.min(j+1,pts.length-1)];
+ const lado=k=>(p.ny<0)===arriba?k.izq:k.der;return (lado(p)+lado(q))/2
+}
 function planOrillas(e){
  const red=terreno().trazados.senderos,w=uX()*100,h=mundoH(),p=ultimoPlanOrillas;
  if(p&&p.red===red&&p.entrada===e&&p.w===w&&p.h===h&&p.escala===S)return p.lista;
  const lista=[],cw=e.ancho/e.columnas,ch=e.alto/e.filas;
  red.forEach((linea,n)=>{
-  const c=linea.control||linea,largo=l=>{const r=[0];for(let i=1;i<l.length;i++)r.push(r[i-1]+Math.hypot((l[i][0]-l[i-1][0])*w,(l[i][1]-l[i-1][1])*h));return r};
+  const c=(linea.original||linea).control||linea,largo=l=>{const r=[0];for(let i=1;i<l.length;i++)r.push(r[i-1]+Math.hypot((l[i][0]-l[i-1][0])*w,(l[i][1]-l[i-1][1])*h));return r};
   const lc=largo(c),ll=largo(linea);
   for(let i=0;i<c.length-1;i++){
-   for(const [q,celda,tam,extra=0] of orillasParque[n]?.[i]||[]){
-    const s=(lc[i]+q*(lc[i+1]-lc[i]))/lc.at(-1)*ll.at(-1);let j=0;while(j<linea.length-2&&ll[j+1]<s)j++;
+   for(const [q,celda,tam,extra=0] of orillasParque[n]?.[i]||[])for(let vez=0,veces=estira();vez<veces;vez++){
+    const s=(vez+(lc[i]+q*(lc[i+1]-lc[i]))/lc.at(-1))/veces*ll.at(-1);let j=0;while(j<linea.length-2&&ll[j+1]<s)j++;
     const a=linea[j],b=linea[j+1],dx=(b[0]-a[0])*w,dy=(b[1]-a[1])*h,f=ll[j+1]>ll[j]?(s-ll[j])/(ll[j+1]-ll[j]):0;
     const angulo=dx<0?Math.atan2(-dy,-dx):Math.atan2(dy,dx);
-    const ancho=Math.abs(tam)*S,alto=ancho*ch/cw,d=Math.sign(tam)*((8+extra)*S+alto*.43);
-    lista.push({u:lerp(a[0],b[0],f),v:lerp(a[1],b[1],f),angulo,ancho,alto,
-     sx:celda%e.columnas*cw,sy:Math.floor(celda/e.columnas)*ch,radio:Math.hypot(ancho,alto)/2,
-     ox:-Math.sin(angulo)*d,oy:Math.cos(angulo)*d})
+    const ancho=Math.abs(tam)*S,alto=ancho*ch/cw,borde=mediaSendero(n,s/ll.at(-1),tam<0),d=Math.sign(tam)*Math.max(borde+(extra-2)*S,(SENDERO.minimo/2+2)*S+alto*.55);
+    const u=lerp(a[0],b[0],f),v=lerp(a[1],b[1],f),ox=-Math.sin(angulo)*d,oy=Math.cos(angulo)*d;
+    if(red.some((otra,k)=>k!==n&&proyectarEnSendero(otra,X(u)+ox,Y(v)+oy).d<(SENDERO.minimo/2*S+alto/2)))continue;
+    lista.push({u,v,n,angulo,ancho,alto,
+     sx:celda%e.columnas*cw,sy:Math.floor(celda/e.columnas)*ch,radio:Math.hypot(ancho,alto)/2,ox,oy})
    }
   }
  });
@@ -297,16 +304,43 @@ function pintarOrillas(g){
   g.restore()
  }
 }
+const SENDERO=Object.freeze({tierra:126,vaiven:12,orilla:4,borde:5,minimo:104,paso:10});
+const muestrasSenderos=new WeakMap();
+function muestrasSendero(linea,n=0){
+ const clave=[S,uX(),uY(),rect.x,rect.y].join(','),c=muestrasSenderos.get(linea);
+ if(c?.clave===clave)return c.puntos;
+ const P=linea.map(([u,v])=>[X(u)+cam.x,Y(v)+cam.y]),puntos=[];let s=0;
+ for(let i=0;i<P.length-1;i++){
+  const [ax,ay]=P[i],[bx,by]=P[i+1],L=Math.hypot(bx-ax,by-ay),k=Math.max(1,Math.ceil(L/(SENDERO.paso*S)));
+  for(let j=0;j<k;j++){const t=j/k;puntos.push({x:ax+(bx-ax)*t,y:ay+(by-ay)*t,s:(s+L*t)/S})}
+  s+=L
+ }
+ puntos.push({x:P.at(-1)[0],y:P.at(-1)[1],s:s/S});
+ puntos.forEach((p,j)=>{
+  const a=puntos[Math.max(0,j-1)],b=puntos[Math.min(puntos.length-1,j+1)],dx=b.x-a.x,dy=b.y-a.y,d=Math.hypot(dx,dy)||1;
+  p.nx=-dy/d;p.ny=dx/d;
+  const base=SENDERO.tierra+SENDERO.vaiven*(.6*Math.sin(p.s/97+n*1.7)+.4*Math.sin(p.s/41+n*2.9));
+  p.izq=(base/2+SENDERO.orilla*Math.sin(p.s/23+n))*S;p.der=(base/2+SENDERO.orilla*Math.sin(p.s/29+n*1.3+1))*S
+ });
+ muestrasSenderos.set(linea,{clave,puntos});return puntos
+}
+function contornoSendero(g,puntos,extra){
+ const dx=-cam.x,dy=-cam.y;g.beginPath();
+ for(const p of puntos)g.lineTo(p.x+dx+p.nx*(p.izq+extra),p.y+dy+p.ny*(p.izq+extra));
+ for(let j=puntos.length-1;j>=0;j--){const p=puntos[j];g.lineTo(p.x+dx-p.nx*(p.der+extra),p.y+dy-p.ny*(p.der+extra))}
+ g.closePath()
+}
+function extremosSendero(g,puntos,extra){
+ for(const p of [puntos[0],puntos.at(-1)]){g.beginPath();g.arc(p.x-cam.x,p.y-cam.y,(p.izq+p.der)/2+extra,0,TAU);g.fill()}
+}
 function redSenderos(g){
  pintarOrillas(g);
- g.save();g.lineCap=g.lineJoin='round';
- const tierra=patron(g,'senderoTierra');
- for(const borde of [1,0]){
-  g.strokeStyle=borde?terreno().colores?.borde||'#c9a96e':tierra||'#efd8a2';
-  terreno().trazados.senderos.forEach((l,n)=>{for(let i=1;i<l.length;i++){
-   const c=17+2*Math.sin(i*.7+n*2.1),b=borde?4+1.2*Math.sin(i*1.9+n):0;
-   g.lineWidth=(c+b)*S;g.beginPath();g.moveTo(X(l[i-1][0]),Y(l[i-1][1]));g.lineTo(X(l[i][0]),Y(l[i][1]));g.stroke()}})
- }
+ const red=terreno().trazados.senderos,tierra=patron(g,'senderoTierra');
+ g.save();
+ g.fillStyle=terreno().colores?.borde||'#c9a96e';
+ red.forEach((l,n)=>{const m=muestrasSendero(l,n);contornoSendero(g,m,SENDERO.borde*S);g.fill('nonzero');extremosSendero(g,m,SENDERO.borde*S)});
+ g.fillStyle=tierra||'#efd8a2';
+ red.forEach((l,n)=>{const m=muestrasSendero(l,n);contornoSendero(g,m,0);g.fill('nonzero');extremosSendero(g,m,0)});
  g.restore()
 }
 function marcoReferencia(w,h,m){
@@ -338,7 +372,8 @@ function planBosque(){
     const alturas=grande?[0,.35,.7]:[0,.5];
     const libre=marcos.every(f=>{
      const x=f.X(u),y=f.Y(v),h=hS*f.S;
-     return red.every(l=>l.slice(1).every((p,i)=>alturas.every(q=>tramoEn(f,x,y-h*q,l[i],p)>(grande?h*.3:16*f.S))))&&
+     const fuera=(SENDERO.tierra+SENDERO.vaiven)/2+SENDERO.orilla+SENDERO.borde;
+     return red.every(l=>l.slice(1).every((p,i)=>alturas.every(q=>tramoEn(f,x,y-h*q,l[i],p)>(grande?Math.max(h*.3,(fuera+6)*f.S):(fuera+4)*f.S))))&&
       objs.every(o=>Math.hypot(f.X(o[2])-x,f.Y(o[3])-y)>(grande?Math.max(70,o[4]*.62,o[1]==='quetzal'?120:0):o[1]==='quetzal'?90:36)*f.S&&
       (o[1]!=='quetzal'||Math.hypot(f.X(o[2])-66*f.S-x,f.Y(o[3])+18*f.S-y)>70*f.S))&&
       plan.every(p=>Math.hypot(f.X(p.u)-x,f.Y(p.v)-y)>(p.grande&&grande?60:24)*f.S)
@@ -407,8 +442,29 @@ function pintarVehiculoCamino(){
  const clave=(v.dir>0?'vehiculoFrente':'vehiculoEspalda')+(v.tipo+1);
  if(recursos.imagen(clave)){sombra(ctx,x,y,h*.6,.7);arte(ctx,clave,x,y,h)}else cocheFrontal(ctx,x,y,h,v.dir,v.tipo)
 }
-function dibujablesSector(){
+const ESCONDITES={otra:{k:'dalia2',parecidas:['hojas','hojas','hojas','hojas']},macolla:{k:'bambu',parecidas:['macollaPasto','macollaPasto','macollaPasto','macollaPasto']}};
+const LUGARES_PARECIDAS=[[-150,12],[158,-20],[-104,-64],[118,58]];
+const RUTAS_ESCONDITE=['despertar','senderos','parque'];
+function plantasParecidas(objs=objetos()){
  const lista=[];
+ if(!juega||!RUTAS_ESCONDITE.includes(fase().id))return lista;
+ const red=terreno().trazados?.senderos||[],fuera=((SENDERO.tierra+SENDERO.vaiven)/2+SENDERO.orilla+SENDERO.borde+6)*S;
+ for(const o of objs){
+  const e=ESCONDITES[o.id];
+  if(!e||o.k!==e.k||o.imagen)continue;
+  LUGARES_PARECIDAS.slice(0,datos.peques?2:4).forEach(([dx,dy],i)=>{
+   const x=o.x+dx*S,y=o.y+dy*S,h=o.h*(.86+.04*i),k=e.parecidas[i],flip=i%2===1;
+   if(red.some(l=>proyectarEnSendero(l,x,y).d<fuera))return;
+   if(objs.some(q=>q!==o&&Math.hypot(q.x-x,q.y-y)<Math.max(q.w,q.h)*.5+h*.45))return;
+   lista.push({x,y,w:h*.8,h,parecida:k,de:o.id,pintar:()=>{sombra(ctx,x,y,h*.33,.65,terreno().colores?.sombra);arte(ctx,k,x,y,h,flip,Math.sin(tiempo*1.4+x)*.032*!datos.reducir)}})
+  });
+  const hm=o.h*(datos.peques?.3:.42),mx=o.x+o.w*.17;
+  lista.push({x:mx,y:o.y+2*S,w:hm,h:hm,tapa:o.id,pintar:()=>arte(ctx,'fern1',mx,o.y+2*S,hm,true)})
+ }
+ return lista
+}
+function dibujablesSector(){
+ const lista=plantasParecidas();
  if(terreno().bosque){
   const px=X(estado.x),py=Y(estado.y);
   for(const p of planBosque()){

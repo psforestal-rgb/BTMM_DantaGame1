@@ -76,6 +76,12 @@ function dibujo(k){
    }
    if(i%2===0)for(let j=-1;j<=1;j++)hoja(x*1.2,-12,j*16+i*3,-28+rnd()*9,4.3,'#9abc62')
   }
+ }else if(k==='macollaPasto'){
+  // Pasto alto que se parece a la chusquea: los mismos manojos de hojas angostas, pero sin cañas ni nudos.
+  for(let i=-3;i<=3;i++)for(let j=0;j<6;j++){
+   const angle=(j-2.5)*.29+i*.12,len=30+rnd()*26;
+   hoja(i*3.4,-1,Math.sin(angle)*len,-Math.cos(angle)*len,3.4+rnd()*1.6,['#76a264','#498c71','#91b76d','#92bd83','#5b9368'][(i+3+j)%5],'#284d46')
+  }
  }else if(k==='puya'||k==='roseta'){
   if(k==='puya'){
    rama(0,-18,2,-92,4,'#a08c4c');
