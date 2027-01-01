@@ -112,7 +112,7 @@ const alcanceCerro={
  cabin:[[72,86]],estacionamientoParque:[[72,92]],lastreProvidencia:[[78,94]],
  vehiculoFrente1:[[72,94]],vehiculoEspalda1:[[72,94]],vehiculoFrente2:[[72,94]],vehiculoEspalda2:[[72,94]],
  vehiculoFrente3:[[72,94]],vehiculoEspalda3:[[72,94]],
- orillasSenderos:[[12,74]],visitanteComida:[[12,74]],comidaVisitante:[[12,74]],
+ orillasSenderos:[[12,74]],orillasBosque:[[12,74]],visitanteComida:[[12,74]],comidaVisitante:[[12,74]],
  visitanteCamara:[[12,74],[136,216],[214,240]],visitanteSaluda:[[68,90],[136,164]],iconoFoto:[[12,90],[136,216]],
  pastoParque:[[-20,112],[208,280]],senderoTierra:[[-20,92],[208,280]],
  sueloTurbera:'turbera',arboledaTurbera:'turbera',lagunaTurbera:'turbera',charcaTurbera:'turbera',barroTurbera:'turbera',
@@ -210,11 +210,19 @@ function recuperarViaje(t){
     cada pantalla tenga la misma densidad que en Peques. */
  const e=ESTIRA_GRANDES,t=ruta.terreno,angosto=([a,b])=>{const c=(a+b)/2,m=(b-a)/2/e;return [c-m,c+m]};
  const bahia=l=>{const c=planoCerro.bahias.map(b=>(b[0]+b[1])/2).reduce((a,b)=>Math.abs(b-l[0][0])<Math.abs(a-l[0][0])?b:a);return l.map(([u,v])=>[c+(u-c)/e,v])};
+ // Al estirar, las curvas de los senderos se abren tres veces: en Grandes cada tramo suma una vuelta más, hacia
+ // arriba y hacia abajo por turnos, menos el último, que llega al cruce del oeste como antes. Los extremos y el cruce
+ // quedan donde estaban, y el ramal del sur nace otra vez del sendero bajo. Las orillas se reparten por el largo
+ // del sendero original (original).
+ const serpentear=([alta,baja,sur])=>{
+  const vuelta=l=>{const c=l.control,r=[c[0]];for(let i=1;i<c.length;i++){const a=c[i-1],b=c[i];r.push(...i<c.length-1?[[(a[0]+b[0])/2,(a[1]+b[1])/2+(i%2?7:-7)]]:[],b)}return Object.assign(curvar(r),{original:l})};
+  const b=vuelta(baja);return [vuelta(alta),b,Object.assign(ramal(b,sur.control.slice(1)),{original:sur})]
+ };
  ruta.terrenoGrandes={...t,estira:e,mundo:{...t.mundo,ancho:CERRO.pantallas*e,sx:t.mundo.sx*e},
   providencia:angosto(t.providencia),
   claro:{...t.claro,cesped:[t.claro.cesped[0],t.claro.cesped[1],t.claro.cesped[2]/e,t.claro.cesped[3]],
    parqueo:[...angosto(t.claro.parqueo.slice(0,2)),...t.claro.parqueo.slice(2)]},
-  trazados:{...t.trazados,bahias:t.trazados.bahias.map(bahia)},
+  trazados:{...t.trazados,senderos:serpentear(t.trazados.senderos),bahias:t.trazados.bahias.map(bahia)},
   bosque:t.bosque.map(b=>({...b,grandes:b.grandes*e,chicos:b.chicos*e}))}
 })();
 const enCerro=()=>!!terreno().cerro;
@@ -552,7 +560,9 @@ function croquisCerro(c,w,h,dens,posicion){
  const fondo=g.createLinearGradient(0,0,w,0);for(const [a,m] of tonos)fondo.addColorStop(a,m);
  g.fillStyle=fondo;g.fillRect(0,0,w,h);
  const trazar=(l,t,ancho)=>{g.beginPath();l.forEach(([u,v],j)=>j?g.lineTo(U(u),V(v)):g.moveTo(U(u),V(v)));g.strokeStyle=t;g.lineWidth=ancho;g.stroke()};
- for(const l of [...escenas.parque.trazados.senderos,...escenas.parque.trazados.claro]){trazar(l,'#7b6740',4.5);trazar(l,'#ffdfa1',2.6)}
+ // El croquis muestra los senderos del nivel que se juega: en Grandes tienen más vueltas.
+ const red=(juega&&enCerro()?terreno():escenas.parque).trazados;
+ for(const l of [...red.senderos,...red.claro]){trazar(l,'#7b6740',4.5);trazar(l,'#ffdfa1',2.6)}
  trazar([[90.2,6],[90.2,104]],'#866842',7);trazar([[90.2,6],[90.2,104]],'#dbc695',4.5);
  trazar(planoCerro.sendaPoblado,'#866842',4);trazar(planoCerro.sendaPoblado,'#e9cd91',2.4);
  for(const [a,b,m,n] of planoCerro.bahias){g.fillStyle='#766348';g.fillRect(U(a),V(m),U(b-a),V(n)-V(m)+2)}

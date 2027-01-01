@@ -560,7 +560,7 @@ window.addEventListener('keydown',e=>{
  }
 });
 window.addEventListener('keyup',e=>teclas.delete(e.key.length===1?e.key.toLowerCase():e.key));
-function soltarPantalla(){centrarPalanca();soltarEntrada();if(!viaje)destino=null}
+function soltarPantalla(){if(typeof centrarPalanca==='function')centrarPalanca();soltarEntrada();if(!viaje)destino=null}
 function interrumpir(oculta=false){
  soltarPantalla();if(microjuegosListos)concierto.detener();
  if(datos.voz)window.speechSynthesis?.cancel();

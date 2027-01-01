@@ -9,7 +9,7 @@ import {portada} from './publicar-explora.mjs';
 const dir=process.env.EXPLORA_DIR||fileURLToPath(new URL('../explora/',import.meta.url));
 const guiones=[...readFileSync(join(dir,'index.html'),'utf8').matchAll(/<script (?:defer|type="text\/plain" data-diferido) src="([^"?]+)\.js/g)].map(m=>m[1]);
 // registro: entradas que se agregan a recursosArte antes de construir las escenas (arte simulado, solo en pruebas).
-function mundo(W,H,datos={},{registro}={}){
+function mundo(W,H,datos={},{registro,hasta}={}){
  const listeners={},nodemap={};
  function el(id){
   const events={};let pointer=null;
@@ -33,11 +33,14 @@ function mundo(W,H,datos={},{registro}={}){
  const run=s=>vm.runInContext(s,ctx);
  // Mismo orden de carga que la página.
  for(const n of guiones) {
+  // hasta: la página a medio cargar, sin ese archivo ni los siguientes.
+  if(hasta&&n.endsWith('/'+hasta))break;
   let codigo=readFileSync(join(dir,n+'.js'),'utf8');
   if(n==='escenas'&&registro)codigo=codigo.replace('const recursosArte={','const recursosArte={...'+JSON.stringify(registro)+',');
   if(n.endsWith('paneles'))codigo=codigo.split('for(const b of document.querySelectorAll')[0]+codigo.match(/const primeraPendiente=.*\n/)[0];
   vm.runInContext(codigo,ctx,{filename:n+'.js'})
  }
+ if(hasta)return {run,listeners,datos};
  // En la página los microjuegos llegan después de la portada; aquí se cargaron en el mismo orden.
  vm.runInContext('microjuegosListos=true',ctx);
  run(`
@@ -1044,6 +1047,125 @@ test('Las claves nuevas del arte usan su dibujo provisional y las hojas por esta
   assert.deepEqual(recursos.celda(hoja,.5,false,'camina'),[0,0,192,288],'el ciclo se queda dentro de su estado');
   assert.deepEqual(recursos.celda(hoja,.25,true,'retrocede'),[0,0,192,288],'con Reducir el movimiento, la primera celda del estado');
   assert.deepEqual(recursos.celda(hoja,.75,false,'saltar'),[384,288,192,288],'un estado desconocido sigue el ciclo completo')`)
+});
+test('Senderos · la tierra nunca deja menos de 70 S libres y la vegetación no entra al centro',()=>{
+ // Ningún punto del sendero deja menos de 70 S ni pasa de 98 S, en el capítulo 2 y en Vida libre, en los dos niveles.
+ const registro={orillasSenderos:{src:'arte/parque/orillas-senderos.webp',ancho:256,alto:120,ancla:[.5,.5],columnas:4,filas:3,anticipar:false,capitulos:[]}};
+ for(const [w,h] of [[390,844],[844,390]])for(const peques of [true,false])mundo(w,h,{},{registro}).run(`
+  datos.peques=${peques};
+  for(const id of ['parque','senderos']){
+   iniciar(R(id),id==='parque');cam.x=cam.y=0;
+   const red=terreno().trazados.senderos;let menor=Infinity,mayor=0;
+   red.forEach((l,n)=>{for(const p of muestrasSendero(l,n)){menor=Math.min(menor,(p.izq+p.der)/S,2*Math.min(p.izq,p.der)/S);mayor=Math.max(mayor,(p.izq+p.der)/S)}});
+   assert.ok(menor>=SENDERO.minimo,id+' ancho mínimo '+menor);assert.ok(mayor<=98.5,id+' ancho máximo '+mayor);
+   // Árboles, arbustos y helechos del bosque: su base queda fuera de la tierra y de su borde.
+   const fuera=((SENDERO.tierra+SENDERO.vaiven)/2+SENDERO.orilla+SENDERO.borde)*S;
+   for(const b of planBosque()){
+    const x=X(b.u),y=Y(b.v);
+    for(const l of red)assert.ok(proyectarEnSendero(l,x,y).d>fuera,id+' planta en el sendero '+b.u.toFixed(1)+','+b.v.toFixed(1))
+   }
+   // Raíces, piedras y hojarasca: su lado de adentro no entra a los 70 S libres del centro.
+   const e=recursos.entrada('orillasSenderos');
+   for(const o of planOrillas(e)){
+    const x=X(o.u)+o.ox,y=Y(o.v)+o.oy,d=Math.min(...red.map(l=>proyectarEnSendero(l,x,y).d));
+    // El cálculo de la orilla usa la línea curva; la proyección, sus tramos: 1 S de tolerancia.
+    assert.ok(d-o.alto/2>=SENDERO.minimo/2*S-1,id+' orilla dentro del paso '+((d-o.alto/2)/S).toFixed(1))
+   }
+   // Las visitas siguen caminando por el eje.
+   for(const v of visitantes)assert.ok(Math.min(...red.map(l=>proyectarEnSendero(l,X(v.u??v.x),Y(v.v??v.y)).d))<1||v.u===undefined);
+  }
+ `);
+});
+test('Plantas parecidas · junto a la dalia con botón y a la chusquea, sin tocarse ni tapar el rasgo',()=>{
+ for(const [w,h] of [[390,844],[844,390]])for(const peques of [true,false])mundo(w,h).run(`
+  const lienzo=()=>${grabadora()};document.createElement=()=>{const g=lienzo();return {width:0,height:0,getContext:()=>g}};
+  globalThis.Path2D=class{constructor(){return new Proxy({},{get:()=>()=>{}})}};
+  for(const k of ['save','restore','beginPath','ellipse','fill','stroke','fillRect','strokeRect','moveTo','lineTo','arc','rect','clip','translate',
+   'scale','rotate','drawImage','setLineDash','quadraticCurveTo','bezierCurveTo','closePath','transform','fillText'])ctx[k]??=()=>{};
+  ctx.createRadialGradient??=()=>({addColorStop(){}});ctx.createLinearGradient??=()=>({addColorStop(){}});
+  datos.peques=${peques};
+  for(const [ruta,id] of [['despertar','otra'],['senderos','macolla'],['parque','macolla']]){
+   iniciar(R(ruta),ruta==='parque');
+   const antes=objetos().find(x=>x.id===id);estado.x=antes.base[2];estado.y=antes.base[3]+4;centrarCamara();
+   const objs=objetos(),o=objs.find(x=>x.id===id),lista=plantasParecidas(objs),parecidas=lista.filter(p=>p.de===id),tapa=lista.filter(p=>p.tapa===id);
+   assert.ok(parecidas.length>=1&&parecidas.length<=(datos.peques?2:4),ruta+' cuántas '+parecidas.length);
+   assert.equal(tapa.length,1,ruta+' mata al pie');
+   // La mata no pasa de la mitad de abajo: el botón de la dalia y los nudos altos de la chusquea quedan a la vista.
+   assert.ok(tapa[0].h<=o.h*.45);
+   assert.ok(parecidas.every(p=>p.parecida===(id==='otra'?'hojas':'macollaPasto')));
+   // No son objetos: tocar una parecida no encuentra nada, y lo buscado se sigue tocando en su lugar.
+   assert.equal(objetos().length,objs.length);
+   for(const p of parecidas){
+    assert.notEqual(encontrar(p.x,p.y-p.h*.5)?.id,id,ruta+' parecida tocable');
+    for(const q of objs)if(q!==o)assert.ok(Math.hypot(q.x-p.x,q.y-p.y)>=Math.max(q.w,q.h)*.5,ruta+' encima de '+q.id);
+    for(const l of terreno().trazados?.senderos||[])assert.ok(proyectarEnSendero(l,p.x,p.y).d>(SENDERO.tierra+SENDERO.vaiven)/2*S,ruta+' en el sendero')
+   }
+   assert.equal(encontrar(o.cx??o.x,o.y-o.h*.45)?.id,id,ruta+' lo buscado sigue a mano');
+   // Se dibujan con los objetos y no rompen el cuadro.
+   const dibujadas=[],arteReal=arte,sombraReal=sombra;arte=(g,k)=>dibujadas.push(k);sombra=()=>{};for(const p of lista)p.pintar();arte=arteReal;sombra=sombraReal;
+   assert.deepEqual(dibujadas,lista.map(p=>p.parecida||'fern1'))
+  }
+  // Fuera de esos capítulos no aparecen.
+  iniciar(R('robledal'));assert.equal(plantasParecidas().length,0);
+ `);
+});
+test('Ayudas · Peques ve una flecha hacia lo buscado fuera de pantalla y Grandes solo con la pista',()=>{
+ for(const [w,h] of [[390,844],[844,390]])mundo(w,h).run(`
+  const lienzo=()=>${grabadora()};
+  iniciar(R('senderos'));
+  const o=objetos().find(x=>x.id===actual()[0]);
+  // Lejos de la chusquea: fuera de pantalla.
+  estado.x=o.base[2]>60?25:90;estado.y=60;centrarCamara();
+  const lejos=objetos().find(x=>x.id===o.id);
+  for(const k of ['save','restore','beginPath','ellipse','fill','stroke','fillRect','strokeRect','moveTo','lineTo','arc','rect','clip','translate',
+   'scale','rotate','drawImage','setLineDash','quadraticCurveTo','bezierCurveTo','closePath','transform','fillText'])ctx[k]??=()=>{};
+  ctx.createRadialGradient??=()=>({addColorStop(){}});ctx.createLinearGradient??=()=>({addColorStop(){}});
+  const f=flechaBorde(lejos,0);
+  assert.ok(f&&f.x>=20&&f.x<=W-20&&f.y>=Math.min(H*.19,128)-1&&f.y<=H-Math.min(H*.22,150)+1,'en el borde');
+  assert.ok(Math.cos(f.a)*(lejos.x-W/2)>0,'apunta hacia lo buscado');
+  // A la vista, sin flecha.
+  estado.x=o.base[2];estado.y=o.base[3]+4;centrarCamara();
+  assert.equal(flechaBorde(objetos().find(x=>x.id===o.id),0),null);
+  // Quién la ve.
+  const real=flechaBorde;let veces=0;flechaBorde=()=>{veces++;return null};
+  estado.x=o.base[2]>60?25:90;estado.y=60;centrarCamara();
+  document.createElement=()=>{const g=lienzo();return {width:0,height:0,getContext:()=>g}};
+  globalThis.Path2D=class{constructor(){return new Proxy({},{get:()=>()=>{}})}};
+  const dantaReal=danta;danta=()=>{};
+  const contar=(peques,pista)=>{datos.peques=peques;pistaT=pista;veces=0;partida();return veces};
+  assert.equal(contar(true,0),1);assert.equal(contar(false,0),0);assert.equal(contar(false,3),1);
+  flechaBorde=real;danta=dantaReal;pistaT=0;
+  // Peques nombra el rasgo que distingue a lo buscado; Grandes conserva su texto.
+  const pasos=id=>rutas[R(id)].pasos;
+  assert.match(pasos('senderos').find(p=>p[0]==='macolla')[1],/nudos/);
+  assert.match(pasos('despertar').find(p=>p[0]==='otra')[1],/botón cerrado/);
+  assert.equal(pasos('senderos').find(p=>p[0]==='macolla')[2],'Encontrá el bambú de montaña entre los senderos');
+ `);
+});
+test('Grandes · los senderos de Vida libre tienen más vueltas y más orillas a lo largo',()=>{
+ const registro={orillasSenderos:{src:'arte/parque/orillas-senderos.webp',ancho:256,alto:120,ancla:[.5,.5],columnas:4,filas:3,anticipar:false,capitulos:[]}};
+ mundo(844,390,{},{registro}).run(`
+  const e=recursos.entrada('orillasSenderos'),ver=peques=>{datos.peques=peques;iniciar(R('parque'),true);cam.x=cam.y=0;
+   return {red:terreno().trazados.senderos,orillas:planOrillas(e).length}};
+  const p=ver(true),g=ver(false);
+  assert.ok(g.orillas>=2.5*p.orillas,'orillas '+p.orillas+' y '+g.orillas);
+  g.red.forEach((l,n)=>{
+   const o=p.red[n];assert.equal(l.original,o);
+   // Los extremos quedan donde estaban (el ramal nace en el punto más cercano del sendero bajo nuevo); el sendero alto
+   // y el bajo suman una vuelta por tramo, menos el que llega al cruce.
+   if(n<2)assert.deepEqual(l.control[0],o.control[0]);assert.deepEqual(l.control.at(-1),o.control.at(-1));
+   if(n<2)assert.equal(l.control.length,2*o.control.length-2)
+  });
+  // El ramal del sur nace sobre el sendero bajo nuevo.
+  assert.ok(g.red[1].some(q=>q[0]===g.red[2].control[0][0]&&q[1]===g.red[2].control[0][1]));
+  // En Peques nada cambia.
+  assert.equal(p.red,escenas.parque.trazados.senderos);
+ `);
+});
+test('Senderos · un cambio de foco o de tamaño antes de cargar la palanca no rompe la página',()=>{
+ // juego.js se ejecuta antes que palanca.js; el aviso de foco y el de tamaño pueden llegar entre los dos.
+ const m=mundo(390,844,{},{hasta:'palanca'});
+ m.run(`assert.equal(typeof centrarPalanca,'undefined');oyentes.blur();oyentes.resize?.();oyentes.pagehide()`);
 });
 test('Las orillas siguen los tramos, dejan libre el paso y comparten el plan de las teselas',()=>{
  const registro={orillasSenderos:{src:'arte/parque/orillas-senderos.webp',ancho:256,alto:120,ancla:[.5,.5],columnas:4,filas:3,anticipar:false,capitulos:[]}};
@@ -4353,4 +4475,33 @@ test('Grandes · el paseo guiado recorre el Cerro largo y encuadra la torre y el
   const r=recuperarViaje(g.tramo);assert.equal(JSON.stringify(r.etapas),JSON.stringify(viaje.etapas));
   globalThis.__cuadrosGrandes=cuadros
  })()`)
+});
+test('Orillas del bosque · 24 celdas, anticipo, respaldo, teselas y paso libre en las tres sendas',()=>{
+ for(const [w,h] of [[390,844],[844,390]])mundo(w,h).run(`
+  const k='orillasBosque',e=recursos.entrada(k),img={},lienzo=()=>${grabadora()};
+  assert.ok(recursos.clavesDe('parque').has(k)&&!recursos.clavesDe('parque',true).has(k));
+  assert.ok(clavesCerro(30,53).has(k)&&!clavesCerro(105,142).has(k));
+  const trazar=()=>{const g=lienzo();redSenderos(g);return g.llamadas};
+  for(const [id,peques] of [['senderos',true],['parque',true],['parque',false]]){
+   datos.peques=peques;iniciar(R(id),id==='parque');cam.x=cam.y=0;
+   recursos.imagen=()=>null;const sin=trazar();
+   recursos.imagen=c=>c===k?img:null;
+   const lista=planBordeBosque(e),con=trazar(),red=terreno().trazados.senderos;
+   assert.deepEqual(con.slice(0,sin.length),sin);
+   assert.equal(con.filter(l=>l[0]==='drawImage'&&l[1]===img).length,lista.length);
+   assert.equal(new Set(lista.map(p=>p.celda)).size,24);
+   for(const p of lista){
+    assert.deepEqual([p.sx,p.sy],[64*(p.celda%4),40*Math.floor(p.celda/4)]);
+    assert.ok(p.x+p.radio<=X(71)&&p.y-p.radio>=Y(terreno().interamericana[1]));
+    // Proyección independiente de las cuatro esquinas y el centro contra todos los ejes.
+    for(const [i,j] of [[-1,-1],[1,-1],[-1,1],[1,1],[0,0]]){
+     const dx=i*p.ancho/2,dy=j*p.alto/2,c=Math.cos(p.angulo),s=Math.sin(p.angulo);
+     for(const l of red)assert.ok(proyectarEnSendero(l,p.x+c*dx-s*dy,p.y+s*dx+c*dy).d>=35*S);
+    }
+   }
+   cam.x=87;cam.y=42;assert.equal(planBordeBosque(e),lista);
+   zonaTesela=[0,0,10,10];assert.ok(!trazar().some(l=>l[0]==='drawImage'));zonaTesela=null;
+   recursos.imagen=()=>null;cam.x=cam.y=0;assert.deepEqual(trazar(),sin)
+  }
+ `)
 });

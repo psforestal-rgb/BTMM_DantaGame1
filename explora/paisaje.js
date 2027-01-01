@@ -1233,7 +1233,7 @@ function portada(){
 }
 
 // Árboles y plantas: su sombra toma el verde profundo de la paleta de la escena, si la tiene.
-const esVegetal=k=>/^(roble|oak)/.test(k)||['arbusto','hojas','bambu','bayas','fern1','fern2','shrub1','shrub2','dalia','dalia2','roseta','hoja'].includes(k);
+const esVegetal=k=>/^(roble|oak)/.test(k)||['arbusto','hojas','bambu','bayas','fern1','fern2','shrub1','shrub2','dalia','dalia2','roseta','hoja','macollaPasto'].includes(k);
 /* Aguacatillo del quetzal (sección 18 del contrato). Mientras no esté registrado, o si falla su carga, el quetzal
    usa su propia rama. Registrado, el quetzal se queda donde se posa hoy, con su tamaño y su zona de toque, y el árbol
    se coloca debajo: su punto apoyoQuetzal (píxeles del archivo, desde la esquina superior izquierda) cae en el
@@ -1469,6 +1469,18 @@ function huella(g,x,y,a,r,color){
  for(let i=-1;i<=1;i++)oval(g,i*2.9,1.65*Math.abs(i),1.25,2.1,color,'',1,i*.53);
  oval(g,0,3.65,2.74,1.8,color);g.restore()
 }
+// Flecha al borde de la pantalla, entre la tarjeta de la tarea y los controles. Devuelve dónde quedó, o null.
+function flechaBorde(o,t){
+ const tx=o.cx??o.x,ty=o.cy??o.y-o.h*.5,arriba=Math.min(H*.19,128),abajo=H-Math.min(H*.22,150),izq=26,der=W-26;
+ if(tx>-o.w*.2&&tx<W+o.w*.2&&ty>arriba-o.h*.3&&ty<H)return null;
+ const cx=W/2,cy=(arriba+abajo)/2,dx=tx-cx,dy=ty-cy,a=Math.atan2(dy,dx);
+ const k=Math.min(dx?((dx>0?der:izq)-cx)/dx:Infinity,dy?((dy>0?abajo:arriba)-cy)/dy:Infinity);
+ const r=Math.max(18,15*S),vaiven=datos.reducir?0:Math.sin(t*4)*r*.18,x=cx+dx*k+Math.cos(a)*vaiven,y=cy+dy*k+Math.sin(a)*vaiven;
+ ctx.save();ctx.translate(x,y);ctx.rotate(a);
+ oval(ctx,0,0,r,r,'#fff7a2','#446251',2);
+ ctx.beginPath();ctx.moveTo(r*.62,0);ctx.lineTo(-r*.34,-r*.5);ctx.lineTo(-r*.34,r*.5);ctx.closePath();ctx.fillStyle='#446251';ctx.fill();
+ ctx.restore();return {x,y,a}
+}
 function partida(viento=null){
  const t=datos.reducir?0:tiempo,lista=objetos(),obj=lista.find(o=>o.id===actual()?.[0]);
  const px=X(estado.x),py=Y(estado.y);
@@ -1496,6 +1508,9 @@ function partida(viento=null){
    if(len>40*S)oval(ctx,x,y,(3+u*2)*S,(3+u*2)*S,'#fff7a2','#446251',1.4*S)
   }
  }
+ // Si lo que se busca no está en pantalla, una flecha en el borde señala hacia dónde queda: Peques la ve siempre y
+ // Grandes, solo mientras dura la pista que pidió.
+ if(obj&&(datos.peques||pistaT>0))flechaBorde(obj,t);
  if(enRiesgo()){
   const x=X(6+(t*7)%32),y=Y(29);
   arte(ctx,Math.floor(t*4)%2?'hunter_walk1':'hunter_walk2',x,y,90*S);

@@ -302,23 +302,35 @@ const orillasParque=[
 // El ángulo y la distancia a la línea cambian al girar el teléfono. Las posiciones
 // a lo largo del sendero se conservan y las teselas comparten el mismo cálculo.
 let ultimoPlanOrillas;
+// Media anchura del sendero n a una fracción del largo, del lado de arriba (normal positiva) o del de abajo.
+function mediaSendero(n,f,arriba){
+ const red=terreno().trazados.senderos,pts=muestrasSendero(red[n],n),s=f*pts.at(-1).s;
+ let j=0;while(j<pts.length-1&&pts[j+1].s<s)j++;
+ const p=pts[j],q=pts[Math.min(j+1,pts.length-1)];
+ // La orilla de arriba en pantalla es la de normal con ordenada negativa.
+ const lado=k=>(p.ny<0)===arriba?k.izq:k.der;return (lado(p)+lado(q))/2
+}
 function planOrillas(e){
  const red=terreno().trazados.senderos,w=uX()*100,h=mundoH(),p=ultimoPlanOrillas;
  if(p&&p.red===red&&p.entrada===e&&p.w===w&&p.h===h&&p.escala===S)return p.lista;
  const lista=[],cw=e.ancho/e.columnas,ch=e.alto/e.filas;
  red.forEach((linea,n)=>{
   // Cada motivo se reparte por los tramos de control y se coloca a la misma fracción del largo de la línea curva.
-  const c=linea.control||linea,largo=l=>{const r=[0];for(let i=1;i<l.length;i++)r.push(r[i-1]+Math.hypot((l[i][0]-l[i-1][0])*w,(l[i][1]-l[i-1][1])*h));return r};
+  // Los motivos siguen el largo del sendero original; en Grandes se repiten tantas veces como se estiró el Cerro.
+  const c=(linea.original||linea).control||linea,largo=l=>{const r=[0];for(let i=1;i<l.length;i++)r.push(r[i-1]+Math.hypot((l[i][0]-l[i-1][0])*w,(l[i][1]-l[i-1][1])*h));return r};
   const lc=largo(c),ll=largo(linea);
   for(let i=0;i<c.length-1;i++){
-   for(const [q,celda,tam,extra=0] of orillasParque[n]?.[i]||[]){
-    const s=(lc[i]+q*(lc[i+1]-lc[i]))/lc.at(-1)*ll.at(-1);let j=0;while(j<linea.length-2&&ll[j+1]<s)j++;
+   for(const [q,celda,tam,extra=0] of orillasParque[n]?.[i]||[])for(let vez=0,veces=estira();vez<veces;vez++){
+    const s=(vez+(lc[i]+q*(lc[i+1]-lc[i]))/lc.at(-1))/veces*ll.at(-1);let j=0;while(j<linea.length-2&&ll[j+1]<s)j++;
     const a=linea[j],b=linea[j+1],dx=(b[0]-a[0])*w,dy=(b[1]-a[1])*h,f=ll[j+1]>ll[j]?(s-ll[j])/(ll[j+1]-ll[j]):0;
     const angulo=dx<0?Math.atan2(-dy,-dx):Math.atan2(dy,dx);
-    const ancho=Math.abs(tam)*S,alto=ancho*ch/cw,d=Math.sign(tam)*((8+extra)*S+alto*.43);
-    lista.push({u:lerp(a[0],b[0],f),v:lerp(a[1],b[1],f),angulo,ancho,alto,
-     sx:celda%e.columnas*cw,sy:Math.floor(celda/e.columnas)*ch,radio:Math.hypot(ancho,alto)/2,
-     ox:-Math.sin(angulo)*d,oy:Math.cos(angulo)*d})
+    // Centrado en la orilla del sendero en ese punto: la mitad de adentro queda bajo la tierra y fuera de los 70 S libres.
+    const ancho=Math.abs(tam)*S,alto=ancho*ch/cw,borde=mediaSendero(n,s/ll.at(-1),tam<0),d=Math.sign(tam)*Math.max(borde+(extra-2)*S,(SENDERO.minimo/2+2)*S+alto*.55);
+    // Junto a un cruce, un motivo que caería dentro de otro sendero quedaría tapado por su tierra: se omite.
+    const u=lerp(a[0],b[0],f),v=lerp(a[1],b[1],f),ox=-Math.sin(angulo)*d,oy=Math.cos(angulo)*d;
+    if(red.some((otra,k)=>k!==n&&proyectarEnSendero(otra,X(u)+ox,Y(v)+oy).d<(SENDERO.minimo/2*S+alto/2)))continue;
+    lista.push({u,v,n,angulo,ancho,alto,
+     sx:celda%e.columnas*cw,sy:Math.floor(celda/e.columnas)*ch,radio:Math.hypot(ancho,alto)/2,ox,oy})
    }
   }
  });
@@ -337,20 +349,115 @@ function pintarOrillas(g){
   g.restore()
  }
 }
-function redSenderos(g){
- // Se traza el sendero encima para conservar todo el ancho libre, incluso en los cruces.
- pintarOrillas(g);
- g.save();g.lineCap=g.lineJoin='round';
- const tierra=patron(g,'senderoTierra');
- // Con la paleta C el borde es ámbar oscuro: el sendero se lee sobre el pasto claro y sobre la penumbra.
- // El ancho de la tierra varía entre 15 y 19 S y el borde, de 1,4 a 2,6 S por lado, tramo a tramo: un sendero pisado.
- for(const borde of [1,0]){
-  g.strokeStyle=borde?terreno().colores?.borde||'#c9a96e':tierra||'#efd8a2';
-  terreno().trazados.senderos.forEach((l,n)=>{for(let i=1;i<l.length;i++){
-   const c=17+2*Math.sin(i*.7+n*2.1),b=borde?4+1.2*Math.sin(i*1.9+n):0;
-   g.lineWidth=(c+b)*S;g.beginPath();g.moveTo(X(l[i-1][0]),Y(l[i-1][1]));g.lineTo(X(l[i][0]),Y(l[i][1]));g.stroke()}})
+/* Senderos anchos para la danta, un tercio más angostos que la primera versión a pedido de Pablo: la tierra del parque
+   mide de 71 a 97 S de ancho (84 S de media) y nunca deja menos de 70 S libres. Cada orilla entra y sale unos S por su
+   cuenta, como un sendero pisado, y el ancho cambia con la distancia recorrida, no con la pantalla: es el mismo al ir,
+   al volver, al girar el teléfono y en cada tesela. Las visitas siguen caminando por el eje. */
+const SENDERO=Object.freeze({tierra:84,vaiven:8,orilla:3,borde:5,minimo:70,paso:10});
+const muestrasSenderos=new WeakMap();
+// Puntos del eje cada 10 S, en píxeles del mundo (cámara en el origen), con su normal y la media anchura de cada orilla.
+function muestrasSendero(linea,n=0){
+ const clave=[S,uX(),uY(),rect.x,rect.y].join(','),c=muestrasSenderos.get(linea);
+ if(c?.clave===clave)return c.puntos;
+ const P=linea.map(([u,v])=>[X(u)+cam.x,Y(v)+cam.y]),puntos=[];let s=0;
+ for(let i=0;i<P.length-1;i++){
+  const [ax,ay]=P[i],[bx,by]=P[i+1],L=Math.hypot(bx-ax,by-ay),k=Math.max(1,Math.ceil(L/(SENDERO.paso*S)));
+  for(let j=0;j<k;j++){const t=j/k;puntos.push({x:ax+(bx-ax)*t,y:ay+(by-ay)*t,s:(s+L*t)/S})}
+  s+=L
  }
- g.restore()
+ puntos.push({x:P.at(-1)[0],y:P.at(-1)[1],s:s/S});
+ puntos.forEach((p,j)=>{
+  const a=puntos[Math.max(0,j-1)],b=puntos[Math.min(puntos.length-1,j+1)],dx=b.x-a.x,dy=b.y-a.y,d=Math.hypot(dx,dy)||1;
+  p.nx=-dy/d;p.ny=dx/d;
+  const base=SENDERO.tierra+SENDERO.vaiven*(.6*Math.sin(p.s/97+n*1.7)+.4*Math.sin(p.s/41+n*2.9));
+  p.izq=(base/2+SENDERO.orilla*Math.sin(p.s/23+n))*S;p.der=(base/2+SENDERO.orilla*Math.sin(p.s/29+n*1.3+1))*S
+ });
+ muestrasSenderos.set(linea,{clave,puntos});return puntos
+}
+// Contorno del sendero, desplazado por la cámara. extra agranda cada orilla (el borde oscuro).
+function contornoSendero(g,puntos,extra){
+ const dx=-cam.x,dy=-cam.y;g.beginPath();
+ for(const p of puntos)g.lineTo(p.x+dx+p.nx*(p.izq+extra),p.y+dy+p.ny*(p.izq+extra));
+ for(let j=puntos.length-1;j>=0;j--){const p=puntos[j];g.lineTo(p.x+dx-p.nx*(p.der+extra),p.y+dy-p.ny*(p.der+extra))}
+ g.closePath()
+}
+// Extremos redondos, cada uno con su propio relleno: dentro del mismo trazo, el giro opuesto del círculo abriría un hueco.
+function extremosSendero(g,puntos,extra){
+ for(const p of [puntos[0],puntos.at(-1)]){g.beginPath();g.arc(p.x-cam.x,p.y-cam.y,(p.izq+p.der)/2+extra,0,TAU);g.fill()}
+}
+// Vegetación sobre el borde, después de la tierra. Solo se calcula al cambiar la red o la escala.
+// Cada punto del eje está a lo sumo a medio paso de una muestra. Si el rectángulo toca la franja
+// protegida, alguna muestra está a distancia <= hypot(semiancho, paso/2) de él (incluidos los extremos).
+// Se deja además 1 S para el suavizado. Así también quedan libres los cruces y el interior de las curvas.
+function invadePaso(muestras,x,y,a,b,cos,sin){
+ const r=Math.hypot(SENDERO.minimo/2+1,SENDERO.paso/2)*S,tope=r+Math.hypot(a,b);
+ for(const p of muestras){
+  const dx=p.x-x,dy=p.y-y;
+  if(Math.abs(dx)>tope||Math.abs(dy)>tope)continue;
+  const u=Math.max(0,Math.abs(dx*cos+dy*sin)-a),v=Math.max(0,Math.abs(dy*cos-dx*sin)-b);
+  if(u*u+v*v<=r*r)return true
+ }
+ return false
+}
+let ultimoBordeBosque;
+function planBordeBosque(e){
+ const red=terreno().trazados.senderos,lineas=red.map(muestrasSendero),previo=ultimoBordeBosque;
+ if(previo?.e===e&&previo.lineas.length===lineas.length&&lineas.every((l,i)=>l===previo.lineas[i]))return previo.lista;
+ const lista=[],muestras=lineas.flat(),cw=e.ancho/e.columnas,ch=e.alto/e.filas;
+ // Sotobosque frecuente. Al oeste se suman más raíces, hojas y bellotas del robledal.
+ const verdes=[0,1,2,3,4,5,6,7,16,17,18,19,20,21,22],robles=[8,9,10,11,12,13,14,15,23];
+ lineas.forEach((l,n)=>{
+  for(const lado of [-1,1]){
+   const azar=semillaAzar(2603+301*n+lado*67),ultimas=[];
+   let s=36+azar()*30;
+   for(const p of l){
+    if(p.s<s||p.s>l.at(-1).s-30)continue;
+    const oeste=p.x<rect.x+36*uX(),grupo=azar()<(oeste ? .46 : .25)?robles:verdes;
+    let i=Math.floor(azar()*grupo.length);
+    while(ultimas.includes(grupo[i]))i=(i+1)%grupo.length;
+    const celda=grupo[i],ancho=e.anchosS[celda]*S,alto=ancho*ch/cw;
+    ultimas.push(celda);if(ultimas.length>4)ultimas.shift();
+    // Grupos de matas alternan con claros, sin repetir un bloque en el Cerro largo.
+    s=p.s+ancho/(2*S)+11+(azar()<.66?azar()*8:16+azar()*46);
+    const angulo=clamp(Math.atan2(-p.nx*Math.sign(p.ny||1),Math.abs(p.ny)),-.42,.42);
+    const cos=Math.cos(angulo),sin=Math.sin(angulo),radio=Math.hypot(ancho,alto)/2;
+    const fondo=(Math.abs(p.nx*cos+p.ny*sin)*ancho+Math.abs(p.ny*cos-p.nx*sin)*alto)/2;
+    const orilla=lado>0?p.izq:p.der,reflejo=azar()<.5;
+    const d=Math.max(orilla-(2+azar()*6)*S,(SENDERO.minimo/2+1.5)*S)+fondo;
+    const x=p.x+lado*p.nx*d,y=p.y+lado*p.ny*d;
+    if(x+radio>rect.x+71*uX()||y-radio<rect.y+terreno().interamericana[1]*uY())continue;
+    if(invadePaso(muestras,x,y,ancho/2,alto/2,cos,sin))continue;
+    lista.push({x,y,angulo,reflejo,ancho,alto,radio,celda,sx:celda%e.columnas*cw,sy:Math.floor(celda/e.columnas)*ch})
+   }
+  }
+ });
+ ultimoBordeBosque={e,lineas,lista};return lista
+}
+function pintarBordeBosque(g){
+ if(g===lienzoNulo)return;
+ const k='orillasBosque',img=recursos.imagen(k),e=recursos.entrada(k);
+ if(!img||!e?.anchosS)return;
+ const z=zonaTesela,cw=e.ancho/e.columnas,ch=e.alto/e.filas;
+ for(const p of planBordeBosque(e)){
+  const x=p.x-cam.x,y=p.y-cam.y,r=p.radio;
+  if(z&&(x+r<z[0]||x-r>z[2]||y+r<z[1]||y-r>z[3]))continue;
+  g.save();g.translate(x,y);g.rotate(p.angulo);if(p.reflejo)g.scale(-1,1);
+  g.drawImage(img,p.sx,p.sy,cw,ch,-p.ancho*e.ancla[0],-p.alto*e.ancla[1],p.ancho,p.alto);
+  g.restore()
+ }
+}
+function redSenderos(g){
+ // Raíces, piedras, hojarasca y bellotas van debajo: la tierra las tapa del lado de adentro y el paso queda libre,
+ // incluso en los cruces.
+ pintarOrillas(g);
+ const red=terreno().trazados.senderos,tierra=patron(g,'senderoTierra');
+ // Con la paleta C el borde es ámbar oscuro: el sendero se lee sobre el pasto claro y sobre la penumbra.
+ g.save();
+ g.fillStyle=terreno().colores?.borde||'#c9a96e';
+ red.forEach((l,n)=>{const m=muestrasSendero(l,n);contornoSendero(g,m,SENDERO.borde*S);g.fill('nonzero');extremosSendero(g,m,SENDERO.borde*S)});
+ g.fillStyle=tierra||'#efd8a2';
+ red.forEach((l,n)=>{const m=muestrasSendero(l,n);contornoSendero(g,m,0);g.fill('nonzero');extremosSendero(g,m,0)});
+ g.restore();pintarBordeBosque(g)
 }
 // Marco de referencia de un teléfono (mismas proporciones que reajustar en paisaje.js), en píxeles CSS.
 function marcoReferencia(w,h,m){
@@ -393,7 +500,9 @@ function planBosque(){
     const alturas=grande?[0,.35,.7]:[0,.5];
     const libre=marcos.every(f=>{
      const x=f.X(u),y=f.Y(v),h=hS*f.S;
-     return red.every(l=>l.slice(1).every((p,i)=>alturas.every(q=>tramoEn(f,x,y-h*q,l[i],p)>(grande?h*.3:16*f.S))))&&
+     // Fuera del sendero ancho: el tronco y la copa de los grandes, y las matas bajas, no entran a la tierra ni a su borde.
+     const fuera=(SENDERO.tierra+SENDERO.vaiven)/2+SENDERO.orilla+SENDERO.borde;
+     return red.every(l=>l.slice(1).every((p,i)=>alturas.every(q=>tramoEn(f,x,y-h*q,l[i],p)>(grande?Math.max(h*.3,(fuera+6)*f.S):(fuera+4)*f.S))))&&
       objs.every(o=>Math.hypot(f.X(o[2])-x,f.Y(o[3])-y)>(grande?Math.max(70,o[4]*.62,o[1]==='quetzal'?120:0):o[1]==='quetzal'?90:36)*f.S&&
       (o[1]!=='quetzal'||Math.hypot(f.X(o[2])-66*f.S-x,f.Y(o[3])+18*f.S-y)>70*f.S))&&
       plan.every(p=>Math.hypot(f.X(p.u)-x,f.Y(p.v)-y)>(p.grande&&grande?60:24)*f.S)
@@ -475,8 +584,33 @@ function pintarVehiculoCamino(){
  if(recursos.imagen(clave)){sombra(ctx,x,y,h*.6,.7);arte(ctx,clave,x,y,h)}else cocheFrontal(ctx,x,y,h,v.dir,v.tipo)
 }
 // Elementos que se ordenan por profundidad junto con los objetos y la danta.
-function dibujablesSector(){
+/* Plantas parecidas junto a lo que se busca en los capítulos 1 y 2 y en el parque de Vida libre. La dalia con botón
+   tiene cerca matas de dalia sin flores, y la chusquea, pasto alto sin cañas ni nudos: se reconocen por el rasgo que
+   nombra la tarea. Peques ve dos y Grandes, cuatro. No son objetos: no se tocan ni cuentan, y nunca quedan en la
+   tierra de un sendero ni encima de otro objeto. Una mata baja tapa el pie de lo buscado, sin tapar el rasgo. */
+const ESCONDITES={otra:{k:'dalia2',parecidas:['hojas','hojas','hojas','hojas']},macolla:{k:'bambu',parecidas:['macollaPasto','macollaPasto','macollaPasto','macollaPasto']}};
+const LUGARES_PARECIDAS=[[-150,12],[158,-20],[-104,-64],[118,58]];
+const RUTAS_ESCONDITE=['despertar','senderos','parque'];
+function plantasParecidas(objs=objetos()){
  const lista=[];
+ if(!juega||!RUTAS_ESCONDITE.includes(fase().id))return lista;
+ const red=terreno().trazados?.senderos||[],fuera=((SENDERO.tierra+SENDERO.vaiven)/2+SENDERO.orilla+SENDERO.borde+6)*S;
+ for(const o of objs){
+  const e=ESCONDITES[o.id];
+  if(!e||o.k!==e.k||o.imagen)continue;
+  LUGARES_PARECIDAS.slice(0,datos.peques?2:4).forEach(([dx,dy],i)=>{
+   const x=o.x+dx*S,y=o.y+dy*S,h=o.h*(.86+.04*i),k=e.parecidas[i],flip=i%2===1;
+   if(red.some(l=>proyectarEnSendero(l,x,y).d<fuera))return;
+   if(objs.some(q=>q!==o&&Math.hypot(q.x-x,q.y-y)<Math.max(q.w,q.h)*.5+h*.45))return;
+   lista.push({x,y,w:h*.8,h,parecida:k,de:o.id,pintar:()=>{sombra(ctx,x,y,h*.33,.65,terreno().colores?.sombra);arte(ctx,k,x,y,h,flip,Math.sin(tiempo*1.4+x)*.032*!datos.reducir)}})
+  });
+  const hm=o.h*(datos.peques?.3:.42),mx=o.x+o.w*.17;
+  lista.push({x:mx,y:o.y+2*S,w:hm,h:hm,tapa:o.id,pintar:()=>arte(ctx,'fern1',mx,o.y+2*S,hm,true)})
+ }
+ return lista
+}
+function dibujablesSector(){
+ const lista=plantasParecidas();
  if(terreno().bosque){
   const px=X(estado.x),py=Y(estado.y);
   for(const p of planBosque()){

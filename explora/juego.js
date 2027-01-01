@@ -640,7 +640,8 @@ window.addEventListener('keydown',e=>{
 });
 window.addEventListener('keyup',e=>teclas.delete(e.key.length===1?e.key.toLowerCase():e.key));
 // La entrada manual pertenece a la pantalla anterior. La ruta está en coordenadas del mundo.
-function soltarPantalla(){centrarPalanca();soltarEntrada();if(!viaje)destino=null}
+// La palanca se carga después de este archivo: un cambio de foco o de tamaño mientras carga la página no debe romperla.
+function soltarPantalla(){if(typeof centrarPalanca==='function')centrarPalanca();soltarEntrada();if(!viaje)destino=null}
 function interrumpir(oculta=false){
  soltarPantalla();if(microjuegosListos)concierto.detener();
  if(datos.voz)window.speechSynthesis?.cancel();
