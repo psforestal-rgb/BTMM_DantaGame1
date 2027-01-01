@@ -304,7 +304,7 @@ function pintarOrillas(g){
   g.restore()
  }
 }
-const SENDERO=Object.freeze({tierra:126,vaiven:12,orilla:4,borde:5,minimo:104,paso:10});
+const SENDERO=Object.freeze({tierra:84,vaiven:8,orilla:3,borde:5,minimo:70,paso:10});
 const muestrasSenderos=new WeakMap();
 function muestrasSendero(linea,n=0){
  const clave=[S,uX(),uY(),rect.x,rect.y].join(','),c=muestrasSenderos.get(linea);

@@ -324,7 +324,7 @@ function planOrillas(e){
     const s=(vez+(lc[i]+q*(lc[i+1]-lc[i]))/lc.at(-1))/veces*ll.at(-1);let j=0;while(j<linea.length-2&&ll[j+1]<s)j++;
     const a=linea[j],b=linea[j+1],dx=(b[0]-a[0])*w,dy=(b[1]-a[1])*h,f=ll[j+1]>ll[j]?(s-ll[j])/(ll[j+1]-ll[j]):0;
     const angulo=dx<0?Math.atan2(-dy,-dx):Math.atan2(dy,dx);
-    // Centrado en la orilla del sendero en ese punto: la mitad de adentro queda bajo la tierra y fuera de los 104 S libres.
+    // Centrado en la orilla del sendero en ese punto: la mitad de adentro queda bajo la tierra y fuera de los 70 S libres.
     const ancho=Math.abs(tam)*S,alto=ancho*ch/cw,borde=mediaSendero(n,s/ll.at(-1),tam<0),d=Math.sign(tam)*Math.max(borde+(extra-2)*S,(SENDERO.minimo/2+2)*S+alto*.55);
     // Junto a un cruce, un motivo que caería dentro de otro sendero quedaría tapado por su tierra: se omite.
     const u=lerp(a[0],b[0],f),v=lerp(a[1],b[1],f),ox=-Math.sin(angulo)*d,oy=Math.cos(angulo)*d;
@@ -349,11 +349,11 @@ function pintarOrillas(g){
   g.restore()
  }
 }
-/* Senderos a la talla de la danta. La danta mide 104 S de largo: la tierra del parque mide de 106 a 146 S de ancho
-   (126 S de media) y nunca deja menos de 104 S libres. Cada orilla entra y sale unos S por su cuenta, como un sendero
-   pisado, y el ancho cambia con la distancia recorrida, no con la pantalla: es el mismo al ir, al volver, al girar el
-   teléfono y en cada tesela. Las visitas siguen caminando por el eje. */
-const SENDERO=Object.freeze({tierra:126,vaiven:12,orilla:4,borde:5,minimo:104,paso:10});
+/* Senderos anchos para la danta, un tercio más angostos que la primera versión a pedido de Pablo: la tierra del parque
+   mide de 71 a 97 S de ancho (84 S de media) y nunca deja menos de 70 S libres. Cada orilla entra y sale unos S por su
+   cuenta, como un sendero pisado, y el ancho cambia con la distancia recorrida, no con la pantalla: es el mismo al ir,
+   al volver, al girar el teléfono y en cada tesela. Las visitas siguen caminando por el eje. */
+const SENDERO=Object.freeze({tierra:84,vaiven:8,orilla:3,borde:5,minimo:70,paso:10});
 const muestrasSenderos=new WeakMap();
 // Puntos del eje cada 10 S, en píxeles del mundo (cámara en el origen), con su normal y la media anchura de cada orilla.
 function muestrasSendero(linea,n=0){

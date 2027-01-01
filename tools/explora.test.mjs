@@ -1048,8 +1048,8 @@ test('Las claves nuevas del arte usan su dibujo provisional y las hojas por esta
   assert.deepEqual(recursos.celda(hoja,.25,true,'retrocede'),[0,0,192,288],'con Reducir el movimiento, la primera celda del estado');
   assert.deepEqual(recursos.celda(hoja,.75,false,'saltar'),[384,288,192,288],'un estado desconocido sigue el ciclo completo')`)
 });
-test('Senderos · la tierra deja pasar a la danta y la vegetación no entra al centro',()=>{
- // La danta mide 104 S de largo: ningún punto del sendero deja menos, en el capítulo 2 y en Vida libre, en los dos niveles.
+test('Senderos · la tierra nunca deja menos de 70 S libres y la vegetación no entra al centro',()=>{
+ // Ningún punto del sendero deja menos de 70 S ni pasa de 98 S, en el capítulo 2 y en Vida libre, en los dos niveles.
  const registro={orillasSenderos:{src:'arte/parque/orillas-senderos.webp',ancho:256,alto:120,ancla:[.5,.5],columnas:4,filas:3,anticipar:false,capitulos:[]}};
  for(const [w,h] of [[390,844],[844,390]])for(const peques of [true,false])mundo(w,h,{},{registro}).run(`
   datos.peques=${peques};
@@ -1057,14 +1057,14 @@ test('Senderos · la tierra deja pasar a la danta y la vegetación no entra al c
    iniciar(R(id),id==='parque');cam.x=cam.y=0;
    const red=terreno().trazados.senderos;let menor=Infinity,mayor=0;
    red.forEach((l,n)=>{for(const p of muestrasSendero(l,n)){menor=Math.min(menor,(p.izq+p.der)/S,2*Math.min(p.izq,p.der)/S);mayor=Math.max(mayor,(p.izq+p.der)/S)}});
-   assert.ok(menor>=SENDERO.minimo,id+' ancho mínimo '+menor);assert.ok(mayor<=150,id+' ancho máximo '+mayor);
+   assert.ok(menor>=SENDERO.minimo,id+' ancho mínimo '+menor);assert.ok(mayor<=98.5,id+' ancho máximo '+mayor);
    // Árboles, arbustos y helechos del bosque: su base queda fuera de la tierra y de su borde.
    const fuera=((SENDERO.tierra+SENDERO.vaiven)/2+SENDERO.orilla+SENDERO.borde)*S;
    for(const b of planBosque()){
     const x=X(b.u),y=Y(b.v);
     for(const l of red)assert.ok(proyectarEnSendero(l,x,y).d>fuera,id+' planta en el sendero '+b.u.toFixed(1)+','+b.v.toFixed(1))
    }
-   // Raíces, piedras y hojarasca: su lado de adentro no entra a los 104 S libres del centro.
+   // Raíces, piedras y hojarasca: su lado de adentro no entra a los 70 S libres del centro.
    const e=recursos.entrada('orillasSenderos');
    for(const o of planOrillas(e)){
     const x=X(o.u)+o.ox,y=Y(o.v)+o.oy,d=Math.min(...red.map(l=>proyectarEnSendero(l,x,y).d));
